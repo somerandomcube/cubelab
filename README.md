@@ -19,6 +19,11 @@ workers natively — plus after first use the cache makes scrambles and 3D model
 offline. On any other static host the app automatically falls back to loading cubing.js
 straight from the CDN.
 
+**Online:** https://somerandomcube.github.io/cubelab/ (GitHub Pages). `bash tools/publish.sh`
+publishes what is committed (not dev pages, tools, docs or serve.py) through `_site/`, its own repo
+with a fresh history. Online, the FTO Algs trainer loads from its own site, so it does not share
+the 1L3T case selection (that needs serve.py).
+
 ## Tabs
 
 - **⏱ Timer** — session chooser for every WCA puzzle (2×2–7×7, Pyraminx, Megaminx, Skewb,
@@ -56,7 +61,10 @@ straight from the CDN.
 - **🙈 Letter pairs** (`pairs.html`, next to the 3×3 / 4×4 switch) — a word for every letter pair
   (doubles like AA left out, they never come up), all editable, as a list or a grid, with import and
   backup. Hover a pair on either BLD Memo page to see its word, click to change it; both pages also
-  build a story out of the words in memo order.
+  build a story out of the words in memo order. The **🔤 Pair** button in the top bar of every page
+  adds or changes a word from anywhere. **Sync** (card on the page): paste a GitHub token with only
+  the `gist` scope and the words live in a secret Gist (`cubelab-letter-pairs.json`) as well, merged
+  word by word (newest change wins), so the phone and the PC share them. `js/pairs/sync.js`.
 - **🙈 Speffz trainer** (`speffz.html`, next to Letter pairs) — drills the letter of every corner
   (a–x) and edge (A–X) sticker both ways round: name the marked sticker (the cube turns to show it),
   or find a letter on a cube with its hidden faces floating behind it (drag to turn). Easy (first
