@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeLab — Camera Cube how-to</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='9' width='26' height='18' rx='4' fill='%237c5cff'/%3E%3Crect x='11' y='5' width='10' height='6' rx='2' fill='%237c5cff'/%3E%3Ccircle cx='16' cy='18' r='6' fill='%2334d399'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/camera.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">Cube<span>Lab</span></div>
+    <nav class="tabs">
+      <a class="tab-btn" href="index.html">⏱ Timer</a>
+      <a class="tab-btn" href="fto-practice.html">🎯 FTO Practice</a>
+      <a class="tab-btn" href="fto.html">🔺 FTO Lab</a>
+      <a class="tab-btn" href="fto-solver.html">🧩 FTO Solver</a>
+      <a class="tab-btn" href="lbt.html">📚 FTO Algs</a>
+      <a class="tab-btn" href="bld.html">🙈 BLD Memo</a>
+      <a class="tab-btn" href="memo.html">🧠 Memo Trainer</a>
+      <a class="tab-btn active" href="camera.html">📷 Camera Cube</a>
+    </nav>
+  </header>
+  <main class="howto">
+    <p><a href="camera.html" class="btn ghost">← Back to Camera Cube</a></p>
+    <h1>Camera Cube — how to set it up and use it</h1>
+    <p class="lead">Your phone or webcam watches you solve; Camera Cube tracks every turn, times the solve, writes a
+      CFOP reconstruction from the cube's state, and lets you replay and correct it. Everything runs in this browser —
+      the video is never uploaded.</p>
+    <div class="note">
+      <b>How far it's been proven:</b> on rendered video, and on six real solves recorded by someone else (2–3 turns per
+      second). It has <b>not yet been measured on your camera, cube, light or speed</b> — the numbers below say exactly
+      what was measured where.
+    </div>
+
+    <nav class="toc">
+      <a href="#need">What you need</a> · <a href="#place">Where the camera goes</a> · <a href="#light">Light</a> ·
+      <a href="#phone">Phone app</a> · <a href="#setup">Setup</a> · <a href="#solve">Solving</a> ·
+      <a href="#after">After the solve</a> · <a href="#accuracy">How accurate</a> · <a href="#trouble">Troubleshooting</a> ·
+      <a href="#privacy">Privacy &amp; storage</a> · <a href="#credits">Credits</a>
+    </nav>
+
+    <section id="need" class="card">
+      <h2>What you need</h2>
+      <ul>
+        <li><b>A camera:</b> your phone as a webcam (DroidCam, Iriun, …) or a USB webcam. 720p or more; 60 fps if it can.</li>
+        <li><b>A PC with a GPU and a Chromium browser</b> (Edge or Chrome). Tracking runs on WebGPU: measured
+          <span class="num">14–16 ms</span> per frame on an RTX 4060 at 960×540. Without WebGPU it falls back to the
+          CPU and is slower. Replays need WebCodecs (Edge/Chrome have it; Firefox records no clips).</li>
+        <li><b>A normal stickerless or stickered 3×3</b> in the standard colour scheme (white opposite yellow, green
+          opposite blue, red opposite orange).</li>
+        <li><b>Something to hold the camera still:</b> a tripod, desk arm or a stack of books.</li>
+      </ul>
+    </section>
+
+    <section id="place" class="card">
+      <h2>Where the camera goes</h2>
+      <p><b>Over your right shoulder</b>, about <b>40 cm</b> from where you hold the cube and <b>30 cm above</b> it,
+        looking down at roughly <b>50°</b>. Phone in landscape, cube near the middle of the picture, filling about a
+        quarter of its height — leave room for your hands.</p>
+      <div class="diagrams">
+        <figure>
+          <svg viewBox="0 0 320 210" role="img" aria-label="Side view, to scale: the camera is 30 cm above the cube and 40 cm from it along the line of sight, about 49 degrees above the table, behind and above your head">
+            <line x1="10" y1="160" x2="310" y2="160" class="ln" />
+            <rect x="64" y="132" width="30" height="30" rx="4" class="cube" />
+            <text x="79" y="180" class="lbl-s" text-anchor="middle">cube</text>
+            <circle cx="182" cy="92" r="14" class="body" />
+            <path d="M156 160 Q164 116 182 108 Q200 116 208 160 Z" class="body" />
+            <text x="182" y="180" class="lbl-s" text-anchor="middle">you</text>
+            <rect x="180" y="18" width="30" height="16" rx="3" class="cam" transform="rotate(-42 195 26)" />
+            <text x="216" y="18" class="lbl-s">camera</text>
+            <line x1="188" y1="33" x2="88" y2="141" class="ray" />
+            <line x1="79" y1="147" x2="250" y2="147" class="dim" />
+            <line x1="230" y1="26" x2="230" y2="147" class="dim" />
+            <line x1="200" y1="26" x2="236" y2="26" class="dim" />
+            <text x="236" y="92" class="lbl-s">30 cm</text>
+            <text x="120" y="78" class="lbl-s" text-anchor="middle" transform="rotate(-47.5 120 78)">≈ 40 cm</text>
+            <path d="M115 147 A36 36 0 0 0 102.6 119.8" class="ln" fill="none" />
+            <text x="119" y="134" class="lbl-s">≈ 50°</text>
+          </svg>
+          <figcaption>Side view</figcaption>
+        </figure>
+        <figure>
+          <svg viewBox="0 0 320 210" role="img" aria-label="Top view: camera slightly to the right of the solver's head, behind them, looking at the cube in front">
+            <rect x="140" y="40" width="40" height="40" rx="5" class="cube" />
+            <text x="160" y="30" class="lbl-s" text-anchor="middle">cube</text>
+            <ellipse cx="160" cy="150" rx="58" ry="22" class="body" />
+            <circle cx="160" cy="150" r="17" class="body2" />
+            <text x="160" y="196" class="lbl-s" text-anchor="middle">you (seen from above)</text>
+            <rect x="196" y="166" width="30" height="16" rx="3" class="cam" transform="rotate(-12 211 174)" />
+            <text x="236" y="186" class="lbl-s">camera</text>
+            <line x1="207" y1="166" x2="168" y2="82" class="ray" />
+            <text x="232" y="150" class="lbl-s">10–15 cm right</text>
+            <text x="232" y="164" class="lbl-s">of your head</text>
+          </svg>
+          <figcaption>Top view</figcaption>
+        </figure>
+      </div>
+      <ul>
+        <li>The camera then sees the <b>top, front and right</b> faces — like you do. Only your thumbs cover the front.</li>
+        <li><b>Not near 45°:</b> there "up" and "toward you" are ambiguous for the tracker. 50–60° is better.</li>
+        <li>Make sure your head doesn't block the cube when you lean in.</li>
+        <li>Nothing to measure: setup measures where the camera really is. Any other spot works too — pick
+          “somewhere else” in setup — it just hasn't been tested as much as over the shoulder.</li>
+      </ul>
+      <h3>Why there (measured on rendered video)</h3>
+      <p class="small">The decoder was fed rendered solves at 5–13 turns per second with perfect geometry plus realistic
+        noise and finger occlusion; "exact" = every move right.</p>
+      <div class="tbl"><table>
+        <tr><th>Placement</th><th>Stickers readable per frame</th><th>Exact, normal noise</th><th>Exact, harsh noise</th></tr>
+        <tr><td><b>Over your shoulder</b></td><td>~11</td><td><b>20 / 20</b></td><td><b>20 / 20</b></td></tr>
+        <tr><td>Facing you</td><td>~8 (fingers hide much of it)</td><td>29 / 30</td><td>16 / 20</td></tr>
+        <tr><td>Straight above</td><td>~5</td><td>15 / 20</td><td>4 / 20</td></tr>
+      </table></div>
+      <p class="small">Facing you also works (it's what competition video looks like), but it degrades sooner when the
+        picture gets worse — and in setup's tests it was the placement that failed the move check in dim, warm light.</p>
+    </section>
+
+    <section id="light" class="card">
+      <h2>Light</h2>
+      <ul>
+        <li><b>Bright, even, white light</b> (5000–6500 K) from the front and above. No window behind you, no single
+          lamp casting hard shadows.</li>
+        <li><b>Avoid yellow/warm lamps:</b> they push red toward orange and white toward yellow — the colours the
+          camera confuses most. Setup reports how far apart red and orange are (≥ 3 "spreads" is good).</li>
+        <li><b>Why brightness matters for speed</b> (a calculated estimate, not a measurement): a fast quarter turn
+          moves a sticker about 0.6 mm per millisecond, so at a 1/60 s exposure it smears ~10 mm — about a whole
+          sticker — and at 1/500 s only ~1.3 mm. Phones choose short exposures only when there's plenty of light.</li>
+      </ul>
+    </section>
+
+    <section id="phone" class="card">
+      <h2>Phone app settings (DroidCam and similar)</h2>
+      <ul>
+        <li>Highest resolution and frame rate the app offers (720p+, 60 fps if available).</li>
+        <li><b>USB is better than Wi-Fi:</b> lower and steadier delay, fewer dropped frames.</li>
+        <li>Lock focus/exposure if the app allows it; keep the phone awake and plugged in.</li>
+        <li>Mirroring doesn't matter: setup detects a mirrored picture and un-mirrors it for tracking.</li>
+      </ul>
+    </section>
+
+    <section id="setup" class="card">
+      <h2>Setup (once, and whenever the camera, light or cube changes)</h2>
+      <ol>
+        <li><b>Camera</b> — pick your phone/webcam. Setup measures the real frame rate from the frames themselves
+          (≥ 50 fps good, 25–50 works, below 25 too slow for fast turns) and the resolution.</li>
+        <li><b>Placement</b> — say roughly where the camera is (over your shoulder, facing you, above, or somewhere
+          else). No measuring.</li>
+        <li><b>Hold</b> the <b>solved</b> cube still for ~3 s in scrambling orientation — <b>white on top, green
+          facing you</b> — fingers on the sides. Setup measures the camera's position from the cube itself (no printed
+          sheet needed) and whether the picture is mirrored.</li>
+        <li><b>Colours</b> — turn the solved cube slowly so every face is seen: tip it forward four times
+          (x x x x), then turn it four times (y y y y). Setup learns your cube's colours under your light and reports
+          how many reads were right on frames it didn't learn from.</li>
+        <li><b>Move check</b> — do <span class="mono">R U R' U'</span>. It must come out exactly; a mirrored camera
+          would show it as <span class="mono">L' U' L U</span>, which setup catches and fixes.</li>
+      </ol>
+      <p class="small">Setup is saved in this browser. Re-run it after moving the camera, changing the light, or using
+        a different cube.</p>
+    </section>
+
+    <section id="solve" class="card">
+      <h2>Solving</h2>
+      <ol>
+        <li><b>Start tracking</b> with the cube <b>solved</b> and in view. Tracking always starts from a solved cube; the
+          page tells you if what it sees doesn't look solved.</li>
+        <li><b>New scramble</b> — scramble with white on top and green in front. The next move is highlighted; a wrong
+          turn shows how to undo it. When it's scrambled, the page says so.
+          <ul>
+            <li>Scrambles are hard for one camera (many turns are on faces it can't see). If the guide gets confused,
+              press <b>"I scrambled it correctly"</b> — the solve is tracked from the scramble either way.</li>
+          </ul>
+        </li>
+        <li><b>Timer:</b> hold <span class="kbd">Space</span> for 0.3 s, release to start; <b>any key</b> stops;
+          <span class="kbd">Esc</span> cancels a hold or inspection. On a touch screen, hold and release the timer.</li>
+        <li><b>WCA inspection</b> (15 s) is optional and off by default. Overtime and face turns during inspection are
+          <b>flagged, never penalised</b>.</li>
+      </ol>
+      <p class="small">While you solve: <b>solid</b> moves are confirmed, <b>faded</b> ones may still change.
+        "Confidence high / medium / low" says how sure the tracker is right now; the misread % is how often sticker
+        reads disagree with what it believes.</p>
+    </section>
+
+    <section id="after" class="card">
+      <h2>After the solve</h2>
+      <ul>
+        <li><b>The whole attempt is decoded again</b> in the background, in both directions, knowing your scramble at
+          the start and a solved cube at the end. That pass becomes the reconstruction:
+          cross / x-cross, F2L pairs by colour, OLL / COLL / ZBLL / PLL with case names, AUF — with time, recognition
+          and TPS per step.</li>
+        <li>If the camera's best reading <b>doesn't end solved</b>, nothing is invented to make it so: the solve is
+          saved as <b>📷⚠ review</b>, shown as read.</li>
+        <li>Every solve goes into your normal <b>3×3 session</b> (📷 in the timer's list). Your own reconstruction field
+          is never filled in for you — "Use as my reconstruction" copies the camera's, and you press Save.</li>
+        <li><b>Replays</b> — the video with the 3D cube and moves following it; 0.25×–2×, step by move, click a move to
+          jump there.</li>
+        <li><b>Correcting</b> — moves the camera saw weakly are <span class="c-weak">orange</span>; moves it didn't see
+          at all (required only by the scramble and the solved end) are <span class="c-inferred">red</span>. "Edit
+          moves" lets you fix them; every edit is checked against your scramble, the steps are re-done, and the
+          camera's version is kept so you can go back.</li>
+      </ul>
+    </section>
+
+    <section id="accuracy" class="card">
+      <h2>How accurate is it?</h2>
+      <h3>Measured on real video — someone else's setup</h3>
+      <p class="small">Six real solves from the Cubed Core dataset (a phone facing the solver, a smart cube's log as the
+        truth, about 2–3 turns per second), never used for training, run through this page's own pipeline (2026-11-25:
+        the tracking network reads sticker colours itself). Slow solves — fast ones aren't measured yet.</p>
+      <div class="tbl"><table>
+        <tr><th></th><th>Live (during the solve)</th><th>After the solve</th></tr>
+        <tr><td>Exactly right</td><td><b>6 / 6</b> — every move</td><td><b>6 / 6</b></td></tr>
+      </table></div>
+      <h3>Measured on your setup (phone camera, WRM V10, dim warm light, 16–24 fps)</h3>
+      <ul>
+        <li>Sticker colours read right on your held-out clips (never trained on): 89.9% (the setup calibration: 88.4%;
+          97.5% on clips it trained on).</li>
+        <li>Two held-out move checks (R U R' U'): one exactly right, the other three of four moves. Across all 16 saved
+          checks and drills about 11% of sticker reads disagree with the decoded state (it was 28%). Fast drills
+          recorded at 6–17 fps — about 3.5 frames per turn — still decode nothing: frame rate and light are the limit now.</li>
+      </ul>
+      <h3>Measured on rendered video — this page</h3>
+      <ul>
+        <li>Full CFOP solves built from real algorithms (67–76 moves, ~4 TPS, rendered hands): <b>exact</b>, with the
+          right OLL/PLL names, in clean to medium light — including WCA inspection.</li>
+        <li>In the hardest rendered light (a quarter or more of sticker reads wrong) a long ~4.5 TPS solve was not
+          tracked well enough — and was correctly saved as "review", with nothing invented.</li>
+        <li>Replay sync: 40 random seeks, 39 on exactly the right frame, 1 off by one frame.</li>
+      </ul>
+      <h3>Not measured yet</h3>
+      <ul>
+        <li><b>Your</b> real solves — and your speed. Faster solving means fewer frames per turn and more overlapping
+          turns; a few solves recorded in Live will answer it.</li>
+        <li>How long confirmation takes on real video, and the true camera delay over Wi-Fi/USB.</li>
+      </ul>
+      <p class="small">Known limits of one camera: turns on faces it can't see (back, left, bottom) are inferred from
+        their side effects; fingers covering those side effects, very fast overlapping turns and poor light are what
+        break it.</p>
+    </section>
+
+    <section id="trouble" class="card">
+      <h2>Troubleshooting</h2>
+      <dl class="faq">
+        <dt>It takes a while to find the cube</dt>
+        <dd>In normal light it finds the cube by its colours almost instantly. In coloured or dim light (an RGB
+          keyboard, a dark room) the colours don't look like cube colours, so it scans the whole picture with the
+          tracking network instead — about a second each time it has lost the cube. More white light makes it fast
+          again, and helps everything else too.</dd>
+        <dt>"Couldn't recognise the solved cube clearly"</dt>
+        <dd>More light, cube closer to the middle of the picture, fingers off the top face, and make sure it is solved.</dd>
+        <dt>"Only N% of sticker reads fit a solved cube"</dt>
+        <dd>Tracking assumes the cube starts solved. Solve it, then press "Cube is solved — reset".</dd>
+        <dt>Red and orange (or white and yellow) get confused</dt>
+        <dd>Whiter, brighter light; avoid warm lamps; then redo the Colours step.</dd>
+        <dt>The move check fails</dt>
+        <dd>Do it a bit slower, keep the cube in view, check the light. If it keeps failing, redo Colours — and if the
+          camera faces you, try over the shoulder.</dd>
+        <dt>Frame rate is low</dt>
+        <dd>Raise it in the phone app, use USB instead of Wi-Fi, close other apps using the camera.</dd>
+        <dt>"Tracking had lost the scramble and re-synced"</dt>
+        <dd>The scramble guide recovered from the colours. If it still looks wrong, trust your cube and press "I
+          scrambled it correctly".</dd>
+        <dt>A solve is marked 📷⚠ review</dt>
+        <dd>The camera's reading didn't end solved. Open it in Replays, look at the red/orange moves, fix them with
+          "Edit moves" — or just ignore it; nothing is ever penalised automatically.</dd>
+        <dt>"The camera now sends a different size"</dt>
+        <dd>The phone app's resolution changed since setup: run Setup again.</dd>
+      </dl>
+    </section>
+
+    <section id="privacy" class="card">
+      <h2>Privacy &amp; storage</h2>
+      <ul>
+        <li>Video is processed in this browser and <b>never uploaded</b>.</li>
+        <li>Each attempt's clip (~0.5 MB per second) and tracking data are stored in this browser (IndexedDB). The
+          newest 30 unpinned clips are kept; <b>pin</b> a clip to keep it longer, or delete it in Replays.
+          "Download WebM" saves one as a file.</li>
+        <li>Solves and reconstructions live with your other CubeLab solves in this browser's storage.</li>
+      </ul>
+    </section>
+
+    <section id="credits" class="card">
+      <h2>Credits &amp; licences</h2>
+      <ul class="small">
+        <li>The tracking model was trained partly on the <a href="https://github.com/KingBobJoeIV/cubed-core" target="_blank" rel="noopener">Cubed Core dataset</a>
+          (© 2026 Manas, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>);
+          the rest of its training data is rendered.</li>
+        <li><a href="https://js.cubing.net/cubing/" target="_blank" rel="noopener">cubing.js</a> — 3D cube player and WCA scrambles.</li>
+        <li><a href="https://onnxruntime.ai/" target="_blank" rel="noopener">ONNX Runtime Web</a> 1.20.1 (MIT) — runs the model on WebGPU.</li>
+        <li><a href="https://github.com/Vanilagy/webm-muxer" target="_blank" rel="noopener">webm-muxer</a> 5.1.4 (MIT) — writes the replay clips.</li>
+        <li>OLL / PLL / COLL / ZBLL algorithm lists from <a href="https://github.com/spencerchubb/cubingapp" target="_blank" rel="noopener">spencerchubb/cubingapp</a> (MIT).</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

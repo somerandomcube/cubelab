@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeLab — BLD Memo</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='9' width='28' height='14' rx='7' fill='%237c5cff'/%3E%3Ccircle cx='10' cy='16' r='3.5' fill='%230a0d14'/%3E%3Ccircle cx='22' cy='16' r='3.5' fill='%230a0d14'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/bld.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">Cube<span>Lab</span></div>
+    <nav class="tabs">
+      <a class="tab-btn" href="index.html">⏱ Timer</a>
+      <a class="tab-btn" href="fto-practice.html">🎯 FTO Practice</a>
+      <a class="tab-btn" href="fto.html">🔺 FTO Lab</a>
+      <a class="tab-btn" href="fto-solver.html">🧩 FTO Solver</a>
+      <a class="tab-btn" href="lbt.html">📚 FTO Algs</a>
+      <span class="tab-btn active">🙈 BLD Memo</span>
+      <a class="tab-btn" href="memo.html">🧠 Memo Trainer</a>
+      <a class="tab-btn" href="camera.html">📷 Camera Cube</a>
+    </nav>
+  </header>
+
+  <main class="bld-main">
+    <nav class="size-switch" aria-label="BLD pages">
+      <span class="on" aria-current="page">3×3</span>
+      <a href="bld4.html">4×4</a>
+      <a href="pairs.html">Letter pairs</a>
+      <a href="speffz.html">Speffz</a>
+    </nav>
+    <div class="bld-grid">
+      <!-- ================= INPUTS ================= -->
+      <aside class="bld-side">
+        <section class="card">
+          <div class="card-title">Scramble</div>
+          <textarea id="scramble" class="moves-input mono" rows="3" spellcheck="false"
+            placeholder="Paste a scramble, e.g.  R2 D' F2 U L2 B2 … Rw Uw'"></textarea>
+          <div class="btn-row">
+            <button id="btnRandom" class="btn ghost">🎲 Random 3BLD scramble</button>
+            <button id="btnClear" class="btn ghost">Clear</button>
+          </div>
+          <div id="scrambleError" class="field-error hidden"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">How you hold the cube</div>
+          <div class="row2">
+            <label class="field"><span class="lbl">Top</span><select id="holdTop" class="select"></select></label>
+            <label class="field"><span class="lbl">Front</span><select id="holdFront" class="select"></select></label>
+          </div>
+          <p class="hint">The scramble is applied in WCA orientation (white top, green front); then you pick the
+            cube up this way and memorise. Scrambles may end in wide moves (WCA 3BLD style).</p>
+          <details class="adv">
+            <summary>Scramble orientation</summary>
+            <div class="row2">
+              <label class="field"><span class="lbl">Top</span><select id="scrTop" class="select"></select></label>
+              <label class="field"><span class="lbl">Front</span><select id="scrFront" class="select"></select></label>
+            </div>
+          </details>
+        </section>
+
+        <section class="card piece-card" data-type="e">
+          <div class="card-title">Edges</div>
+          <label class="field"><span class="lbl">Method</span><select id="eMethod" class="select"></select></label>
+          <div class="row2">
+            <label class="field"><span class="lbl">Buffer</span><select id="eBuffer" class="select"></select></label>
+            <label class="field"><span class="lbl" id="eHelperLbl">Helper</span><select id="eHelper" class="select"></select></label>
+          </div>
+          <label class="field m2-only"><span class="lbl">M2 special cases (Q, I, S, C, W)</span>
+            <select id="m2Set" class="select">
+              <option value="advanced">Advanced algs (your list)</option>
+              <option value="classic">Classic (Stefan Pochmann)</option>
+            </select>
+          </label>
+          <label class="chk eka-only"><input type="checkbox" id="eAny" /> helper in any orientation</label>
+          <div id="eNote" class="hint"></div>
+        </section>
+
+        <section class="card piece-card" data-type="c">
+          <div class="card-title">Corners</div>
+          <label class="field"><span class="lbl">Method</span><select id="cMethod" class="select"></select></label>
+          <div class="row2">
+            <label class="field"><span class="lbl">Buffer</span><select id="cBuffer" class="select"></select></label>
+            <label class="field"><span class="lbl" id="cHelperLbl">Helper</span><select id="cHelper" class="select"></select></label>
+          </div>
+          <label class="chk eka-only"><input type="checkbox" id="cAny" /> helper in any orientation (Eka-Korbins style)</label>
+          <div id="cNote" class="hint"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">Options</div>
+          <div class="row2">
+            <label class="field"><span class="lbl">Execute first</span>
+              <select id="order" class="select">
+                <option value="edges">Edges, then corners</option>
+                <option value="corners">Corners, then edges</option>
+              </select>
+            </label>
+            <label class="field"><span class="lbl">Wide moves</span>
+              <select id="wide" class="select">
+                <option value="Rw">Rw  Lw  Dw</option>
+                <option value="r">r  l  d</option>
+              </select>
+            </label>
+          </div>
+          <details class="adv">
+            <summary>Letter scheme &amp; cycle breaks</summary>
+            <label class="field"><span class="lbl">Corner letters (Speffz order UBL UBR UFR UFL, L, F, R, B, D)</span>
+              <input id="lettersC" class="text-input mono" maxlength="48" spellcheck="false" /></label>
+            <label class="field"><span class="lbl">Edge letters (Speffz order UB UR UF UL, L, F, R, B, D)</span>
+              <input id="lettersE" class="text-input mono" maxlength="48" spellcheck="false" /></label>
+            <div class="btn-row"><button id="btnSpeffz" class="btn ghost small">Reset to Speffz</button></div>
+            <div class="row2">
+              <label class="field"><span class="lbl">Corner cycle-break priority</span>
+                <input id="breakC" class="text-input mono" placeholder="alphabetical" spellcheck="false" /></label>
+              <label class="field"><span class="lbl">Edge cycle-break priority</span>
+                <input id="breakE" class="text-input mono" placeholder="alphabetical" spellcheck="false" /></label>
+            </div>
+            <div id="letterError" class="field-error hidden"></div>
+          </details>
+        </section>
+      </aside>
+
+      <!-- ================= RESULTS ================= -->
+      <div class="bld-results">
+        <div id="emptyState" class="card empty-state">
+          <div class="big-ghost">🙈</div>
+          <p>Paste a scramble (or roll a random one) to get your memo and a step-by-step blindfold solution.</p>
+        </div>
+
+        <div id="results" class="hidden">
+          <section class="card summary-card">
+            <div class="summary-row">
+              <div id="verifyBadge" class="badge"></div>
+              <div id="summaryStats" class="summary-stats"></div>
+            </div>
+            <div id="holdLine" class="hold-line"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <div class="card-title">Memo</div>
+              <label class="chk"><input type="checkbox" id="showLetters" checked /> letters on net</label>
+            </div>
+            <div class="memo-grid">
+              <div id="net" class="net" aria-label="cube net"></div>
+              <div id="memo" class="memo"></div>
+            </div>
+          </section>
+
+          <section id="storyCard" class="card"></section>
+
+          <section class="card">
+            <div class="card-head">
+              <div class="card-title">Solution</div>
+              <div class="btn-row tight">
+                <button id="btnCopy" class="btn ghost small">Copy moves</button>
+                <a id="algLink" class="btn ghost small" target="_blank" rel="noopener">alg.cubing.net ↗</a>
+              </div>
+            </div>
+            <div id="steps" class="steps"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-title">3D playback</div>
+            <div id="player" class="bld-player"></div>
+            <p class="hint">Scramble + your holding rotation as setup; scrub through the whole solution.</p>
+          </section>
+
+          <section class="card">
+            <div class="card-title">How it works</div>
+            <div id="logic" class="logic"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    Every algorithm is checked against a virtual cube and the full solution is replayed on your scramble
+    · 3D model by <a href="https://js.cubing.net" target="_blank" rel="noopener">cubing.js</a>
+  </footer>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="js/bld/app.js"></script>
+  <script type="module" src="js/pairs/quick.js"></script>
+</body>
+</html>

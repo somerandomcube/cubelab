@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeLab — FTO Practice</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 30,26 2,26' fill='%237c5cff'/%3E%3Ccircle cx='16' cy='18' r='5' fill='%2334d399'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/fto-practice.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">Cube<span>Lab</span></div>
+    <nav class="tabs">
+      <a class="tab-btn" href="index.html">⏱ Timer</a>
+      <span class="tab-btn active">🎯 FTO Practice</span>
+      <a class="tab-btn" href="fto.html">🔺 FTO Lab</a>
+      <a class="tab-btn" href="fto-solver.html">🧩 FTO Solver</a>
+      <a class="tab-btn" href="lbt.html">📚 FTO Algs</a>
+      <a class="tab-btn" href="bld.html">🙈 BLD Memo</a>
+      <a class="tab-btn" href="memo.html">🧠 Memo Trainer</a>
+      <a class="tab-btn" href="camera.html">📷 Camera Cube</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="card timer-top">
+      <div class="split-row">
+        <span class="lbl">Split</span>
+        <div id="splitBar" class="split-bar" role="tablist" aria-label="Practice split"></div>
+      </div>
+      <div id="stageFlow" class="stage-flow"></div>
+
+      <div class="session-row scr-head">
+        <span class="lbl">Scramble</span>
+        <span id="scrMeta" class="hint-inline"></span>
+        <div class="spacer"></div>
+        <button id="btnCopy" class="btn ghost" title="copy scramble">Copy</button>
+        <button id="btnNew" class="btn ghost" title="new scramble">↻ New</button>
+      </div>
+      <div id="scrambleText" class="scramble pending">generating scramble…</div>
+      <div id="regripHint" class="regrip hidden"></div>
+    </div>
+
+    <div class="timer-grid">
+      <div id="timerZone" class="timer-zone card">
+        <div id="zoneSplit" class="zone-split"></div>
+        <div id="timeDisplay" class="timer-display">0.00</div>
+        <div id="timerHint" class="timer-hint">hold space to start</div>
+      </div>
+
+      <aside class="side-col">
+        <div class="card">
+          <div class="card-title">Stats <span id="statsSplit" class="hint-inline"></span></div>
+          <div class="stats-grid">
+            <div><span class="lbl">solves</span><b id="stSolves">0</b></div>
+            <div><span class="lbl">best</span><b id="stBest">—</b></div>
+            <div><span class="lbl">mean</span><b id="stMean">—</b></div>
+            <div><span class="lbl">ao5</span><b id="stAo5">—</b></div>
+            <div><span class="lbl">ao12</span><b id="stAo12">—</b></div>
+            <div><span class="lbl">ao100</span><b id="stAo100">—</b></div>
+          </div>
+        </div>
+
+        <div class="card preview-card">
+          <div class="preview-head">
+            <div class="card-title">After the scramble</div>
+            <label class="lbl chk" title="turn the whole puzzle so the solved part sits in its usual spot (white centre on top)"><input type="checkbox" id="chkGrip" /> solving grip</label>
+          </div>
+          <div class="fto-preview-wrap"><canvas id="ftoCanvas"></canvas></div>
+          <div id="previewNote" class="hint-inline center-text">scramble with white on top, green in front · drag to rotate · double-click to reset</div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="practice-bottom">
+      <div class="card solves-card">
+        <div class="card-title">Solves <span id="solvesSplit" class="hint-inline"></span> <span class="hint-inline">— click a time to copy its scramble</span></div>
+        <div id="solvesList" class="solves-list"></div>
+      </div>
+
+      <div class="card overview-card">
+        <div class="card-title">All splits <span class="hint-inline">— click a row to switch · keys 1–7</span></div>
+        <div class="table-wrap"><table id="splitTable" class="split-table"></table></div>
+        <div id="sumLine" class="sum-line hint-inline"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    Bencisco method by Ben Streeter · split piece sets match cubing.js's Bencisco stickerings ·
+    random-state scrambles from csTimer's FTO solver (cs0x7f, GPL-3.0, as bundled in cubing.js) · data stays in your browser
+  </footer>
+
+  <script type="module" src="js/fto/practice.js"></script>
+  <script type="module" src="js/pairs/quick.js"></script>
+</body>
+</html>

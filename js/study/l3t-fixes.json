@@ -1,0 +1,1601 @@
+{
+ "about": "Corrections to mihlefeld's FTO L3T trainer data (algs_info.json), made with fto_method/l3t_check/make_fixes.py and checked in the FTO simulator. Applied only while the trainer's case still matches 'was'.",
+ "cases": {
+  "13": {
+   "name": "Vs+",
+   "was": {
+    "a": [
+     "Rw U  R' U' R F R' U R F' U' Rw'",
+     "{B,R} R' U R' U' R D R' U R D' U' R"
+    ],
+    "s": "R B' BR B R' U' R B' BR B R'"
+   },
+   "a": [
+    "Rw U  R' U' R F R' U R F' U' Rw'",
+    "[U'] {L,B} R' U R' U' R D R' U R D' U' R"
+   ],
+   "s": "R B' BR B R' U' R B' BR B R'",
+   "why": [
+    "alt 1: grip was {B,R}; only {L,B} solves the case",
+    "alt: opening AUF assumed another angle (\"{L,B} R' U R' U' R D R' U R D' U' R\" -> \"[U'] {L,B} R' U R' U' R D R' U R D' U' R\")"
+   ]
+  },
+  "14": {
+   "name": "Vs-",
+   "was": {
+    "a": [
+     "Rw U F R' U' R F' R' U R U' Rw'",
+     "{L,B} R' U D R' U' R D' R' U R U' R"
+    ],
+    "s": "B' R BR' R' B U B' R BR' R' B"
+   },
+   "a": [
+    "Rw U F R' U' R F' R' U R U' Rw'",
+    "[U] {R,L} R' U D R' U' R D' R' U R U' R"
+   ],
+   "s": "B' R BR' R' B U B' R BR' R' B",
+   "why": [
+    "alt 1: grip was {L,B}; only {R,L} solves the case",
+    "alt: opening AUF assumed another angle (\"{R,L} R' U D R' U' R D' R' U R U' R\" -> \"[U] {R,L} R' U D R' U' R D' R' U R U' R\")"
+   ]
+  },
+  "15": {
+   "name": "Vc0",
+   "was": {
+    "a": [
+     "{R,BR} D' Rw U R' U' R BR' R' U R U' BR Rw' D"
+    ],
+    "s": "R' L R L' U R' BR U L' B L B' U' BR' R"
+   },
+   "a": [
+    "{R,BR} D' Rw U R' U' R BR' R' U R U' BR Rw' D"
+   ],
+   "s": "R' L R L' U R' BR U L' B L B' U' BR' R U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "19": {
+   "name": "Va+",
+   "was": {
+    "a": [
+     "{B,U} R U' BR' U R' U' R BR' U R' U' R BR' R' U"
+    ],
+    "s": "B U' B' BR' U' B' R B R' U BR B U B'"
+   },
+   "a": [
+    "{B,U} R U' BR' U R' U' R BR' U R' U' R BR' R' U"
+   ],
+   "s": "B U' B' BR' U' B' R B R' U BR B U B' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "23": {
+   "name": "Vb-",
+   "was": {
+    "a": [
+     "B' BLw U H U' L BLw'",
+     "[U'] {U,BL} S' U' S' U H'"
+    ],
+    "s": "BR' L R L' U' L' B L B' U R' BR"
+   },
+   "a": [
+    "B' BLw U H U' L BLw'",
+    "[U'] {U,BL} S' U' S' U H'"
+   ],
+   "s": "BR' L R L' U' L' B L B' U R' BR U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "25": {
+   "name": "Qs+",
+   "was": {
+    "a": [
+     "[U'] {U,BR} H U' S'"
+    ],
+    "s": "B' R B R' U L' B L B'"
+   },
+   "a": [
+    "[U'] {U,BR} H U' S'"
+   ],
+   "s": "B' R B R' U L' B L B' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "26": {
+   "name": "Qs-",
+   "was": {
+    "a": [
+     "[U] {U,BR} S U H'"
+    ],
+    "s": "B L' B' L U' R B' R' B"
+   },
+   "a": [
+    "[U] {U,BR} S U H'"
+   ],
+   "s": "B L' B' L U' R B' R' B U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "27": {
+   "name": "Qc0",
+   "was": {
+    "a": [
+     "[U] H' U S'"
+    ],
+    "s": "R' L R L' U' R B' R' B"
+   },
+   "a": [
+    "[U] H' U S'"
+   ],
+   "s": "R' L R L' U' R B' R' B U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "29": {
+   "name": "Qc-",
+   "was": {
+    "a": [
+     "[U'] {U,BR} S U' S"
+    ],
+    "s": "R B' R' B U R B' R' B"
+   },
+   "a": [
+    "[U'] {U,BR} S U' S"
+   ],
+   "s": "R B' R' B U R B' R' B U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "30": {
+   "name": "Qa0",
+   "was": {
+    "a": [
+     "[U'] {U,BR} S U' H"
+    ],
+    "s": "L R' L' R U L' B L B'"
+   },
+   "a": [
+    "[U'] {U,BR} S U' H"
+   ],
+   "s": "L R' L' R U L' B L B' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "31": {
+   "name": "Qa+",
+   "was": {
+    "a": [
+     "[U] {U,BL} S' U S'"
+    ],
+    "s": "L' B L B' U' L' B L B'"
+   },
+   "a": [
+    "[U] {U,BL} S' U S'"
+   ],
+   "s": "L' B L B' U' L' B L B' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "33": {
+   "name": "Qb0",
+   "was": {
+    "a": [
+     "[U] {R,U} U' R BR' U R' U' R BR' U R' U' R BR' U R'"
+    ],
+    "s": "L R B' R' L' B U' B' R' L R B L'"
+   },
+   "a": [
+    "[U] {R,U} U' R BR' U R' U' R BR' U R' U' R BR' U R'"
+   ],
+   "s": "L R B' R' L' B U' B' R' L R B L' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "37": {
+   "name": "Qr+",
+   "was": {
+    "a": [
+     "{U,BL} S U S' U S"
+    ],
+    "s": "R U R' B R B' U' R' B L' B L B"
+   },
+   "a": [
+    "{U,BL} S U S' U S"
+   ],
+   "s": "R U R' B R B' U' R' B L' B L B U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "39": {
+   "name": "Ql0",
+   "was": {
+    "a": [
+     "[U'] {L,U} R U Rw' R U' R' U Rw R' U'"
+    ],
+    "s": "R U L' U' R' B R U L U' R' B'"
+   },
+   "a": [
+    "[U'] {L,U} R U Rw' R U' R' U Rw R' U'"
+   ],
+   "s": "R U L' U' R' B R U L U' R' B' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "40": {
+   "name": "Ql+",
+   "was": {
+    "a": [
+     "[U] {B,BL} U Rw' U' R U R' Rw U' BR U R' U' R"
+    ],
+    "s": "L' B L B' U' B BR' L R' L' R BR B'"
+   },
+   "a": [
+    "[U] {B,BL} U Rw' U' R U R' Rw U' BR U R' U' R"
+   ],
+   "s": "L' B L B' U' B BR' L R' L' R BR B' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "41": {
+   "name": "Ql-",
+   "was": {
+    "a": [
+     "{U,BR} S' U' S U' S'"
+    ],
+    "s": "R BR' R' B U' B' U B' R BR B R'"
+   },
+   "a": [
+    "{U,BR} S' U' S U' S'"
+   ],
+   "s": "R BR' R' B U' B' U B' R BR B R' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "42": {
+   "name": "Js0",
+   "was": {
+    "a": [
+     "[U'] {B,BL} Rw' U R U' R' Rw BR Rw' R U R' U' Rw",
+     "{U,BL} R U B R' L R' L' R B' R U' R'"
+    ],
+    "s": "BR' R L R' BR L' U' BR' L R L' R' BR"
+   },
+   "a": [
+    "[U'] {B,BL} Rw' U R U' R' Rw BR Rw' R U R' U' Rw",
+    "{U,BL} R U B R' L R' L' R B' R U' R'"
+   ],
+   "s": "BR' R L R' BR L' U' BR' L R L' R' BR U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "43": {
+   "name": "Js+",
+   "was": {
+    "a": [
+     "[U] {B,L} Rw U' Rw' R BR R' Rw U Rw' R BR'"
+    ],
+    "s": "B' U R B' BR' R BR' B BR R' BR R' B"
+   },
+   "a": [
+    "[U] {B,L} Rw U' Rw' R BR R' Rw U Rw' R BR'"
+   ],
+   "s": "B' U R B' BR' R BR' B BR R' BR R' B U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "44": {
+   "name": "Js-",
+   "was": {
+    "a": [
+     "[U] {L,U} R' D' R U' R' D R U"
+    ],
+    "s": "L' B' BR' B L B' BR B"
+   },
+   "a": [
+    "[U] {L,U} R' D' R U' R' D R U"
+   ],
+   "s": "L' B' BR' B L B' BR B U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "49": {
+   "name": "Ja+",
+   "was": {
+    "a": [
+     "{U,F} S U H' U S'",
+     "{U,BL} H U S U S"
+    ],
+    "s": "R B' R' B' L' B BR' B L B' BR B"
+   },
+   "a": [
+    "{U,F} S U H' U S'",
+    "[U'] {U,BL} H U S U S"
+   ],
+   "s": "R B' R' B' L' B BR' B L B' BR B U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle",
+    "alt: opening AUF assumed another angle ('{U,BL} H U S U S' -> \"[U'] {U,BL} H U S U S\")"
+   ]
+  },
+  "52": {
+   "name": "Jb+",
+   "was": {
+    "a": [
+     "[U] {U,BR} S' U H"
+    ],
+    "s": "L' B L B' U' B' R B R'"
+   },
+   "a": [
+    "[U] {U,BR} S' U H"
+   ],
+   "s": "L' B L B' U' B' R B R' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "53": {
+   "name": "Jb-",
+   "was": {
+    "a": [
+     "[U] {R,U} U' R' Rw U R U' Rw' U"
+    ],
+    "s": "R' BR B L' B' BR' L R"
+   },
+   "a": [
+    "[U] {R,U} U' R' Rw U R U' Rw' U"
+   ],
+   "s": "R' BR B L' B' BR' L R U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "54": {
+   "name": "Jr0",
+   "was": {
+    "a": [
+     "[U] S U S'"
+    ],
+    "s": "R' L R L' U' L R' L' R"
+   },
+   "a": [
+    "[U] S U S'"
+   ],
+   "s": "R' L R L' U' L R' L' R U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "55": {
+   "name": "Jr+",
+   "was": {
+    "a": [
+     "[U] {B,BL} U R' U' Rw U R' U' Rw2 R'"
+    ],
+    "s": "BR B' R' L R L B BR' B L B'"
+   },
+   "a": [
+    "[U] {B,BL} U R' U' Rw U R' U' Rw2 R'"
+   ],
+   "s": "BR B' R' L R L B BR' B L B' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "56": {
+   "name": "Jr-",
+   "was": {
+    "a": [
+     "[U'] {B,U} U' R BR' U R' U' R BR U R'"
+    ],
+    "s": "R B' BR' R' B R B' BR R' B"
+   },
+   "a": [
+    "[U'] {B,U} U' R BR' U R' U' R BR U R'"
+   ],
+   "s": "R B' BR' R' B R B' BR R' B U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "57": {
+   "name": "Jl0",
+   "was": {
+    "a": [
+     "[U] {R,BR} L R' U R D' R U' R' D L'",
+     "{L,F} U R' U' R BR' U Rw'",
+     "R U' R' U Rw U'"
+    ],
+    "s": "R' B' R' BR' B L' B' BR B L' R' L'"
+   },
+   "a": [
+    "[U] {R,BR} L R' U R D' R U' R' D L'",
+    "{L,F} U R' U' R BR' U Rw' R U' R' U Rw U'"
+   ],
+   "s": "R' B' R' BR' B L' B' BR B L' R' L' U'",
+   "why": [
+    "alt 1: the two alts are one alg split in two; joined they solve the case",
+    "alt 2: joined onto the alt before it",
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "59": {
+   "name": "Jl-",
+   "was": {
+    "a": [
+     "[U] {U,BL} H' U S"
+    ],
+    "s": "B L' B' L U' L R' L' R"
+   },
+   "a": [
+    "[U] {U,BL} H' U S"
+   ],
+   "s": "B L' B' L U' L R' L' R U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "61": {
+   "name": "Ls+",
+   "was": {
+    "a": [
+     "[U'] {L,U} U' R' D' R U R' D R"
+    ],
+    "s": "B' BR' B L' B' BR B L"
+   },
+   "a": [
+    "[U'] {L,U} U' R' D' R U R' D R"
+   ],
+   "s": "B' BR' B L' B' BR B L U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "62": {
+   "name": "Ls-",
+   "was": {
+    "a": [
+     "[U'] {B,L} BR R' Rw U' Rw' R BR' R' Rw U Rw'",
+     "{U,BL} S U H U H"
+    ],
+    "s": "R L' B' R' B L U L' B' R B L R'"
+   },
+   "a": [
+    "[U'] {B,L} BR R' Rw U' Rw' R BR' R' Rw U Rw'",
+    "{U,BL} S U H U H"
+   ],
+   "s": "R L' B' R' B L U L' B' R B L R' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "66": {
+   "name": "La0",
+   "was": {
+    "a": [
+     "{L,F} Rw R' U R D' R U' R' D Rw'"
+    ],
+    "s": "L R' L' R' L U' B' R' B R U L' R'"
+   },
+   "a": [
+    "{L,F} Rw R' U R D' R U' R' D Rw'"
+   ],
+   "s": "L R' L' R' L U' B' R' B R U L' R' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "70": {
+   "name": "Lb+",
+   "was": {
+    "a": [
+     "[U'] {L,F} U Rw' R U' R' U Rw U'"
+    ],
+    "s": "B' L' U' B' L' B L U L B"
+   },
+   "a": [
+    "[U'] {L,F} U Rw' R U' R' U Rw U'"
+   ],
+   "s": "B' L' U' B' L' B L U L B U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "71": {
+   "name": "Lb-",
+   "was": {
+    "a": [
+     "[U'] {U,BR} H' U' S"
+    ],
+    "s": "R B' R' B U B L' B' L"
+   },
+   "a": [
+    "[U'] {U,BR} H' U' S"
+   ],
+   "s": "R B' R' B U B L' B' L U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "72": {
+   "name": "Lr0",
+   "was": {
+    "a": [
+     "{R,BR} Rw' R U R' U' Rw BR Rw' U R U' R' Rw"
+    ],
+    "s": "L' B U' B L' B L B U L' B' L'"
+   },
+   "a": [
+    "{R,BR} Rw' R U R' U' Rw BR Rw' U R U' R' Rw"
+   ],
+   "s": "L' B U' B L' B L B U L' B' L' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "73": {
+   "name": "Lr+",
+   "was": {
+    "a": [
+     "[U'] {U,F} S' U' H"
+    ],
+    "s": "B' R B R' U R' L R L'"
+   },
+   "a": [
+    "[U'] {U,F} S' U' H"
+   ],
+   "s": "B' R B R' U R' L R L' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "75": {
+   "name": "Ll0",
+   "was": {
+    "a": [
+     "[U'] {U,F} S' U' S"
+    ],
+    "s": "L' B L B' U B L' B' L"
+   },
+   "a": [
+    "[U'] {U,F} S' U' S"
+   ],
+   "s": "L' B L B' U B L' B' L U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "77": {
+   "name": "Ll-",
+   "was": {
+    "a": [
+     "[U'] {B,U} U' R U Rw' U' R U Rw R2'"
+    ],
+    "s": "B' R BR R L R' BR' B R' B' L' B"
+   },
+   "a": [
+    "[U'] {B,U} U' R U Rw' U' R U Rw R2'"
+   ],
+   "s": "B' R BR R L R' BR' B R' B' L' B U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "78": {
+   "name": "Ws0",
+   "was": {
+    "a": [
+     "[U] {U,F} S' U H U' {U,BL} S'"
+    ],
+    "s": "L' B L B' U B' R B R' U' R' L R L'"
+   },
+   "a": [
+    "[U] {U,F} S' U H U' {U,BL} S'"
+   ],
+   "s": "L' B L B' U B' R B R' U' R' L R L' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "79": {
+   "name": "Ws+",
+   "was": {
+    "a": [
+     "[U] {B,U} BR' R' U' R D R' U R D' BR",
+     "[U] {BR,U} U' R' U' R D R' U R D' U"
+    ],
+    "s": "BR' L R' BR' R L' R' BR R BR"
+   },
+   "a": [
+    "[U] {B,U} BR' R' U' R D R' U R D' BR",
+    "[U] {BR,U} U' R' U' R D R' U R D' U"
+   ],
+   "s": "BR' L R' BR' R L' R' BR R BR U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "80": {
+   "name": "Ws-",
+   "was": {
+    "a": [
+     "[U'] {BL,F} U R U R' D' R U' R' U' D"
+    ],
+    "s": "R L U L' B BR' B' L B BR B' U' L' R'"
+   },
+   "a": [
+    "[U'] {BL,F} U R U R' D' R U' R' U' D"
+   ],
+   "s": "R L U L' B BR' B' L B BR B' U' L' R' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "82": {
+   "name": "Wc+",
+   "was": {
+    "a": [
+     "[U'] S U' S' U S"
+    ],
+    "s": "L' B L B' U' B L' B' L U L R' L' R"
+   },
+   "a": [
+    "[U'] S U' S' U S"
+   ],
+   "s": "L' B L B' U' B L' B' L U L R' L' R U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "83": {
+   "name": "Wc-",
+   "was": {
+    "a": [
+     "[U'] Rw' L R L' U' H' U Rw R'"
+    ],
+    "s": "B BR' U L' B L B' U' BR B' R B' R' B"
+   },
+   "a": [
+    "[U'] Rw' L R L' U' H' U Rw R'"
+   ],
+   "s": "B BR' U L' B L B' U' BR B' R B' R' B U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "85": {
+   "name": "Wa+",
+   "was": {
+    "a": [
+     "[U] {U,BL} Rw B' R' B U S' U' Rw' R"
+    ],
+    "s": "BR B' U' R B' R' B U B BR' L' B L B'"
+   },
+   "a": [
+    "[U] {U,BL} Rw B' R' B U S' U' Rw' R"
+   ],
+   "s": "BR B' U' R B' R' B U B BR' L' B L B' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "86": {
+   "name": "Wa-",
+   "was": {
+    "a": [
+     "[U] S' U S U' S'"
+    ],
+    "s": "B' R B R' U' R B' R' B U B' R B R'"
+   },
+   "a": [
+    "[U] S' U S U' S'"
+   ],
+   "s": "B' R B R' U' R B' R' B U B' R B R' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "88": {
+   "name": "Wb+",
+   "was": {
+    "a": [
+     "[U'] {U,BR} BR' R U' S' U R' BR"
+    ],
+    "s": "B BR' U' B' R B R' U BR B'"
+   },
+   "a": [
+    "[U'] {U,BR} BR' R U' S' U R' BR"
+   ],
+   "s": "B BR' U' B' R B R' U BR B' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "90": {
+   "name": "Wr0",
+   "was": {
+    "a": [
+     "[U'] {U,F} Rw' L R L' U S' U' Rw R'"
+    ],
+    "s": "B BR' B' R BR R' B R B' BR' B R' BR B'"
+   },
+   "a": [
+    "[U'] {U,F} Rw' L R L' U S' U' Rw R'"
+   ],
+   "s": "B BR' B' R BR R' B R B' BR' B R' BR B' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "91": {
+   "name": "Wr+",
+   "was": {
+    "a": [
+     "{U,BL} Rw' R U S' U' L R' L' Rw"
+    ],
+    "s": "L' B L B' U' R' U R' B' R B U' R"
+   },
+   "a": [
+    "{U,BL} Rw' R U S' U' L R' L' Rw"
+   ],
+   "s": "L' B L B' U' R' U R' B' R B U' R U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "92": {
+   "name": "Wr-",
+   "was": {
+    "a": [
+     "[U] {U,BR} S U' S' U' S'"
+    ],
+    "s": "L R BR R' L' R BR' R' U' B L' B' L"
+   },
+   "a": [
+    "[U] {U,BR} S U' S' U' S'"
+   ],
+   "s": "L R BR R' L' R BR' R' U' B L' B' L U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "93": {
+   "name": "Wl0",
+   "was": {
+    "a": [
+     "[U] Rw' R L R' L' Rw U' Rw' L R L' R' Rw"
+    ],
+    "s": "B U B' R BR R' U' B' R BR B R'"
+   },
+   "a": [
+    "[U] Rw' R L R' L' Rw U' Rw' L R L' R' Rw"
+   ],
+   "s": "B U B' R BR R' U' B' R BR B R' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "94": {
+   "name": "Wl+",
+   "was": {
+    "a": [
+     "[U'] {U,BL} S' U S U S"
+    ],
+    "s": "BR B L' B' BR' L U' BR L R' L' R BR'"
+   },
+   "a": [
+    "[U'] {U,BL} S' U S U S"
+   ],
+   "s": "BR B L' B' BR' L U' BR L R' L' R BR' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "95": {
+   "name": "Wl-",
+   "was": {
+    "a": [
+     "Rw R' U' H' U B' R B Rw'"
+    ],
+    "s": "R B' R' B U L U' L B L' B' U L'"
+   },
+   "a": [
+    "Rw R' U' H' U B' R B Rw'"
+   ],
+   "s": "R B' R' B U L U' L B L' B' U L' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "96": {
+   "name": "Bs0",
+   "was": {
+    "a": [
+     "{U,BL} R' U' L R L' U' R B' R' B U R' U R",
+     "[U] {U,F} U H U H U' S U' S"
+    ],
+    "s": "L' U' L U' R' L R L' U B L' B' U L"
+   },
+   "a": [
+    "{U,BL} R' U' L R L' U' R B' R' B U R' U R",
+    "{U,F} U H U H U' S U' S"
+   ],
+   "s": "L' U' L U' R' L R L' U B L' B' U L",
+   "why": [
+    "alt: opening AUF assumed another angle (\"[U] {U,F} U H U H U' S U' S\" -> \"{U,F} U H U H U' S U' S\")"
+   ]
+  },
+  "97": {
+   "name": "Bs+",
+   "was": {
+    "a": [
+     "[U] {U,BL} S U S U H"
+    ],
+    "s": "B U B' R BR R' U' B' R BR R' B"
+   },
+   "a": [
+    "[U] {U,BL} S U S U H"
+   ],
+   "s": "B U B' R BR R' U' B' R BR R' B U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "98": {
+   "name": "Bs-",
+   "was": {
+    "a": [
+     "[U'] {U,BL} H' U' S' U' S'",
+     "[U'] H U' H U' S"
+    ],
+    "s": "B' R BR' R' B U R BR' R' B U' B'"
+   },
+   "a": [
+    "[U'] {U,BL} H' U' S' U' S'",
+    "[U'] H U' H U' S"
+   ],
+   "s": "B' R BR' R' B U R BR' R' B U' B' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "99": {
+   "name": "Bc0",
+   "was": {
+    "a": [
+     "[U'] {U,BR} S' U' S' U' S'"
+    ],
+    "s": "L R BR R' L' R BR' R' U' R' L R L'"
+   },
+   "a": [
+    "[U'] {U,BR} S' U' S' U' S'"
+   ],
+   "s": "L R BR R' L' R BR' R' U' R' L R L' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "102": {
+   "name": "Ba0",
+   "was": {
+    "a": [
+     "[U] {U,BL} S U S U S",
+     "{U,BR} S' U' Rw' R H' R' Rw"
+    ],
+    "s": "R' BR R B' R' U L U' B U L' U' BR' R"
+   },
+   "a": [
+    "[U] {U,BL} S U S U S",
+    "[U'] {U,BR} S' U' Rw' R H' R' Rw"
+   ],
+   "s": "R' BR R B' R' U L U' B U L' U' BR' R",
+   "why": [
+    "alt: opening AUF assumed another angle (\"{U,BR} S' U' Rw' R H' R' Rw\" -> \"[U'] {U,BR} S' U' Rw' R H' R' Rw\")"
+   ]
+  },
+  "103": {
+   "name": "Ba+",
+   "was": {
+    "a": [
+     "[U] S' U Rw R' L R' L' R' Rw2",
+     "[U'] {U,F} H U' S U' H'",
+     "[U'] {U,F} S U' H' U' S'"
+    ],
+    "s": "L U B L B' L U L' R' L R U' L U' L'"
+   },
+   "a": [
+    "[U] S' U Rw R' L R' L' R' Rw2",
+    "[U'] {U,F} H U' S U' H'",
+    "[U'] {U,F} S U' H' U' S'"
+   ],
+   "s": "L U B L B' L U L' R' L R U' L U' L' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "104": {
+   "name": "Ba-",
+   "was": {
+    "a": [
+     "[U] {BR,U} U' BLw' U' L R L' R' U BLw U"
+    ],
+    "s": "BR' R' U' R L R' L' U R BR"
+   },
+   "a": [
+    "[U] {BR,U} U' BLw' U' L R L' R' U BLw U"
+   ],
+   "s": "BR' R' U' R L R' L' U R BR U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "109": {
+   "name": "Br+",
+   "was": {
+    "a": [
+     "{U,BL} B' BLw U S' U' BLw' B"
+    ],
+    "s": "R B' BR' R' B R B' BR B R'"
+   },
+   "a": [
+    "{U,BL} B' BLw U S' U' BLw' B"
+   ],
+   "s": "R B' BR' R' B R B' BR B R' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "114": {
+   "name": "Zs0",
+   "was": {
+    "a": [
+     "Rw U' Rw' H S Rw U Rw'"
+    ],
+    "s": "L' B' BR' B L B' BR B' L' B' L"
+   },
+   "a": [
+    "Rw U' Rw' H S Rw U Rw'"
+   ],
+   "s": "L' B' BR' B L B' BR B' L' B' L U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "115": {
+   "name": "Zs+",
+   "was": {
+    "a": [
+     "U' B U' R B' R' B U R' L R L' B R B R'",
+     "U' {BL,F} B R' L R' L' R U' L R' L' R U B' R"
+    ],
+    "s": "BR U B' R' BR R L R' BR' L' R B U' BR'"
+   },
+   "a": [
+    "U' B U' R B' R' B U R' L R L' B R B R'",
+    "[U] {BL,F} B R' L R' L' R U' L R' L' R U B' R"
+   ],
+   "s": "BR U B' R' BR R L R' BR' L' R B U' BR'",
+   "why": [
+    "alt: opening AUF assumed another angle (\"U' {BL,F} B R' L R' L' R U' L R' L' R U B' R\" -> \"[U] {BL,F} B R' L R' L' R U' L R' L' R U B' R\")"
+   ]
+  },
+  "117": {
+   "name": "Zc0",
+   "was": {
+    "a": [
+     "[U] H' U' H' U S",
+     "[U'] {U,BR} H U' S' U H"
+    ],
+    "s": "R B' BR' B R' U R B' BR' R' B"
+   },
+   "a": [
+    "[U] H' U' H' U S",
+    "[U] {U,BR} H U' S' U H"
+   ],
+   "s": "R B' BR' B R' U R B' BR' R' B",
+   "why": [
+    "alt: opening AUF assumed another angle (\"[U'] {U,BR} H U' S' U H\" -> \"[U] {U,BR} H U' S' U H\")"
+   ]
+  },
+  "118": {
+   "name": "Zc+",
+   "was": {
+    "a": [
+     "U' {L,F} U R' U' R U R D R' U' R D' R'"
+    ],
+    "s": "R BR R' L R BR' R' L' R' L R L'"
+   },
+   "a": [
+    "U' {L,F} U R' U' R U R D R' U' R D' R'"
+   ],
+   "s": "R BR R' L R BR' R' L' R' L R L' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "119": {
+   "name": "Zc-",
+   "was": {
+    "a": [
+     "[U] {B,U} U' R BR' R' U R U' BR R' U"
+    ],
+    "s": "B' R BR' B R' B' R BR R' B"
+   },
+   "a": [
+    "[U] {B,U} U' R BR' R' U R U' BR R' U"
+   ],
+   "s": "B' R BR' B R' B' R BR R' B U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "121": {
+   "name": "Za+",
+   "was": {
+    "a": [
+     "[U] {U,BR} S U' S U S'"
+    ],
+    "s": "B U B' R BR B BR' B R' U' B"
+   },
+   "a": [
+    "[U] {U,BR} S U' S U S'"
+   ],
+   "s": "B U B' R BR B BR' B R' U' B U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "122": {
+   "name": "Za-",
+   "was": {
+    "a": [
+     "[U'] {B,BL} R' U' R U R' Rw U' R' U Rw U R' U' Rw",
+     "[U'] {BR,U} D R' U R U' R D' R' U R' U' R"
+    ],
+    "s": "BR' R L' B L B' R' BR' B' L' B BR' L"
+   },
+   "a": [
+    "[U'] {B,BL} R' U' R U R' Rw U' R' U Rw U R' U' Rw",
+    "[U'] {BR,U} D R' U R U' R D' R' U R' U' R"
+   ],
+   "s": "BR' R L' B L B' R' BR' B' L' B BR' L U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "123": {
+   "name": "Zb0",
+   "was": {
+    "a": [
+     "{R,U} U' R BR' R' U R U' BR U R'"
+    ],
+    "s": "R' B BR L R L' R' BR' L' B' L R"
+   },
+   "a": [
+    "{R,U} U' R BR' R' U R U' BR U R'"
+   ],
+   "s": "R' B BR L R L' R' BR' L' B' L R U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "125": {
+   "name": "Zb-",
+   "was": {
+    "a": [
+     "[U'] S U S"
+    ],
+    "s": "L R' L' R U' L R' L' R"
+   },
+   "a": [
+    "[U'] S U S"
+   ],
+   "s": "L R' L' R U' L R' L' R U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "126": {
+   "name": "Zr0",
+   "was": {
+    "a": [
+     "[U'] {U,BR} S U S U' S"
+    ],
+    "s": "B U' B' L' B BR' B L B' BR U B'"
+   },
+   "a": [
+    "[U'] {U,BR} S U S U' S"
+   ],
+   "s": "B U' B' L' B BR' B L B' BR U B' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "127": {
+   "name": "Zr+",
+   "was": {
+    "a": [
+     "[U'] H U S'"
+    ],
+    "s": "R' L R L' U' B' R B R'"
+   },
+   "a": [
+    "[U'] H U S'"
+   ],
+   "s": "R' L R L' U' B' R B R' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "128": {
+   "name": "Zr-",
+   "was": {
+    "a": [
+     "[U'] {U,BL} Rw R' L R' L' Rw2 R'"
+    ],
+    "s": "BR B' R' L R L B BR' L"
+   },
+   "a": [
+    "[U'] {U,BL} Rw R' L R' L' Rw2 R'"
+   ],
+   "s": "BR B' R' L R L B BR' L U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "129": {
+   "name": "Zl0",
+   "was": {
+    "a": [
+     "[U'] S U H"
+    ],
+    "s": "B' R B R' U' L R' L' R"
+   },
+   "a": [
+    "[U'] S U H"
+   ],
+   "s": "B' R B R' U' L R' L' R U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "131": {
+   "name": "Zl-",
+   "was": {
+    "a": [
+     "[U'] {BR,U} U R U' R' L' R L U R' U'"
+    ],
+    "s": "BR R BR' B' R' B R BR R' BR'"
+   },
+   "a": [
+    "[U'] {BR,U} U R U' R' L' R L U R' U'"
+   ],
+   "s": "BR R BR' B' R' B R BR R' BR' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "132": {
+   "name": "Ss0",
+   "was": {
+    "a": [
+     "[U] {R,BR} U R' U' R' D R' U R D' R' U'",
+     "[U] {B,U} U R' U' R D' R U' R' D R' U' R U'"
+    ],
+    "s": "B' R BR R' B R BR' R' B U' B'"
+   },
+   "a": [
+    "[U] {R,BR} U R' U' R' D R' U R D' R' U'",
+    "[U] {B,U} U R' U' R D' R U' R' D R' U' R U'"
+   ],
+   "s": "B' R BR R' B R BR' R' B U' B' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "134": {
+   "name": "Ss-",
+   "was": {
+    "a": [
+     "[U'] {BR,BL} B R' L R' L' R U H U' R B'"
+    ],
+    "s": "BR' R U L' B L B' U' B' R B R BR"
+   },
+   "a": [
+    "[U'] {BR,BL} B R' L R' L' R U H U' R B'"
+   ],
+   "s": "BR' R U L' B L B' U' B' R B R BR U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "135": {
+   "name": "Sc0",
+   "was": {
+    "a": [
+     "[U] {BL,F} R' B U' S U R B'",
+     "[U] Rw' L R L' U H U' Rw R'"
+    ],
+    "s": "B' U B BR B' L' B BR' B L B U' B"
+   },
+   "a": [
+    "[U] {BL,F} R' B U' S U R B'",
+    "[U] Rw' L R L' U H U' Rw R'"
+   ],
+   "s": "B' U B BR B' L' B BR' B L B U' B U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "136": {
+   "name": "Sc+",
+   "was": {
+    "a": [
+     "[U] {BL,F} D' R U' R' U R' D R U' R U R'"
+    ],
+    "s": "B U B' R BR B' BR' R' B"
+   },
+   "a": [
+    "[U] {BL,F} D' R U' R' U R' D R U' R U R'"
+   ],
+   "s": "B U B' R BR B' BR' R' B U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "137": {
+   "name": "Sc-",
+   "was": {
+    "a": [
+     "[U'] H' U S' U' H"
+    ],
+    "s": "BR B U B' R' L R L B L U' B' BR'"
+   },
+   "a": [
+    "[U'] H' U S' U' H"
+   ],
+   "s": "BR B U B' R' L R L B L U' B' BR' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "138": {
+   "name": "Sa0",
+   "was": {
+    "a": [
+     "[U'] {U,BL} S' U S' U' H"
+    ],
+    "s": "R U' B' R BR' R B U R B' BR' B R'"
+   },
+   "a": [
+    "[U'] {U,BL} S' U S' U' H"
+   ],
+   "s": "R U' B' R BR' R B U R B' BR' B R' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "140": {
+   "name": "Sa-",
+   "was": {
+    "a": [
+     "[U] {R,U} U' R U R' U' R' D' R U R' D R"
+    ],
+    "s": "L R' L B BR' B' L B BR B' R"
+   },
+   "a": [
+    "[U] {R,U} U' R U R' U' R' D' R U R' D R"
+   ],
+   "s": "L R' L B BR' B' L B BR B' R U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "141": {
+   "name": "Sb0",
+   "was": {
+    "a": [
+     "{R,U} R U' BR U R' U' R BR' R' U"
+    ],
+    "s": "R' L' B BR L R L R' BR' L' B' R"
+   },
+   "a": [
+    "{R,U} R U' BR U R' U' R BR' R' U"
+   ],
+   "s": "R' L' B BR L R L R' BR' L' B' R U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "142": {
+   "name": "Sb+",
+   "was": {
+    "a": [
+     "[U] S' U' S'"
+    ],
+    "s": "R' L R L' U R' L R L'"
+   },
+   "a": [
+    "[U] S' U' S'"
+   ],
+   "s": "R' L R L' U R' L R L' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "144": {
+   "name": "Sr0",
+   "was": {
+    "a": [
+     "[U] {U,BR} H' U' S'",
+     "[U] {U,BL} H U' S"
+    ],
+    "s": "B' R B R' U B L' B' L"
+   },
+   "a": [
+    "[U] {U,BR} H' U' S'",
+    "[U] {U,BL} H U' S"
+   ],
+   "s": "B' R B R' U B L' B' L U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "145": {
+   "name": "Sr+",
+   "was": {
+    "a": [
+     "[U] {BL,F} U' R' U R B R' B' U' R U"
+    ],
+    "s": "B' L' B' R BR R' B' R B BR' R' B L B"
+   },
+   "a": [
+    "[U] {BL,F} U' R' U R B R' B' U' R U"
+   ],
+   "s": "B' L' B' R BR R' B' R B BR' R' B L B U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "147": {
+   "name": "Sl0",
+   "was": {
+    "a": [
+     "[U] {U,BL} S' U' S' U S'"
+    ],
+    "s": "R B BR' B R' U' B U' R B' BR' B R'"
+   },
+   "a": [
+    "[U] {U,BL} S' U' S' U S'"
+   ],
+   "s": "R B BR' B R' U' B U' R B' BR' B R' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "148": {
+   "name": "Sl+",
+   "was": {
+    "a": [
+     "[U] {B,U} Rw' R U' R U Rw R"
+    ],
+    "s": "B BR' R B' R' B' L' B' BR L B'"
+   },
+   "a": [
+    "[U] {B,U} Rw' R U' R U Rw R"
+   ],
+   "s": "B BR' R B' R' B' L' B' BR L B' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "149": {
+   "name": "Sl-",
+   "was": {
+    "a": [
+     "[U] {U,BL} S U' H'"
+    ],
+    "s": "L R' L' R U B L' B' L"
+   },
+   "a": [
+    "[U] {U,BL} S U' H'"
+   ],
+   "s": "L R' L' R U B L' B' L U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "151": {
+   "name": "Ts+",
+   "was": {
+    "a": [
+     "{R,BR} R' U' R Rw' U' R U R' Rw U"
+    ],
+    "s": "R B' BR B' BR' B R' U' B"
+   },
+   "a": [
+    "{R,BR} R' U' R Rw' U' R U R' Rw U"
+   ],
+   "s": "R B' BR B' BR' B R' U' B U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "152": {
+   "name": "Ts-",
+   "was": {
+    "a": [
+     "{L,U} R U R' Rw U R' U' R Rw' U'"
+    ],
+    "s": "B' U R B' BR B BR' B R'"
+   },
+   "a": [
+    "{L,U} R U R' Rw U R' U' R Rw' U'"
+   ],
+   "s": "B' U R B' BR B BR' B R' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "156": {
+   "name": "Ta0",
+   "was": {
+    "a": [
+     "{B,BL} U R D' R U' R' D R'"
+    ],
+    "s": "L' B' BR B' L B BR' B"
+   },
+   "a": [
+    "{B,BL} U R D' R U' R' D R'"
+   ],
+   "s": "L' B' BR B' L B BR' B U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "162": {
+   "name": "Tr0",
+   "was": {
+    "a": [
+     "[U] {B,BL} R D R' U R D' R U' R"
+    ],
+    "s": "B' BR' B L' B' BR B' L B'"
+   },
+   "a": [
+    "[U] {B,BL} R D R' U R D' R U' R"
+   ],
+   "s": "B' BR' B L' B' BR B' L B' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "165": {
+   "name": "Tl0",
+   "was": {
+    "a": [
+     "[U'] {B,U} R' D' R U' R' D R' U R'"
+    ],
+    "s": "R B' R' B R BR R' L R BR' R' L'"
+   },
+   "a": [
+    "[U'] {B,U} R' D' R U' R' D R' U R'"
+   ],
+   "s": "R B' R' B R BR R' L R BR' R' L' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "168": {
+   "name": "Xs0",
+   "was": {
+    "a": [
+     "S U S U S' U' H"
+    ],
+    "s": "R B' BR' R BR' B' BR R' BR' B BR' R' B"
+   },
+   "a": [
+    "S U S U S' U' H"
+   ],
+   "s": "R B' BR' R BR' B' BR R' BR' B BR' R' B U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "173": {
+   "name": "Xb-",
+   "was": {
+    "a": [
+     "[U] S U' S' U S U S"
+    ],
+    "s": "B' R BR R' BR B R' U R' B' BR' B R'"
+   },
+   "a": [
+    "[U] S U' S' U S U S"
+   ],
+   "s": "B' R BR R' BR B R' U R' B' BR' B R' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "175": {
+   "name": "Ys+",
+   "was": {
+    "a": [
+     "{U,BL} S' U' S U' S"
+    ],
+    "s": "B' R BR B' BR' B R' U' B' L' B' L"
+   },
+   "a": [
+    "{U,BL} S' U' S U' S"
+   ],
+   "s": "B' R BR B' BR' B R' U' B' L' B' L U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "176": {
+   "name": "Ys-",
+   "was": {
+    "a": [
+     "{U,BR} S U S' U S'"
+    ],
+    "s": "B' R BR B' BR' B R' U' R B R'"
+   },
+   "a": [
+    "{U,BR} S U S' U S'"
+   ],
+   "s": "B' R BR B' BR' B R' U' R B R' U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  },
+  "178": {
+   "name": "Yb+",
+   "was": {
+    "a": [
+     "{U,BL} S U' S U' S'"
+    ],
+    "s": "B' R BR R BR R' B U B' BR' B R'"
+   },
+   "a": [
+    "{U,BL} S U' S U' S'"
+   ],
+   "s": "B' R BR R BR R' B U B' BR' B R' U",
+   "why": [
+    "setup: was one U AUF off the main alg's angle"
+   ]
+  },
+  "179": {
+   "name": "Yb-",
+   "was": {
+    "a": [
+     "{U,BR} S' U S' U S"
+    ],
+    "s": "L' B L B U R B' BR B BR' R' B"
+   },
+   "a": [
+    "{U,BR} S' U S' U S"
+   ],
+   "s": "L' B L B U R B' BR B BR' R' B U'",
+   "why": [
+    "setup: was one U' AUF off the main alg's angle"
+   ]
+  }
+ }
+}

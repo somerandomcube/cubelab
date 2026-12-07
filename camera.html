@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeLab — Camera Cube</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='9' width='26' height='18' rx='4' fill='%237c5cff'/%3E%3Crect x='11' y='5' width='10' height='6' rx='2' fill='%237c5cff'/%3E%3Ccircle cx='16' cy='18' r='6' fill='%2334d399'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/camera.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">Cube<span>Lab</span></div>
+    <nav class="tabs">
+      <a class="tab-btn" href="index.html">⏱ Timer</a>
+      <a class="tab-btn" href="fto-practice.html">🎯 FTO Practice</a>
+      <a class="tab-btn" href="fto.html">🔺 FTO Lab</a>
+      <a class="tab-btn" href="fto-solver.html">🧩 FTO Solver</a>
+      <a class="tab-btn" href="lbt.html">📚 FTO Algs</a>
+      <a class="tab-btn" href="bld.html">🙈 BLD Memo</a>
+      <a class="tab-btn" href="memo.html">🧠 Memo Trainer</a>
+      <span class="tab-btn active">📷 Camera Cube</span>
+    </nav>
+  </header>
+  <main class="cam-main">
+    <div class="mode-tabs" id="modeTabs">
+      <button class="tab-btn" data-mode="live">Live</button>
+      <button class="tab-btn" data-mode="replays">Replays</button>
+      <button class="tab-btn" data-mode="train">Train</button>
+      <button class="tab-btn" data-mode="setup">Setup</button>
+      <a class="tab-btn howto-link" href="camera-howto.html">How to ↗</a>
+    </div>
+    <div class="cam-grid">
+      <section class="card cam-view">
+        <div class="cam-stage" id="stage">
+          <video id="video" playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div class="frame-warn hidden" id="frameWarn" role="status"></div>
+          <video id="rpVideo" playsinline muted></video>
+          <div class="cam-empty" id="camEmpty">Camera off — press “Start camera” (Setup) or “Start tracking” (Live)</div>
+        </div>
+        <div class="cam-stats" id="camStats"></div>
+        <label class="chk"><input type="checkbox" id="mirrorPreview" /> Mirror the preview <span class="hint-inline">(display only; tracking always uses the real picture)</span></label>
+      </section>
+
+      <section class="card cam-live hidden" id="livePanel">
+        <div class="live-head">
+          <span class="pill" id="phasePill">Off</span>
+          <span class="pill" id="confPill">—</span>
+          <div class="spacer"></div>
+          <button id="btnLiveDebug" class="btn ghost hidden" title="Records what the camera sees and what the tracker made of it (up to 60 s) and downloads it, so a problem can be looked at frame by frame. Nothing is uploaded.">● Record for a bug report</button>
+          <button id="btnLiveStart" class="btn primary">Start tracking</button>
+        </div>
+        <div class="cam-timer" id="camTimer">
+          <div class="t mono" id="timerTime">0.00</div>
+          <div class="hint-inline" id="timerHint">Scramble, then hold space to start (any key stops)</div>
+        </div>
+        <label class="chk"><input type="checkbox" id="inspToggle" /> WCA inspection (15 s) <span class="hint-inline">— overtime and face turns are flagged, never penalised</span></label>
+        <div class="verdicts" id="liveMsg"></div>
+        <div class="live-cube-wrap">
+          <canvas class="live-cube3d hidden" id="liveCube3d" aria-label="Your cube as you hold it right now"></canvas>
+          <div class="live-cube" id="liveCube"></div>
+          <div class="cube-view-toggle hidden" id="cubeViewToggle" role="group" aria-label="3D view">
+            <button class="on" data-view="you" title="From where your eyes are">Your view</button>
+            <button data-view="camera" title="From where the camera is — compare with the video">Camera view</button>
+          </div>
+        </div>
+        <div class="row"><span class="lbl">Scramble</span><div class="spacer"></div>
+          <button id="btnScrambledOk" class="btn ghost hidden" title="If you're sure you followed the scramble, tracking restarts from the scrambled state">I scrambled it correctly</button>
+          <button id="btnScramble" class="btn">New scramble</button></div>
+        <div class="scr-moves mono" id="scrMoves">—</div>
+        <div class="scr-fix" id="scrFix"></div>
+        <div class="row"><span class="lbl">Moves</span><span class="hint-inline" id="moveStats"></span><div class="spacer"></div>
+          <button id="btnSolvedReset" class="btn ghost" title="Restart tracking from a solved cube">Cube is solved — reset</button></div>
+        <div class="move-list mono" id="moveList"><span class="pv">—</span></div>
+        <div class="live-report hidden" id="liveReport">
+          <div class="row"><span class="lbl">Solve report</span><span class="hint-inline rp-note"></span></div>
+          <div class="rp-tiles"></div>
+          <div class="rp-cap">Turn rhythm — turns per second, by half second; shaded = pauses ≥ 0.5 s; lines = step finished</div>
+          <svg class="rp-chart" role="img" aria-label="Turns per second over the solve"></svg>
+          <table class="rp-steps"></table>
+        </div>
+        <div class="recon-panel hidden" id="reconPanel">
+          <div class="row"><span class="lbl">Reconstruction</span><span class="hint-inline" id="reconStatus"></span><div class="spacer"></div>
+            <button id="btnReconCopyCam" class="btn ghost">Copy</button>
+            <a id="reconAcn" class="btn ghost" href="https://alg.cubing.net" target="_blank" rel="noopener">alg.cubing.net ↗</a></div>
+          <table class="recon-steps" id="reconSteps"></table>
+          <pre class="recon-text mono" id="reconText"></pre>
+        </div>
+        <p class="hint-inline">Solid moves are confirmed; faded ones may still be revised as more frames come in.
+          Solves are saved to your 3×3 session (📷 in the timer's list). After each solve the whole recording is decoded again
+          in both directions (start = your scramble, end = solved) for the reconstruction.</p>
+      </section>
+
+      <section class="card cam-replay hidden" id="replayPanel">
+        <div class="row" style="margin-top:0"><span class="lbl">Replays</span><span class="hint-inline" id="rpStorage"></span></div>
+        <div class="rp-list" id="rpList"></div>
+        <div class="rp-detail hidden" id="rpDetail">
+          <div class="row"><b id="rpTitle" class="mono"></b></div>
+          <div class="hint-inline" id="rpNote"></div>
+          <div class="row">
+            <button id="rpPlay" class="btn primary">▶</button>
+            <button id="rpPrev" class="btn ghost" title="previous move">◀ move</button>
+            <button id="rpNext" class="btn ghost" title="next move">move ▶</button>
+            <select id="rpSpeed" class="select" title="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+            <span class="rp-time mono" id="rpTime"></span>
+          </div>
+          <input type="range" id="rpScrub" min="0" max="1000" value="0" class="rp-scrub" />
+          <div class="rp-cube" id="rpCube"></div>
+          <div class="rp-legend hint-inline">Camera's confidence per move:
+            <span class="rp-mv">seen</span> <span class="rp-mv c-mid">probably</span> <span class="rp-mv c-weak">weak</span>
+            <span class="rp-mv c-inferred">inferred</span> (not seen; required by your scramble and the solved end)
+            <span class="rp-mv c-edited">your edit</span></div>
+          <div class="rp-moves mono" id="rpMoves"></div>
+          <div class="rp-check" id="rpCheck"></div>
+          <div class="rp-editor hidden" id="rpEditor">
+            <textarea id="rpEditText" class="rp-edit-text mono" rows="9" spellcheck="false"></textarea>
+            <div class="hint-inline" id="rpEditStatus"></div>
+            <div class="row end">
+              <button id="rpRevert" class="btn ghost hidden">Back to the camera's version</button>
+              <button id="rpEditCancel" class="btn ghost">Cancel</button>
+              <button id="rpEditSave" class="btn primary" disabled>Save correction</button>
+            </div>
+          </div>
+          <div class="row end">
+            <button id="rpEdit" class="btn">Edit moves</button>
+            <button id="rpPin" class="btn ghost">Pin</button>
+            <button id="rpDownload" class="btn ghost">Download WebM</button>
+            <button id="rpDelete" class="btn ghost">Delete clip</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card cam-train hidden" id="trainPanel">
+        <h2 style="margin-top:0">Train it on your setup</h2>
+        <p class="muted">Record a few <b>drills</b>: known move sequences that start and end solved. Because the moves are
+          known, every frame's true cube state can be worked out afterwards, which teaches the tracker your camera, cube,
+          hands and light — no smart cube needed. Record them where and how you'll really solve (same camera spot and light).</p>
+        <ol class="muted">
+          <li>Hold the <b>solved</b> cube white on top, green toward you.</li>
+          <li>Pick a drill and press <b>Start</b>, do it at your normal pace (each one is a trigger repeated 6 times — the
+            cube ends solved again), hold still for a second, press <b>Stop and save</b>.</li>
+          <li>Each recording downloads two files (the clip and the tracker's readings). Do every drill a few times — about
+            15–20 recordings in total — then tell me which folder they're in. Nothing is uploaded.</li>
+        </ol>
+        <div class="drill-list" id="drillList"></div>
+        <div class="row"><b id="drillNow" class="mono"></b><div class="spacer"></div><span class="mono" id="drillTime"></span>
+          <button id="btnDrill" class="btn primary">Start</button></div>
+        <div class="hint-inline" id="drillMsg"></div>
+        <div class="hint-inline" id="drillCount"></div>
+        <div class="model-choice hidden" id="modelChoice">
+          <div class="row"><span class="lbl">Tracking model</span></div>
+          <label class="chk"><input type="radio" name="camModel" value="yours" /> Trained on your clips
+            <span class="hint-inline">— reads your cube and light best</span></label>
+          <label class="chk"><input type="radio" name="camModel" value="general" /> General
+            <span class="hint-inline">— for other cameras, cubes or light</span></label>
+          <div class="hint-inline" id="modelMsg"></div>
+        </div>
+      </section>
+
+      <section class="card cam-wizard" id="setupPanel">
+        <ol class="steps" id="steps">
+          <li data-step="camera">Camera</li>
+          <li data-step="place">Placement</li>
+          <li data-step="hold">Hold</li>
+          <li data-step="faces">Colours</li>
+          <li data-step="check">Move check</li>
+          <li data-step="done">Done</li>
+        </ol>
+
+        <div class="step" data-step="camera">
+          <h2>1 · Camera</h2>
+          <p class="muted">Use your phone as a webcam (DroidCam, Iriun …) or any webcam. Set the phone app to its
+            highest resolution and frame rate. Tracking runs on this PC; video is never uploaded.</p>
+          <div class="row">
+            <select id="device" class="select grow"></select>
+            <button id="btnCam" class="btn primary">Start camera</button>
+          </div>
+          <div class="verdicts" id="camVerdict"></div>
+          <div class="row end"><button id="toPlace" class="btn primary" disabled>Next</button></div>
+        </div>
+
+        <div class="step" data-step="place">
+          <h2>2 · Where the camera goes</h2>
+          <p class="muted">Best measured spot: <b>over your right shoulder</b>, roughly 40 cm from the cube and 30 cm
+            above it, looking down at it (~50°). The camera then sees the top, front and right faces, like you do.
+            <b>Nothing to measure</b>: just say roughly where it is; the next step measures the real position.</p>
+          <label class="lbl" for="placement">Where is the camera?</label>
+          <select id="placement" class="select"></select>
+          <details class="adv"><summary class="hint-inline">Advanced</summary>
+            <div class="row">
+              <label class="field"><span class="lbl">Field of view (°, vertical)</span><input id="fovY" type="number" value="" placeholder="auto" min="20" max="100" /></label>
+            </div>
+          </details>
+          <div class="verdicts" id="placeVerdict"></div>
+          <div class="row end"><button class="btn ghost" data-go="camera">Back</button><button id="toHold" class="btn primary">Load tracker &amp; continue</button></div>
+        </div>
+
+        <div class="step" data-step="hold">
+          <h2>3 · Hold the solved cube still</h2>
+          <p class="muted">Hold your <b>solved</b> cube where you solve, in scrambling orientation —
+            <b>white on top, green facing you</b> — and keep it still for about 3 seconds. Fingers on the sides,
+            not over the top face.</p>
+          <div class="progress"><div id="holdBar"></div></div>
+          <div class="verdicts" id="holdVerdict"></div>
+          <div class="row end"><button class="btn ghost" data-go="place">Back</button><button id="btnHold" class="btn primary">Start</button><button id="toFaces" class="btn primary hidden">Next</button></div>
+        </div>
+
+        <div class="step" data-step="faces">
+          <h2>4 · Show every face</h2>
+          <p class="muted">Press start, then turn the solved cube slowly so the camera sees every face:
+            tip it forward four times (x x x x), then turn it four times (y y y y). Pause briefly on each face.
+            The bars fill as each colour is learned.</p>
+          <div class="swatches" id="swatches"></div>
+          <div class="verdicts" id="facesVerdict"></div>
+          <div class="row end"><button class="btn ghost" data-go="hold">Back</button><button id="btnFaces" class="btn primary">Start</button><button id="btnFacesDone" class="btn hidden">Done</button><button id="toCheck" class="btn primary hidden">Next</button></div>
+        </div>
+
+        <div class="step" data-step="check">
+          <h2>5 · Move check</h2>
+          <p class="muted">Hold the solved cube in scrambling orientation again (white top, green front), press start,
+            then do <b class="mono">R U R' U'</b> at normal speed and hold still. This tests the whole pipeline — and
+            catches a camera app that mirrors the picture (it would show up as L' U' L U).</p>
+          <div class="decoded mono" id="checkMoves">—</div>
+          <div class="verdicts" id="checkVerdict"></div>
+          <div class="row end"><button class="btn ghost" data-go="faces">Back</button>
+            <button id="btnCheckSave" class="btn ghost hidden" title="Downloads a short video of this attempt and the tracker's readings — two files you can send for analysis. Nothing is uploaded.">Save this attempt for analysis</button>
+            <button id="btnCheckDone" class="btn hidden">Done</button>
+            <button id="btnCheck" class="btn primary">Start</button><button id="toDone" class="btn primary hidden">Save calibration</button></div>
+        </div>
+
+        <div class="step" data-step="done">
+          <h2>Setup saved</h2>
+          <div class="verdicts" id="doneSummary"></div>
+          <p class="muted">Live tracking, the timer and reconstructions come in the next phases of Camera Cube and will
+            use this calibration. Re-run setup if you move the camera, change the light or use another cube.</p>
+          <div class="row end"><button id="btnRedo" class="btn">Run setup again</button><button id="btnGoLive" class="btn primary">Go live</button></div>
+        </div>
+      </section>
+    </div>
+    <p class="cam-foot">Everything runs in this browser; the video is never uploaded. The tracking model was trained
+      partly on the <a href="https://github.com/KingBobJoeIV/cubed-core" target="_blank" rel="noopener">Cubed Core dataset</a>
+      (© 2026 Manas, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</p>
+  </main>
+  <script type="module" src="js/camera/app/wizard.js"></script>
+  <script type="module" src="js/pairs/quick.js"></script>
+</body>
+</html>

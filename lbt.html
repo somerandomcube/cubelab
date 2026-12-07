@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeLab — FTO Algs</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 30,26 2,26' fill='%2322d3ee'/%3E%3Cpolygon points='9,26 16,14 23,26' fill='%237c5cff'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/lbt.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">Cube<span>Lab</span></div>
+    <nav class="tabs">
+      <a class="tab-btn" href="index.html">⏱ Timer</a>
+      <a class="tab-btn" href="fto-practice.html">🎯 FTO Practice</a>
+      <a class="tab-btn" href="fto.html">🔺 FTO Lab</a>
+      <a class="tab-btn" href="fto-solver.html">🧩 FTO Solver</a>
+      <span class="tab-btn active">📚 FTO Algs</span>
+      <a class="tab-btn" href="bld.html">🙈 BLD Memo</a>
+      <a class="tab-btn" href="memo.html">🧠 Memo Trainer</a>
+      <a class="tab-btn" href="camera.html">📷 Camera Cube</a>
+    </nav>
+  </header>
+
+  <main class="lbt-main">
+    <div class="study-head">
+      <nav class="view-tabs" role="tablist">
+        <button class="view-btn" role="tab" data-view="lbt">LBT</button>
+        <button class="view-btn" role="tab" data-view="l3t">1L3T</button>
+        <button class="view-btn" role="tab" data-view="trainer">L3T Trainer</button>
+      </nav>
+      <div id="totalBox" class="total-learned" title="Cases ticked as Learned" hidden>
+        <span class="lbl">Learned</span>
+        <div id="total-lbt" class="total-item" hidden>
+          <span class="total-name">LBT</span><b></b><span class="bar"><i></i></span>
+        </div>
+        <div id="total-l3t" class="total-item" hidden>
+          <span class="total-name">1L3T</span><b></b><span class="bar"><i></i></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= LBT ================= -->
+    <section class="view" id="view-lbt" hidden>
+      <section class="card lbt-intro">
+        <div class="lbt-intro-text">
+          <h1>LBT study list</h1>
+          <p class="muted">The one-look LBT cases from
+            <a href="https://zwegner.github.io/cubing/fto/lbt-algs.html" target="_blank" rel="noopener">Zach Wegner's Algorithmic LBT</a>,
+            regrouped into the order worth learning them. Diagrams and algs are read live from that page, so his updates show up here.</p>
+          <p id="srcInfo" class="hint"></p>
+        </div>
+        <div class="lbt-legend">
+          <div id="legend" class="diagram small"></div>
+          <p class="hint">Algs and setups work on the triple on the <b>bottom left</b>; diagrams show the left face in front.</p>
+        </div>
+      </section>
+
+      <div class="lbt-controls">
+        <nav id="tierNav" class="tier-nav"></nav>
+        <div class="spacer"></div>
+        <label class="toggle"><input type="checkbox" id="optHide" /> Hide learned</label>
+        <label class="toggle"><input type="checkbox" id="optCompact" /> Compact</label>
+        <label class="toggle"><input type="checkbox" id="optDump" /> Alg dump</label>
+      </div>
+
+      <div id="status" class="lbt-status"></div>
+      <div id="tiers"></div>
+    </section>
+
+    <!-- ================= 1L3T ================= -->
+    <section class="view" id="view-l3t" hidden>
+      <section class="card lbt-intro">
+        <div class="lbt-intro-text">
+          <h1>1L3T study list</h1>
+          <p class="muted">Every one-look L3T case, in the order of Canyon Pettitt's
+            <a id="introVideo" target="_blank" rel="noopener">1 Look Last 3 Triples Tutorial</a> playlist
+            (the first video covers notation and fingertricks). Names, diagrams and algs are read live from
+            <a href="https://mihlefeld.github.io/Alg-Trainers/FTO-L3T-Trainer/index.html" target="_blank" rel="noopener">mihlefeld's FTO L3T Trainer</a>,
+            so they match what you drill there. Press <b>▶</b> next to an alg to watch that case in the tutorial,
+            and <b>Train</b> on a case to add it to the trainer's selection.</p>
+          <p class="hint"><b>Notation:</b> <span class="mono">{U,BR}</span> = rotate so U is on top and BR in front ·
+            <span class="mono">S</span> = sledge <span class="mono">R' L R L'</span> ·
+            <span class="mono">H</span> = hedge <span class="mono">R B' R' B</span> (S′ and H′ are their inverses)</p>
+          <p id="l3tInfo" class="hint"></p>
+        </div>
+        <button class="btn primary" data-view="trainer">⏱ Open the trainer</button>
+      </section>
+
+      <div class="lbt-controls">
+        <nav id="l3tNav" class="tier-nav"></nav>
+        <div class="spacer"></div>
+        <label class="toggle"><input type="checkbox" id="l3tHide" /> Hide learned</label>
+        <label class="toggle"><input type="checkbox" id="l3tCompact" /> Compact</label>
+      </div>
+
+      <div id="l3tStatus" class="lbt-status"></div>
+      <div id="l3tSets"></div>
+
+      <div id="l3tTrainBar" class="train-bar" hidden>
+        <span class="train-count"><b id="selCount">0</b> selected for the trainer</span>
+        <button id="selLearned" class="btn ghost" title="Add every case marked Learned">+ Learned</button>
+        <button id="selClear" class="btn ghost">Clear</button>
+        <button class="btn" data-view="trainer" data-mode="recap" title="Each selected case once">Recap</button>
+        <button class="btn primary" data-view="trainer" data-mode="train" title="Random selected cases">⏱ Train</button>
+      </div>
+    </section>
+
+    <!-- ================= trainer ================= -->
+    <section class="view" id="view-trainer" hidden>
+      <div class="trainer-bar">
+        <p id="trainerNote" class="hint">mihlefeld's FTO L3T Trainer.</p>
+        <div id="trainerActions" class="trainer-actions" hidden>
+          <button id="algNow" class="btn" title="Alg for the scramble on screen">💡 Show alg <kbd>A</kbd></button>
+          <button id="algPrev" class="btn ghost" title="Alg for the case you just solved">↶ Last case <kbd>⇧A</kbd></button>
+        </div>
+        <a id="trainerLink" class="btn ghost" target="_blank" rel="noopener">Open in new tab ↗</a>
+      </div>
+      <iframe id="trainerFrame" class="trainer-frame" title="FTO L3T Trainer" allow="fullscreen; clipboard-write"></iframe>
+    </section>
+  </main>
+
+  <div id="algModal" class="video-modal alg-modal" hidden>
+    <div class="video-box alg-box" role="dialog" aria-modal="true" aria-labelledby="algTitle">
+      <div class="video-head">
+        <div class="video-info"><div><b id="algTitle"></b> <span id="algMeta" class="hint"></span></div></div>
+        <button id="algClose" class="btn ghost" aria-label="Close">✕</button>
+      </div>
+      <div id="algBody" class="alg-body"></div>
+    </div>
+  </div>
+
+  <div id="videoModal" class="video-modal" hidden>
+    <div class="video-box" role="dialog" aria-modal="true" aria-labelledby="videoTitle">
+      <div class="video-head">
+        <img id="videoCase" class="video-case" alt="" />
+        <div class="video-info">
+          <div><b id="videoTitle"></b> <span id="videoMeta" class="hint"></span></div>
+          <div id="videoAlg" class="mono"></div>
+        </div>
+        <a id="videoOpen" class="btn ghost" target="_blank" rel="noopener">YouTube ↗</a>
+        <button id="videoClose" class="btn ghost" aria-label="Close video">✕</button>
+      </div>
+      <div class="video-frame">
+        <iframe id="videoFrame" title="1L3T tutorial video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    LBT algs by <a href="https://zwegner.github.io/cubing/fto/lbt-algs.html" target="_blank" rel="noopener">Zach Wegner</a>
+    · 1L3T order by Canyon Pettitt · L3T trainer by <a href="https://mihlefeld.github.io/Alg-Trainers/" target="_blank" rel="noopener">mihlefeld</a>
+    · “Learned” ticks are saved in this browser
+  </footer>
+
+  <script type="module" src="js/study/app.js"></script>
+  <script type="module" src="js/pairs/quick.js"></script>
+</body>
+</html>

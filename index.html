@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeLab — speedcubing timer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='9' height='9' rx='2' fill='%237c5cff'/%3E%3Crect x='11.5' y='1' width='9' height='9' rx='2' fill='%2322d3ee'/%3E%3Crect x='22' y='1' width='9' height='9' rx='2' fill='%2334d399'/%3E%3Crect x='1' y='11.5' width='9' height='9' rx='2' fill='%23facc15'/%3E%3Crect x='11.5' y='11.5' width='9' height='9' rx='2' fill='%23f1f5f9'/%3E%3Crect x='22' y='11.5' width='9' height='9' rx='2' fill='%23fb923c'/%3E%3Crect x='1' y='22' width='9' height='9' rx='2' fill='%23ef4444'/%3E%3Crect x='11.5' y='22' width='9' height='9' rx='2' fill='%233b82f6'/%3E%3Crect x='22' y='22' width='9' height='9' rx='2' fill='%237c5cff'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">Cube<span>Lab</span></div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="timer">⏱ Timer</button>
+      <button class="tab-btn" data-tab="recon">🎬 Reconstruct</button>
+      <button class="tab-btn" data-tab="solver">🧩 Solver</button>
+      <a class="tab-btn" href="fto-practice.html" style="text-decoration:none">🎯 FTO Practice</a>
+      <a class="tab-btn" href="fto.html" style="text-decoration:none">🔺 FTO Lab</a>
+      <a class="tab-btn" href="fto-solver.html" style="text-decoration:none">🧩 FTO Solver</a>
+      <a class="tab-btn" href="lbt.html" style="text-decoration:none">📚 FTO Algs</a>
+      <a class="tab-btn" href="bld.html" style="text-decoration:none">🙈 BLD Memo</a>
+      <a class="tab-btn" href="memo.html" style="text-decoration:none">🧠 Memo Trainer</a>
+      <a class="tab-btn" href="camera.html" style="text-decoration:none">📷 Camera Cube</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ TIMER ============ -->
+    <section id="tab-timer" class="tab-section active">
+      <div class="timer-top card">
+        <div class="session-row">
+          <label class="lbl" for="sessionSelect">Session</label>
+          <select id="sessionSelect" class="select"></select>
+          <div class="spacer"></div>
+          <button id="btnCopyScramble" class="btn ghost" title="copy scramble">Copy</button>
+          <button id="btnNewScramble" class="btn ghost" title="new scramble">↻ New</button>
+        </div>
+        <div id="scrambleText" class="scramble">loading…</div>
+      </div>
+
+      <div class="timer-grid">
+        <div id="timerZone" class="timer-zone card">
+          <div id="timeDisplay" class="timer-display">0.00</div>
+          <div id="timerHint" class="timer-hint">hold space to start</div>
+        </div>
+
+        <aside class="side-col">
+          <div class="card streak-card">
+            <div class="streak-head">
+              <div id="streakFlame" class="flame">🔥</div>
+              <div class="streak-num-wrap">
+                <div id="streakDays" class="streak-num">0</div>
+                <div id="streakLabel" class="streak-sub">day streak</div>
+              </div>
+            </div>
+            <div class="quota-bar-track"><div id="quotaBar" class="quota-bar"></div></div>
+            <div id="quotaProgressText" class="quota-text">0 / 50 today</div>
+            <div id="streakStatus" class="streak-status"></div>
+            <div id="weekDots" class="week-dots"></div>
+            <label class="quota-edit">Daily quota
+              <input id="quotaInput" type="number" min="1" max="9999" />
+            </label>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Stats</div>
+            <div class="stats-grid">
+              <div><span class="lbl">solves</span><b id="stSolves">0</b></div>
+              <div><span class="lbl">accuracy</span><b id="stAccuracy">—</b></div>
+              <div><span class="lbl">best</span><b id="stBest">—</b></div>
+              <div><span class="lbl">mean</span><b id="stMean">—</b></div>
+              <div><span class="lbl">ao5</span><b id="stAo5">—</b></div>
+              <div><span class="lbl">ao12</span><b id="stAo12">—</b></div>
+            </div>
+          </div>
+
+          <div class="card preview-card">
+            <div class="card-title">Scramble preview</div>
+            <div id="scramblePreview" class="preview-player"></div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="card solves-card">
+        <div class="card-title">Solves <span class="hint-inline">— click a time to reconstruct it</span></div>
+        <div id="solvesList" class="solves-list"></div>
+      </div>
+    </section>
+
+    <!-- ============ RECONSTRUCT ============ -->
+    <section id="tab-recon" class="tab-section">
+      <div class="recon-grid">
+        <aside class="card recon-side">
+          <div class="session-row">
+            <label class="lbl" for="reconSession">Session</label>
+            <select id="reconSession" class="select"></select>
+          </div>
+          <div id="reconList" class="recon-list"></div>
+        </aside>
+
+        <div class="recon-main">
+          <div id="reconPlaceholder" class="card empty-state">
+            <div class="big-ghost">🎬</div>
+            <p>Select a solve on the left to view its scramble and write a reconstruction — CubeDB style.</p>
+          </div>
+          <div id="reconDetail" class="hidden">
+            <div class="card">
+              <div id="reconTitle" class="card-title">solve</div>
+              <div class="lbl">Scramble</div>
+              <div id="reconScramble" class="scramble small"></div>
+            </div>
+            <div class="card recon-player-card">
+              <div id="reconPlayer" class="recon-player"></div>
+            </div>
+            <div class="card">
+              <div class="card-title">Reconstruction <span id="reconCount" class="hint-inline"></span></div>
+              <textarea id="reconMoves" class="moves-input" rows="4"
+                placeholder="Type your solution, e.g.  x2  D' R' L2' U ...  — the player above follows along"></textarea>
+              <div class="btn-row">
+                <button id="btnReconSave" class="btn primary">Save</button>
+                <button id="btnReconCopy" class="btn ghost">Copy</button>
+                <a id="reconAlgLink" class="btn ghost" href="https://alg.cubing.net" target="_blank" rel="noopener">Open in alg.cubing.net ↗</a>
+              </div>
+            </div>
+            <div class="card hidden" id="reconCamera">
+              <div class="card-title">📷 Camera reconstruction <span id="reconCameraNote" class="hint-inline"></span></div>
+              <pre id="reconCameraText" class="cam-recon-text"></pre>
+              <div class="btn-row"><button id="btnUseCamera" class="btn ghost">Use as my reconstruction</button>
+                <a id="reconCameraReplay" class="btn ghost" href="camera.html">▶ Replay with video</a></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SOLVER ============ -->
+    <section id="tab-solver" class="tab-section">
+      <div class="solver-grid">
+        <div class="card solver-left">
+          <div class="card-title">Cube editor <span class="hint-inline">— drag to rotate · click a sticker to paint</span></div>
+          <div id="editorScene" class="editor-scene"></div>
+          <div id="palette" class="palette"></div>
+          <div class="btn-row center">
+            <button id="btnSolved" class="btn ghost">Solved</button>
+            <button id="btnClear" class="btn ghost">Clear</button>
+            <select id="solverScrambleSelect" class="select grow"></select>
+          </div>
+        </div>
+
+        <div class="solver-right">
+          <div class="card">
+            <div class="card-title">Kociemba solver</div>
+            <p class="muted">Paint a real cube state (centers are fixed), or load one of your previous 3×3 scrambles, then let the two-phase algorithm find a short solution.</p>
+            <button id="btnSolve" class="btn primary xl">Solve ▸</button>
+            <div id="solverStatus" class="solver-status">Solver idle</div>
+            <div id="solutionBox" class="solution-box hidden">
+              <div id="solutionText" class="solution-text"></div>
+              <div class="btn-row">
+                <span id="solutionMeta" class="hint-inline grow"></span>
+                <button id="btnCopySolution" class="btn ghost">Copy</button>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Solution playback</div>
+            <div id="solutionPlayer" class="recon-player hidden"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Scrambles &amp; 3D puzzle models by <a href="https://js.cubing.net" target="_blank" rel="noopener">cubing.js</a> (cdn.cubing.net)
+    · Solver: Kociemba two-phase via <a href="https://github.com/ldez/cubejs" target="_blank" rel="noopener">cubejs</a>
+    · Data stays in your browser
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/pairs/quick.js"></script>
+</body>
+</html>

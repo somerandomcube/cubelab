@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeLab — FTO Lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 30,26 2,26' fill='%237c5cff'/%3E%3Cpolygon points='16,10 23,22 9,22' fill='%2322d3ee'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/fto.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">Cube<span>Lab</span></div>
+    <nav class="tabs">
+      <a class="tab-btn" href="index.html">⏱ Timer</a>
+      <a class="tab-btn" href="fto-practice.html">🎯 FTO Practice</a>
+      <span class="tab-btn active">🔺 FTO Lab</span>
+      <a class="tab-btn" href="fto-solver.html">🧩 FTO Solver</a>
+      <a class="tab-btn" href="lbt.html">📚 FTO Algs</a>
+      <a class="tab-btn" href="bld.html">🙈 BLD Memo</a>
+      <a class="tab-btn" href="memo.html">🧠 Memo Trainer</a>
+      <a class="tab-btn" href="camera.html">📷 Camera Cube</a>
+    </nav>
+    <div class="spacer"></div>
+    <div id="initStatus" class="init-status">starting solver…</div>
+  </header>
+
+  <main class="fto-main">
+    <div class="fto-grid">
+      <!-- ================= 3D VIEW ================= -->
+      <div class="card fto-view-card">
+        <div class="fto-view-head">
+          <div class="card-title">Face-Turning Octahedron</div>
+          <div id="solvedBadge" class="solved-badge">SOLVED</div>
+          <label class="lbl chk"><input type="checkbox" id="chkLabels" checked /> labels</label>
+        </div>
+        <div class="fto-scene-wrap">
+          <canvas id="ftoCanvas"></canvas>
+        </div>
+        <div class="hint-inline center-text">drag to rotate freely · double-click to reset view · scroll to zoom · click a face to turn (shift / right-click = counterclockwise)</div>
+        <div class="move-grid" id="moveButtons"></div>
+      </div>
+
+      <!-- ================= CONTROLS ================= -->
+      <div class="fto-side">
+        <div class="card">
+          <div class="card-title">Scramble</div>
+          <div class="btn-row">
+            <button id="btnRandomMoves" class="btn primary">🎲 Random scramble</button>
+            <input id="nMoves" class="num-input" type="number" min="1" max="80" value="40" title="number of random moves" />
+          </div>
+          <textarea id="scrambleText" class="moves-input mono" rows="3"
+            placeholder="Scramble or reconstruction in Twizzle FTO notation — faces U F R L D B BR BL, rotations Uv Rv… T, wide moves r u…, // comments and (grouping) allowed"></textarea>
+          <div class="btn-row">
+            <button id="btnApply" class="btn primary" disabled>Apply from solved</button>
+            <button id="btnLoadRecon" class="btn ghost" title="load the box as a playback track starting from the current state — // comments become stage labels">Follow along ▶</button>
+            <button id="btnReset" class="btn ghost">Reset</button>
+            <button id="btnCopyScramble" class="btn ghost">Copy</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Bencisco solver</div>
+          <p class="muted small method-note">
+            FC → F2T → SC → L2C → LBT are intuitive; L3T uses only the method's four algorithms —
+            sledge <span class="mono">R' L R L'</span>, hedge <span class="mono">R B' R' B</span> and the
+            two corner cycles (TCP) — with top-layer turns and <span class="mono">T</span> / <span class="mono">Uv</span> rotations.
+          </p>
+          <label class="radio-line">think time
+            <select id="budgetSel" class="select slim">
+              <option value="1000">1 s</option>
+              <option value="3000" selected>3 s</option>
+              <option value="8000">8 s</option>
+            </select>
+          </label>
+          <div class="btn-row">
+            <button id="btnSolve" class="btn primary xl" disabled>Solve ▸</button>
+            <button id="btnCancel" class="btn ghost" disabled>Cancel</button>
+          </div>
+          <div id="solveStatus" class="solver-status">Solver warming up…</div>
+          <div id="solutionBox" class="solution-box hidden">
+            <div id="solutionMoves" class="solution-tokens mono"></div>
+            <div class="btn-row playback">
+              <button id="btnFirst" class="btn ghost sq" title="to start">⏮</button>
+              <button id="btnPrev" class="btn ghost sq" title="step back">◀</button>
+              <button id="btnPlay" class="btn primary sq" title="play">▶</button>
+              <button id="btnNext" class="btn ghost sq" title="step forward">▶|</button>
+              <button id="btnLast" class="btn ghost sq" title="to end">⏭</button>
+              <select id="speedSel" class="select slim">
+                <option value="400">0.5×</option>
+                <option value="220" selected>1×</option>
+                <option value="120">2×</option>
+                <option value="60">4×</option>
+              </select>
+              <span class="spacer"></span>
+              <button id="btnCopySolution" class="btn ghost">Copy</button>
+            </div>
+            <div id="solutionMeta" class="hint-inline"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    Bencisco method by Ben Streeter · notation matches Twizzle (cubing.js) · move counts exclude rotations ·
+    model, solver and WebGL viewer built from scratch, no libraries
+  </footer>
+
+  <script type="module" src="js/fto/app.js"></script>
+  <script type="module" src="js/pairs/quick.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+// cubing.js module loader. Prefer the same-origin proxy (serve.py caches the CDN and
+// keeps workers same-origin); fall back to cdn.cubing.net when hosted statically.
+
+const LOCAL = '/cubing/v0/js/cubing/';
+const REMOTE = 'https://cdn.cubing.net/v0/js/cubing/';
+
+export async function loadCubing(mod) {
+  try {
+    return await import(LOCAL + mod);
+  } catch (e) {
+    console.warn(`local cubing proxy unavailable for "${mod}", trying CDN`, e);
+    return import(REMOTE + mod);
+  }
+}
+
+// <twisty-player> elements that exist in the HTML before the module loads come out of
+// the custom-element upgrade permanently blank, so players must be created *after*
+// the definition is registered. createPlayer(mount) returns a handle that queues
+// attributes until then; use it like a subset of the real element.
+const twistyReady = loadCubing('twisty')
+  .then(() => customElements.whenDefined('twisty-player'))
+  .catch((e) => console.warn('twisty-player failed to load (offline?)', e));
+
+const ATTR_ORDER = ['puzzle', 'background', 'control-panel', 'experimental-setup-alg', 'alg'];
+
+export function createPlayer(mount, attrs = {}) {
+  const handle = {
+    el: null,
+    attrs: { ...attrs },
+    setAttribute(k, v) {
+      this.attrs[k] = v;
+      if (this.el) this.el.setAttribute(k, v);
+    },
+    getAttribute(k) {
+      return this.el ? this.el.getAttribute(k) : (this.attrs[k] ?? null);
+    },
+  };
+  // A player constructed while offscreen can come up permanently blank, so wait for
+  // the mount to actually be visible (also defers players on hidden tabs).
+  const visible = new Promise((resolve) => {
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        io.disconnect();
+        resolve();
+      }
+    });
+    io.observe(mount);
+  });
+  Promise.all([twistyReady, visible]).then(() => {
+    const el = document.createElement('twisty-player');
+    el.style.cssText = 'width:100%;height:100%;display:block';
+    const keys = [...ATTR_ORDER.filter((k) => k in handle.attrs),
+                  ...Object.keys(handle.attrs).filter((k) => !ATTR_ORDER.includes(k))];
+    for (const k of keys) el.setAttribute(k, handle.attrs[k]);
+    mount.innerHTML = '';
+    mount.appendChild(el);
+    handle.el = el;
+  });
+  return handle;
+}

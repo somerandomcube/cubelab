@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeLab — 4BLD Memo</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='9' width='28' height='14' rx='7' fill='%2322d3ee'/%3E%3Ccircle cx='10' cy='16' r='3.5' fill='%230a0d14'/%3E%3Ccircle cx='22' cy='16' r='3.5' fill='%230a0d14'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/bld.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">Cube<span>Lab</span></div>
+    <nav class="tabs">
+      <a class="tab-btn" href="index.html">⏱ Timer</a>
+      <a class="tab-btn" href="fto-practice.html">🎯 FTO Practice</a>
+      <a class="tab-btn" href="fto.html">🔺 FTO Lab</a>
+      <a class="tab-btn" href="fto-solver.html">🧩 FTO Solver</a>
+      <a class="tab-btn" href="lbt.html">📚 FTO Algs</a>
+      <span class="tab-btn active">🙈 BLD Memo</span>
+      <a class="tab-btn" href="memo.html">🧠 Memo Trainer</a>
+      <a class="tab-btn" href="camera.html">📷 Camera Cube</a>
+    </nav>
+  </header>
+
+  <main class="bld-main">
+    <nav class="size-switch" aria-label="BLD pages">
+      <a href="bld.html">3×3</a>
+      <span class="on" aria-current="page">4×4</span>
+      <a href="pairs.html">Letter pairs</a>
+      <a href="speffz.html">Speffz</a>
+    </nav>
+    <div class="bld-grid">
+      <!-- ================= INPUTS ================= -->
+      <aside class="bld-side">
+        <section class="card">
+          <div class="card-title">Scramble</div>
+          <textarea id="scramble" class="moves-input mono" rows="4" spellcheck="false"
+            placeholder="Paste a 4x4 scramble, e.g.  R2 D' Fw2 U Rw L2 Uw' B2 … x y'"></textarea>
+          <div class="btn-row">
+            <button id="btnRandom" class="btn ghost">🎲 Random 4BLD scramble</button>
+            <button id="btnClear" class="btn ghost">Clear</button>
+          </div>
+          <div id="scrambleError" class="field-error hidden"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">How you hold the cube</div>
+          <div class="row2">
+            <label class="field"><span class="lbl">Top</span><select id="holdTop" class="select"></select></label>
+            <label class="field"><span class="lbl">Front</span><select id="holdFront" class="select"></select></label>
+          </div>
+          <label class="field"><span class="lbl">Pick it up</span><select id="rotation" class="select"></select></label>
+          <p class="hint">Top and front are the colours you solve to. A 4×4 has no fixed centres, so you may
+            pick the scrambled cube up in any of 24 ways; “best” tries them all.</p>
+          <details class="adv">
+            <summary>Scramble orientation</summary>
+            <div class="row2">
+              <label class="field"><span class="lbl">Top</span><select id="scrTop" class="select"></select></label>
+              <label class="field"><span class="lbl">Front</span><select id="scrFront" class="select"></select></label>
+            </div>
+            <p class="hint">In scrambles a lowercase letter counts as a wide turn (r = Rw).</p>
+          </details>
+        </section>
+
+        <section class="card piece-card" data-type="x">
+          <div class="card-title">Centres</div>
+          <label class="field"><span class="lbl">Method</span><select id="xMethod" class="select"></select></label>
+          <div class="row2">
+            <label class="field"><span class="lbl">Buffer</span><select id="xBuffer" class="select"></select></label>
+            <label class="field"><span class="lbl" id="xHelperLbl">Helper</span><select id="xHelper" class="select"></select></label>
+          </div>
+          <label class="field"><span class="lbl">Which slot to shoot to</span>
+            <select id="smart" class="select">
+              <option value="smart">First letter that avoids an extra cycle break</option>
+              <option value="plain">Always the first unsolved letter</option>
+            </select>
+          </label>
+          <div class="hint">By eye: on each face, leave the slot showing the buffer's colour for last.</div>
+          <div id="xNote" class="hint"></div>
+        </section>
+
+        <section class="card piece-card" data-type="w">
+          <div class="card-title">Wings</div>
+          <label class="field"><span class="lbl">Method</span><select id="wMethod" class="select"></select></label>
+          <div class="row2">
+            <label class="field"><span class="lbl">Buffer</span><select id="wBuffer" class="select"></select></label>
+            <label class="field"><span class="lbl" id="wHelperLbl">Helper</span><select id="wHelper" class="select"></select></label>
+          </div>
+          <label class="field m2-only"><span class="lbl">r2 special cases (l and r slice)</span>
+            <select id="r2Set" class="select">
+              <option value="noah">Noah Arthurs' list</option>
+              <option value="wiki">SpeedSolving wiki</option>
+            </select>
+          </label>
+          <label class="field"><span class="lbl">Wing letters sit on</span>
+            <select id="hand" class="select">
+              <option value="right">right sticker — A = UBr (r2 lists)</option>
+              <option value="left">left sticker — A = UBl (official Speffz)</option>
+            </select>
+          </label>
+          <div id="wNote" class="hint"></div>
+        </section>
+
+        <section class="card piece-card" data-type="c">
+          <div class="card-title">Corners</div>
+          <label class="field"><span class="lbl">Method</span><select id="cMethod" class="select"></select></label>
+          <div class="row2">
+            <label class="field"><span class="lbl">Buffer</span><select id="cBuffer" class="select"></select></label>
+            <label class="field"><span class="lbl" id="cHelperLbl">Helper</span><select id="cHelper" class="select"></select></label>
+          </div>
+          <label class="chk eka-only"><input type="checkbox" id="cAny" /> helper in any orientation (Eka-Korbins style)</label>
+          <div id="cNote" class="hint"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">Options</div>
+          <div class="row2">
+            <label class="field"><span class="lbl">Execution order</span>
+              <select id="order" class="select">
+                <option value="xwc">Centres, wings, corners</option>
+                <option value="xcw">Centres, corners, wings</option>
+                <option value="wxc">Wings, centres, corners</option>
+                <option value="wcx">Wings, corners, centres</option>
+                <option value="cxw">Corners, centres, wings</option>
+                <option value="cwx">Corners, wings, centres</option>
+              </select>
+            </label>
+            <label class="field"><span class="lbl">Inner slices</span>
+              <select id="style" class="select">
+                <option value="r">r  u  f  (wide = Rw)</option>
+                <option value="2R">2R  2U  2F  (wide = Rw)</option>
+              </select>
+            </label>
+          </div>
+          <div id="orderNote" class="hint"></div>
+          <details class="adv">
+            <summary>Letter scheme &amp; cycle breaks</summary>
+            <label class="field"><span class="lbl">Centre letters (Speffz order Ubl Ubr Ufr Ufl, L, F, R, B, D)</span>
+              <input id="lettersX" class="text-input mono" maxlength="48" spellcheck="false" /></label>
+            <label class="field"><span class="lbl">Wing letters (Speffz order UB UR UF UL, L, F, R, B, D)</span>
+              <input id="lettersW" class="text-input mono" maxlength="48" spellcheck="false" /></label>
+            <label class="field"><span class="lbl">Corner letters (Speffz order UBL UBR UFR UFL, L, F, R, B, D)</span>
+              <input id="lettersC" class="text-input mono" maxlength="48" spellcheck="false" /></label>
+            <div class="btn-row"><button id="btnSpeffz" class="btn ghost small">Reset to Speffz</button></div>
+            <div class="row2">
+              <label class="field"><span class="lbl">Centre cycle-break priority</span>
+                <input id="breakX" class="text-input mono" placeholder="alphabetical" spellcheck="false" /></label>
+              <label class="field"><span class="lbl">Wing cycle-break priority</span>
+                <input id="breakW" class="text-input mono" placeholder="alphabetical" spellcheck="false" /></label>
+            </div>
+            <label class="field"><span class="lbl">Corner cycle-break priority</span>
+              <input id="breakC" class="text-input mono" placeholder="alphabetical" spellcheck="false" /></label>
+            <div id="letterError" class="field-error hidden"></div>
+          </details>
+        </section>
+      </aside>
+
+      <!-- ================= RESULTS ================= -->
+      <div class="bld-results">
+        <div id="emptyState" class="card empty-state">
+          <div class="big-ghost">🙈</div>
+          <p>Paste a 4×4 scramble (or roll a random one) to get your memo and a step-by-step blindfold solution.</p>
+        </div>
+
+        <div id="results" class="hidden">
+          <section class="card summary-card">
+            <div class="summary-row">
+              <div id="verifyBadge" class="badge"></div>
+              <div id="summaryStats" class="summary-stats"></div>
+            </div>
+            <div id="holdLine" class="hold-line"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <div class="card-title">Memo</div>
+              <label class="chk"><input type="checkbox" id="showLetters" checked /> letters on net</label>
+            </div>
+            <div class="memo-grid">
+              <div id="net" class="net net4" aria-label="cube net"></div>
+              <div id="memo" class="memo"></div>
+            </div>
+          </section>
+
+          <section id="storyCard" class="card"></section>
+
+          <section class="card">
+            <div class="card-head">
+              <div class="card-title">Solution</div>
+              <div class="btn-row tight">
+                <button id="btnCopy" class="btn ghost small">Copy moves</button>
+                <a id="algLink" class="btn ghost small" target="_blank" rel="noopener">alg.cubing.net ↗</a>
+              </div>
+            </div>
+            <div id="steps" class="steps"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-title">3D playback</div>
+            <div id="player" class="bld-player"></div>
+            <p class="hint">Scramble + your holding rotation as setup; scrub through the whole solution.</p>
+          </section>
+
+          <section class="card">
+            <div class="card-title">How it works</div>
+            <div id="logic" class="logic"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    Every algorithm is checked against a virtual cube and the full solution is replayed on your scramble
+    · 3D model by <a href="https://js.cubing.net" target="_blank" rel="noopener">cubing.js</a>
+    · r2 and U2 lists from <a href="https://www.speedsolving.com/threads/noahs-4bld-tutorial.44872/" target="_blank" rel="noopener">Noah Arthurs' 4BLD tutorial</a>
+    and the <a href="https://www.speedsolving.com/wiki/index.php/M2/R2" target="_blank" rel="noopener">SpeedSolving wiki</a>
+  </footer>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="js/bld4/app.js"></script>
+  <script type="module" src="js/pairs/quick.js"></script>
+</body>
+</html>

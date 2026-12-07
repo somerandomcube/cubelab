@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeLab — Speffz trainer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='9' width='28' height='14' rx='7' fill='%2322d3ee'/%3E%3Ccircle cx='10' cy='16' r='3.5' fill='%230a0d14'/%3E%3Ccircle cx='22' cy='16' r='3.5' fill='%230a0d14'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/bld.css" />
+  <link rel="stylesheet" href="css/speffz.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">Cube<span>Lab</span></div>
+    <nav class="tabs">
+      <a class="tab-btn" href="index.html">⏱ Timer</a>
+      <a class="tab-btn" href="fto-practice.html">🎯 FTO Practice</a>
+      <a class="tab-btn" href="fto.html">🔺 FTO Lab</a>
+      <a class="tab-btn" href="fto-solver.html">🧩 FTO Solver</a>
+      <a class="tab-btn" href="lbt.html">📚 FTO Algs</a>
+      <a class="tab-btn active" href="bld.html">🙈 BLD Memo</a>
+      <a class="tab-btn" href="memo.html">🧠 Memo Trainer</a>
+      <a class="tab-btn" href="camera.html">📷 Camera Cube</a>
+    </nav>
+  </header>
+
+  <main class="bld-main sp-page">
+    <div class="sp-head">
+      <nav class="size-switch" aria-label="BLD pages">
+        <a href="bld.html">3×3</a>
+        <a href="bld4.html">4×4</a>
+        <a href="pairs.html">Letter pairs</a>
+        <span class="on" aria-current="page">Speffz</span>
+      </nav>
+      <div class="sp-actions">
+        <button id="btnFinish" class="btn ghost small hidden" type="button">Finish <kbd>Esc</kbd></button>
+        <button id="btnSettings" class="btn ghost small" type="button">⚙ Settings</button>
+      </div>
+    </div>
+
+    <!-- ================= TRAINER ================= -->
+    <section class="card trainer" aria-label="Trainer">
+      <div id="tbar" class="tbar">
+        <div class="tcount"><b id="qNum">1</b> <span id="qOf">/ 10</span></div>
+        <div class="tstats">
+          <span><b id="tRow">0</b>in a row</span>
+          <span><b id="tRight">0%</b>right</span>
+          <span><b id="tAvg">–</b>average</span>
+        </div>
+        <div id="segs" class="segs"></div>
+      </div>
+
+      <div id="onboard" class="onboard hidden">
+        <h2>How well do you know Speffz?</h2>
+        <p class="hint">Pick where to start. You can change it any time in Settings.</p>
+        <div class="opts col">
+          <label class="opt"><input type="radio" name="start" value="easy" /><span class="ico" data-ico="level-easy"></span><span><b>Beginner</b><small>Only the first letter of each face</small></span></label>
+          <label class="opt"><input type="radio" name="start" value="medium" checked /><span class="ico" data-ico="level-medium"></span><span><b>Learning</b><small>Every sticker on a solved cube</small></span></label>
+          <label class="opt"><input type="radio" name="start" value="hard" /><span class="ico" data-ico="level-hard"></span><span><b>Perfecting</b><small>Scrambled cube: read the letter from the colours</small></span></label>
+        </div>
+        <div class="btn-row center"><button id="btnStart" class="btn primary" type="button">Start training</button></div>
+      </div>
+
+      <div id="play" class="play">
+        <div class="stage-wrap">
+          <div id="stage" class="stage"></div>
+          <button id="btnView" class="icon-btn" type="button" title="Turn the cube back" aria-label="Turn the cube back">↻</button>
+        </div>
+        <div id="ask" class="ask"></div>
+        <div id="sub" class="sub"></div>
+        <div id="keypad" class="keypad"></div>
+        <div class="btn-row center"><button id="btnDontKnow" class="btn ghost small" type="button">Don't know (?)</button></div>
+      </div>
+
+      <div id="summary" class="summary hidden"></div>
+    </section>
+
+    <!-- ================= SETTINGS ================= -->
+    <section id="settings" class="card">
+      <h2 class="sp-title">Settings</h2>
+
+      <div class="lbl">Mode</div>
+      <div class="opts two">
+        <label class="opt"><input type="radio" name="mode" value="letter" /><span class="ico wide" data-ico="mode-letter"></span><span><b>Sticker → letter</b><small>Name the marked sticker</small></span></label>
+        <label class="opt"><input type="radio" name="mode" value="sticker" /><span class="ico wide" data-ico="mode-sticker"></span><span><b>Letter → sticker</b><small>Find a letter on the cube</small></span></label>
+      </div>
+
+      <div class="lbl">Pieces</div>
+      <div class="opts three">
+        <label class="opt"><input type="radio" name="pieces" value="c" /><span class="ico" data-ico="pieces-c"></span><span><b>Corners</b><small>24 corners, a to x</small></span></label>
+        <label class="opt"><input type="radio" name="pieces" value="e" /><span class="ico" data-ico="pieces-e"></span><span><b>Edges</b><small>24 edges, A to X</small></span></label>
+        <label class="opt"><input type="radio" name="pieces" value="all" /><span class="ico" data-ico="pieces-all"></span><span><b>All</b><small>All 48 stickers</small></span></label>
+      </div>
+
+      <div class="lbl">Difficulty</div>
+      <div class="opts two">
+        <label class="opt"><input type="radio" name="level" value="easy" /><span class="ico" data-ico="level-easy"></span><span><b>Easy</b><small>First letter of each face</small></span></label>
+        <label class="opt"><input type="radio" name="level" value="medium" /><span class="ico" data-ico="level-medium"></span><span><b>Medium</b><small>Solved cube</small></span></label>
+        <label class="opt"><input type="radio" name="level" value="hard" /><span class="ico" data-ico="level-hard"></span><span><b>Hard</b><small>Scrambled cube, letter from the colours</small></span></label>
+        <label class="opt"><input type="radio" name="level" value="expert" /><span class="ico" data-ico="level-expert"></span><span><b>Expert</b><small>Scrambled, one sticker of each corner hidden</small></span></label>
+      </div>
+
+      <div class="lbl">Set length</div>
+      <div class="opts inline">
+        <label class="opt small"><input id="lenFixed" type="radio" name="len" /><input id="setLen" class="text-input num" type="number" min="1" max="500" inputmode="numeric" aria-label="Questions per set" /></label>
+        <label class="opt small"><input id="lenEndless" type="radio" name="len" /><b>∞</b> <small>Endless</small></label>
+      </div>
+
+      <details class="adv-box">
+        <summary>How questions are picked</summary>
+        <div class="weights">
+          <div class="sliders">
+            <p class="hint">Weak stickers come up more often. Drag to change by how much.</p>
+            <label class="slider"><span><b>Misses</b><i id="wMissVal"></i></span><input id="wMiss" type="range" min="0" max="5" step="0.5" /><small>Stickers you get wrong</small></label>
+            <label class="slider"><span><b>Slowness</b><i id="wSlowVal"></i></span><input id="wSlow" type="range" min="0" max="5" step="0.5" /><small>Stickers you are slow on</small></label>
+            <label class="slider"><span><b>Seen too few times</b><i id="wFewVal"></i></span><input id="wFew" type="range" min="0" max="5" step="0.5" /><small>Answered fewer than 5 times</small></label>
+            <button id="btnWeights" class="btn ghost small" type="button">Reset</button>
+          </div>
+          <div class="likely-box">
+            <div class="likely-head"><b>Most likely next</b><span class="dim">chance per question</span></div>
+            <div id="likely"></div>
+            <p id="likelyRest" class="hint"></p>
+          </div>
+        </div>
+      </details>
+
+      <div class="lbl">Sound</div>
+      <label class="vol">🔈<input id="volume" type="range" min="0" max="100" aria-label="Sound volume" />🔊</label>
+
+      <div class="lbl">Your cube</div>
+      <div class="row2">
+        <label class="field"><span class="lbl">Top colour</span><select id="holdTop" class="select"></select></label>
+        <label class="field"><span class="lbl">Front colour</span><select id="holdFront" class="select"></select></label>
+      </div>
+      <label class="chk"><input id="skipBuf" type="checkbox" /> <span>Leave out my buffer pieces (<span id="bufNames"></span>)</span></label>
+      <div id="mineRow" class="hidden">
+        <label class="chk"><input id="mine" type="checkbox" /> <span>Use my own letters from the BLD Memo page instead of Speffz</span></label>
+        <p id="mineHint" class="hint mono"></p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="sp-title">About Speffz</h2>
+      <p class="hint">Every sticker gets a letter, A to X: faces in the order U L F R B D, each read clockwise from its top-left sticker. Corners and edges use the same 24 letters as two separate alphabets; here corners are written in lower case.</p>
+      <div class="btn-row"><button id="btnCheat" class="btn ghost small" type="button">Show all the letters</button></div>
+      <div id="cheat" class="cheat hidden"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 class="sp-title">Your progress <span id="progMode" class="dim"></span></h2>
+        <div id="colourBy" class="seg" role="group" aria-label="Colour by">
+          <button type="button" data-val="acc">Accuracy</button>
+          <button type="button" data-val="speed">Speed</button>
+          <button type="button" data-val="both">Both</button>
+        </div>
+      </div>
+      <div id="progress" class="progress"></div>
+      <p class="hint">Green is solid, red needs work, dark is not asked yet. Click a sticker to drill it next.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="sp-title">Statistics</h2>
+          <p class="hint tight">All your guesses, rolling average over the last 100</p>
+        </div>
+        <div class="legend"><span class="e">Edges</span><span class="c">Corners</span></div>
+      </div>
+      <div id="charts"></div>
+      <div class="btn-row"><button id="btnClear" class="btn ghost small" type="button">Clear my stats</button></div>
+      <p id="saveWarn" class="field-error hidden">This browser won't save your stats, so they'll be gone when you leave.</p>
+    </section>
+  </main>
+
+  <footer class="foot">Letters match the BLD Memo page. Stats are kept in this browser only.</footer>
+  <div id="toast" class="toast"></div>
+  <script type="module" src="js/speffz/app.js"></script>
+  <script type="module" src="js/pairs/quick.js"></script>
+</body>
+</html>

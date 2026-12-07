@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeLab — Memo Trainer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='7' fill='%237c5cff'/%3E%3Ctext x='16' y='22.5' font-family='Arial' font-weight='700' font-size='17' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/bld.css" />
+  <link rel="stylesheet" href="css/memo.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">Cube<span>Lab</span></div>
+    <nav class="tabs">
+      <a class="tab-btn" href="index.html">⏱ Timer</a>
+      <a class="tab-btn" href="fto-practice.html">🎯 FTO Practice</a>
+      <a class="tab-btn" href="fto.html">🔺 FTO Lab</a>
+      <a class="tab-btn" href="fto-solver.html">🧩 FTO Solver</a>
+      <a class="tab-btn" href="lbt.html">📚 FTO Algs</a>
+      <a class="tab-btn" href="bld.html">🙈 BLD Memo</a>
+      <span class="tab-btn active">🧠 Memo Trainer</span>
+      <a class="tab-btn" href="camera.html">📷 Camera Cube</a>
+    </nav>
+  </header>
+
+  <main class="bld-main">
+    <div class="memo-grid">
+      <!-- ================= SETTINGS ================= -->
+      <aside id="settings" class="memo-side">
+        <section class="card">
+          <div class="card-title">Mode</div>
+          <div class="seg" role="tablist">
+            <button class="seg-btn" data-mode="cube" role="tab">3×3 BLD</button>
+            <button class="seg-btn" data-mode="custom" role="tab">Custom</button>
+          </div>
+
+          <div class="mode-cube">
+            <p class="hint">Letters come from a random-state 3×3, traced exactly like a real 3BLD memo
+              (cycle breaks, flipped/twisted pieces), so the length varies like it does on a real cube.</p>
+            <div class="row2">
+              <label class="field"><span class="lbl">Edge buffer</span><select id="eBuffer" class="select"></select></label>
+              <label class="field"><span class="lbl">Corner buffer</span><select id="cBuffer" class="select"></select></label>
+            </div>
+            <div class="row2">
+              <label class="field"><span class="lbl">Order</span>
+                <select id="order" class="select">
+                  <option value="ec">Edges first</option>
+                  <option value="ce">Corners first</option>
+                </select>
+              </label>
+              <label class="field"><span class="lbl">Cubes</span>
+                <input id="cubes" type="number" class="num-input" min="1" max="50" step="1" />
+              </label>
+            </div>
+            <div id="schemeNote" class="hint"></div>
+          </div>
+
+          <div class="mode-custom">
+            <label class="field"><span class="lbl">How many letters</span>
+              <div class="count-row">
+                <button class="btn small step" data-step="-1" aria-label="fewer">−</button>
+                <input id="count" type="number" class="num-input" min="1" max="999" step="1" />
+                <button class="btn small step" data-step="1" aria-label="more">+</button>
+              </div>
+            </label>
+            <div class="chips" id="countPresets">
+              <button class="chip" data-n="10">10</button>
+              <button class="chip" data-n="20">20</button>
+              <button class="chip" data-n="30">30</button>
+              <button class="chip" data-n="50">50</button>
+              <button class="chip" data-n="100">100</button>
+            </div>
+            <label class="field"><span class="lbl">Letters to draw from</span>
+              <select id="pool" class="select">
+                <option value="speffz">A–X (24, Speffz)</option>
+                <option value="az">A–Z (26)</option>
+                <option value="own">My own set…</option>
+              </select>
+            </label>
+            <label class="field own-only"><span class="lbl">Your letters</span>
+              <input id="ownPool" class="text-input" spellcheck="false" autocomplete="off" placeholder="e.g. ABCDEFGHIJKL" />
+            </label>
+            <label class="chk"><input type="checkbox" id="noDouble" /> no letter twice in a row</label>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">Display</div>
+          <label class="field"><span class="lbl">Each click shows</span>
+            <select id="perClick" class="select">
+              <option value="1">1 letter</option>
+              <option value="2">2 letters (a pair)</option>
+            </select>
+          </label>
+          <label class="chk"><input type="checkbox" id="allowBack" /> allow going back (← key)</label>
+          <label class="chk"><input type="checkbox" id="showTimer" /> show the timer while memorising</label>
+          <label class="chk"><input type="checkbox" id="showProgress" /> show progress (letter 5 / 20)</label>
+        </section>
+
+        <section class="card keys-card">
+          <div class="card-title">Keys</div>
+          <div class="keys">
+            <span><kbd>Space</kbd> <kbd>→</kbd> or click</span><span>next letter</span>
+            <span><kbd>←</kbd></span><span>back (if allowed)</span>
+            <span><kbd>Enter</kbd></span><span>done memorising / check recall</span>
+            <span><kbd>Esc</kbd></span><span>abandon attempt</span>
+          </div>
+        </section>
+      </aside>
+
+      <!-- ================= STAGE ================= -->
+      <div class="memo-main">
+        <section id="stage" class="card stage" tabindex="-1">
+          <div class="stage-top">
+            <div id="timer" class="memo-timer">0.00</div>
+            <div class="stage-actions">
+              <button id="btnBack" class="btn small ghost hidden" title="Back (←)">‹ Back</button>
+              <button id="btnDone" class="btn small ghost hidden" title="Done memorising (Enter)">Done ✓</button>
+              <button id="btnCancel" class="btn small ghost hidden" title="Abandon (Esc)">✕</button>
+            </div>
+          </div>
+
+          <!-- idle / memo -->
+          <div id="flash" class="flash">
+            <div class="flash-meta">
+              <span id="secLabel" class="lbl"></span>
+              <span id="progLabel" class="lbl"></span>
+            </div>
+            <div id="letter" class="flash-letter"></div>
+            <div id="sub" class="flash-sub"></div>
+            <div id="pairDots" class="pair-dots"></div>
+            <div class="prog-track"><div id="progBar" class="prog-bar"></div></div>
+          </div>
+
+          <!-- recall -->
+          <form id="recall" class="recall hidden" autocomplete="off">
+            <div class="recall-head">
+              <div class="card-title">Type what you memorised</div>
+              <span class="hint-inline">spaces don't matter · recall time <b id="recallTime" class="mono">0.00</b></span>
+            </div>
+            <div id="recallFields" class="recall-fields"></div>
+            <div class="btn-row">
+              <button type="submit" class="btn primary">Check ▸ <span class="kbd-hint">Enter</span></button>
+            </div>
+          </form>
+
+          <!-- result -->
+          <div id="result" class="result hidden">
+            <div id="resBadge" class="res-badge"></div>
+            <div class="res-stats">
+              <div><span class="lbl">memo</span><b id="resMemo" class="mono">—</b></div>
+              <div><span class="lbl">recall</span><b id="resRecall" class="mono">—</b></div>
+              <div><span class="lbl">correct</span><b id="resCorrect" class="mono">—</b></div>
+              <div><span class="lbl">per letter</span><b id="resPer" class="mono">—</b></div>
+            </div>
+            <div id="resDiff" class="res-diff"></div>
+            <p class="hint">Each box is a letter pair; the number under it is how long you looked at it.
+              <span class="leg ok">right</span> <span class="leg bad">wrong</span> <span class="leg miss">missed</span> <span class="leg extra">extra</span></p>
+            <div class="btn-row">
+              <button id="btnAgain" class="btn primary">Again ▸ <span class="kbd-hint">Space</span></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div class="card-title">Stats <span id="statsKey" class="hint-inline"></span></div>
+          </div>
+          <div class="stats-grid memo-stats">
+            <div><span class="lbl">attempts</span><b id="stN">0</b></div>
+            <div><span class="lbl">perfect</span><b id="stPerfect">—</b></div>
+            <div><span class="lbl">accuracy</span><b id="stAcc">—</b></div>
+            <div><span class="lbl">best memo ✓</span><b id="stBest">—</b></div>
+            <div><span class="lbl">mean memo (12)</span><b id="stMean">—</b></div>
+            <div><span class="lbl">sec / letter (12)</span><b id="stPer">—</b></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div class="card-title">History</div>
+            <button id="btnClearHist" class="btn small ghost">Clear all</button>
+          </div>
+          <div id="history" class="history"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">Data stays in your browser</footer>
+
+  <script type="module" src="js/memo/app.js"></script>
+  <script type="module" src="js/pairs/quick.js"></script>
+</body>
+</html>
