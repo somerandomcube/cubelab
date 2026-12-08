@@ -29,30 +29,47 @@
   </header>
 
   <main class="bld-main rm-main">
-    <div class="rm-top">
-      <nav id="tracks" class="rm-tracks" aria-label="Tracks"></nav>
-      <form id="wcaForm" class="rm-wca">
-        <input id="wcaId" class="text-input mono" placeholder="WCA ID" aria-label="WCA ID" autocomplete="off" spellcheck="false" maxlength="10" />
-        <button class="btn ghost small" type="submit">Load PRs</button>
-      </form>
-    </div>
+    <details id="how" class="card rm-how" open>
+      <summary>How to follow this roadmap</summary>
+      <ol>
+        <li><b>Start at Foundations, stage 1.</b> It sets up the log and session shape every other track relies on.</li>
+        <li><b>Pick one or two focus events</b> from the tree. Their parent track is the skill they build on (OH needs 3x3 CFOP, 4BLD needs 3BLD 3-style).</li>
+        <li><b>Work top-down, one stage at a time.</b> Don't start a stage until the one above it is done: every item ticked and the gate passed.</li>
+        <li><b>Tick an item only when you can do it without looking it up.</b> Untick it if you forget it.</li>
+        <li><b>Ranking gates count only in competition.</b> They tick themselves from your WCA PRs. Where a gate gives a home ao100, hit that at home first: it allows for your measured comp gap.</li>
+        <li><b>Follow the stage's plan.</b> If the gate hasn't moved in 4–6 weeks, open "Stuck?" and change the drill, not the hours.</li>
+        <li><b>Review monthly</b> (Foundations, stage 5): load PRs, update ticks, choose the next drill.</li>
+      </ol>
+      <p class="legend"><span>📘 learn</span><span>🔁 drill</span><span>✅ check</span><span>🏁 gate</span><span class="tag">optional</span> doesn't block a stage</p>
+    </details>
 
-    <section id="trackHead" class="card rm-head"></section>
-    <section id="ladders" class="card hidden"></section>
-    <div id="stages" class="rm-stages"></div>
+    <div class="rm-layout">
+      <aside class="rm-side">
+        <form id="wcaForm" class="rm-wca">
+          <input id="wcaId" class="text-input mono" placeholder="WCA ID" aria-label="WCA ID" autocomplete="off" spellcheck="false" maxlength="10" />
+          <button class="btn ghost small" type="submit">Load PRs</button>
+        </form>
+        <nav id="tree" class="card rm-tree" aria-label="Event tree"></nav>
+        <section class="card rm-backup">
+          <div class="card-title">Your progress</div>
+          <p class="hint">Ticks are saved in this browser. Download a backup to move them to another device.</p>
+          <div class="btn-row">
+            <button id="btnExport" class="btn ghost small" type="button">Download backup</button>
+            <label class="btn ghost small file-btn">Import backup<input id="importFile" type="file" accept=".json,application/json" /></label>
+            <button id="btnResetTrack" class="btn ghost small" type="button">Untick this track</button>
+          </div>
+        </section>
+      </aside>
 
-    <section class="card rm-backup">
-      <div class="card-title">Your progress</div>
-      <p class="hint">Ticks are saved in this browser. Download a backup to move them to another device.</p>
-      <div class="btn-row">
-        <button id="btnExport" class="btn ghost small" type="button">Download backup</button>
-        <label class="btn ghost small file-btn">Import backup<input id="importFile" type="file" accept=".json,application/json" /></label>
-        <button id="btnResetTrack" class="btn ghost small" type="button">Untick this track</button>
+      <div class="rm-content">
+        <section id="trackHead" class="card rm-head"></section>
+        <section id="ladders" class="card hidden"></section>
+        <div id="stages" class="rm-stages"></div>
       </div>
-    </section>
+    </div>
   </main>
 
-  <footer class="foot">A gate only counts when you hit it in competition. Ranking cut-offs are real WCA results; tick an item when you can do it without looking it up.</footer>
+  <footer class="foot">Ranking cut-offs are real WCA results. Resources are linked to their authors' pages; CubeLab only orders them.</footer>
 
   <div id="toast" class="toast"></div>
   <script type="module" src="js/roadmap/app.js"></script>

@@ -73,12 +73,15 @@ the 1L3T case selection (that needs serve.py).
   how much misses, slowness and few tries push a sticker up; progress net and rolling-average charts.
   Your colour orientation, buffers and own scheme come from the BLD Memo page. Stats stay in the
   browser. `(await import('/js/speffz/selftest.js')).check()` → `[]`.
-- **🗺 Roadmap** (`roadmap.html`) — a checklist path per event group (Foundations, 3BLD, 4BLD / 5BLD,
-  Multi-BLD, Clock, FTO, 3x3, Big cubes): stages with a gate result and ticked items linking to
-  tutorials and to the matching CubeLab page. The BLD tracks follow the community Blindfolded
-  Resources doc. "Where you stand" loads official PRs for a WCA ID live and places them between real
-  world / African ranking cut-offs (`js/roadmap/bench.js`; refresh with `python tools/roadmap_bench.py out.json`
-  and rebuild the module). Ticks stay in the browser, with a JSON backup. `#clock` etc. opens a track.
+- **🗺 Roadmap** (`roadmap.html`) — an event tree (every WCA event plus FTO and Foundations, 19 tracks)
+  where each track is a path of stages: why, a gate, a practice plan, a checklist (📘 learn / 🔁 drill /
+  ✅ check) with links to tutorials and to the matching CubeLab page, and "stuck?" tips. Gates are real
+  official ranking cut-offs (world / African, `js/roadmap/bench.js`, refresh with
+  `python tools/roadmap_bench.py`) that tick themselves from the live WCA PRs of the entered WCA ID, with
+  a home ao100 target allowing for the measured comp gap; other gates are ticked by hand. BLD tracks
+  follow the community Blindfolded Resources doc, Square-1 the SquanGo resource tree, Megaminx srm's
+  resources doc, FMC the FMC Discord's lists. Content in `js/roadmap/tracks/*.js` (item ids are stored
+  progress: never rename one). Ticks stay in the browser, with a JSON backup. `#clock` etc. opens a track.
 - **🧠 Memo Trainer** (`memo.html`) — flashes letters one click (or Space) at a time while a
   memo timer runs, then you type them back and get a letter-by-letter check (edit-distance
   alignment, so one missed letter doesn't mark the rest wrong) with how long you spent on
