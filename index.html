@@ -3,91 +3,68 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CubeLab — speedcubing timer</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='9' height='9' rx='2' fill='%237c5cff'/%3E%3Crect x='11.5' y='1' width='9' height='9' rx='2' fill='%2322d3ee'/%3E%3Crect x='22' y='1' width='9' height='9' rx='2' fill='%2334d399'/%3E%3Crect x='1' y='11.5' width='9' height='9' rx='2' fill='%23facc15'/%3E%3Crect x='11.5' y='11.5' width='9' height='9' rx='2' fill='%23f1f5f9'/%3E%3Crect x='22' y='11.5' width='9' height='9' rx='2' fill='%23fb923c'/%3E%3Crect x='1' y='22' width='9' height='9' rx='2' fill='%23ef4444'/%3E%3Crect x='11.5' y='22' width='9' height='9' rx='2' fill='%233b82f6'/%3E%3Crect x='22' y='22' width='9' height='9' rx='2' fill='%237c5cff'/%3E%3C/svg%3E" />
+  <title>CubeLab — Timer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1115'/%3E%3Crect x='7' y='7' width='8' height='8' rx='2' fill='%235b8cff'/%3E%3Crect x='17' y='7' width='8' height='8' rx='2' fill='%23ffffff' opacity='.35'/%3E%3Crect x='7' y='17' width='8' height='8' rx='2' fill='%23ffffff' opacity='.35'/%3E%3Crect x='17' y='17' width='8' height='8' rx='2' fill='%235b8cff'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
+  <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
 </head>
-<body>
-  <header class="topbar">
-    <div class="logo">Cube<span>Lab</span></div>
-    <nav class="tabs">
-      <button class="tab-btn active" data-tab="timer">⏱ Timer</button>
-      <button class="tab-btn" data-tab="recon">🎬 Reconstruct</button>
-      <button class="tab-btn" data-tab="solver">🧩 Solver</button>
-      <a class="tab-btn" href="fto-practice.html" style="text-decoration:none">🎯 FTO Practice</a>
-      <a class="tab-btn" href="fto.html" style="text-decoration:none">🔺 FTO Lab</a>
-      <a class="tab-btn" href="fto-solver.html" style="text-decoration:none">🧩 FTO Solver</a>
-      <a class="tab-btn" href="lbt.html" style="text-decoration:none">📚 FTO Algs</a>
-      <a class="tab-btn" href="bld.html" style="text-decoration:none">🙈 BLD Memo</a>
-      <a class="tab-btn" href="memo.html" style="text-decoration:none">🧠 Memo Trainer</a>
-      <a class="tab-btn" href="camera.html" style="text-decoration:none">📷 Camera Cube</a>
-      <a class="tab-btn" href="roadmap.html" style="text-decoration:none">🗺 Roadmap</a>
-    </nav>
-  </header>
+<body class="page-timer">
+  <header class="topbar" data-page="timer"></header>
 
-  <main>
+  <main class="timer-main">
     <!-- ============ TIMER ============ -->
     <section id="tab-timer" class="tab-section active">
-      <div class="timer-top card">
-        <div class="session-row">
-          <label class="lbl" for="sessionSelect">Session</label>
-          <select id="sessionSelect" class="select"></select>
-          <div class="spacer"></div>
-          <button id="btnCopyScramble" class="btn ghost" title="copy scramble">Copy</button>
-          <button id="btnNewScramble" class="btn ghost" title="new scramble">↻ New</button>
-        </div>
-        <div id="scrambleText" class="scramble">loading…</div>
-      </div>
-
-      <div class="timer-grid">
-        <div id="timerZone" class="timer-zone card">
-          <div id="timeDisplay" class="timer-display">0.00</div>
-          <div id="timerHint" class="timer-hint">hold space to start</div>
-        </div>
-
-        <aside class="side-col">
-          <div class="card streak-card">
-            <div class="streak-head">
-              <div id="streakFlame" class="flame">🔥</div>
-              <div class="streak-num-wrap">
-                <div id="streakDays" class="streak-num">0</div>
-                <div id="streakLabel" class="streak-sub">day streak</div>
-              </div>
-            </div>
-            <div class="quota-bar-track"><div id="quotaBar" class="quota-bar"></div></div>
-            <div id="quotaProgressText" class="quota-text">0 / 50 today</div>
-            <div id="streakStatus" class="streak-status"></div>
-            <div id="weekDots" class="week-dots"></div>
-            <label class="quota-edit">Daily quota
-              <input id="quotaInput" type="number" min="1" max="9999" />
-            </label>
+      <div class="tm-layout">
+        <!-- left column: session, stats, times (csTimer style) -->
+        <aside class="tm-side" aria-label="Session">
+          <div class="tm-session">
+            <select id="sessionSelect" class="select" aria-label="Session"></select>
+            <button id="btnSessionMenu" class="icon-btn" title="Session options" aria-label="Session options">⋯</button>
           </div>
-
-          <div class="card">
-            <div class="card-title">Stats</div>
-            <div class="stats-grid">
-              <div><span class="lbl">solves</span><b id="stSolves">0</b></div>
-              <div><span class="lbl">accuracy</span><b id="stAccuracy">—</b></div>
-              <div><span class="lbl">best</span><b id="stBest">—</b></div>
-              <div><span class="lbl">mean</span><b id="stMean">—</b></div>
-              <div><span class="lbl">ao5</span><b id="stAo5">—</b></div>
-              <div><span class="lbl">ao12</span><b id="stAo12">—</b></div>
-            </div>
-          </div>
-
-          <div class="card preview-card">
-            <div class="card-title">Scramble preview</div>
-            <div id="scramblePreview" class="preview-player"></div>
-          </div>
+          <table class="tm-stats" id="statsTable" aria-label="Statistics">
+            <thead><tr><th></th><th>current</th><th>best</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="tm-summary-row"><div class="tm-summary" id="statsSummary"></div><button id="btnGraph" class="icon-btn sm" title="Times graph" aria-label="Times graph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></button></div>
+          <div class="tm-times-head"><span>#</span><span>time</span><span>ao5</span><span>ao12</span></div>
+          <div class="tm-times" id="solvesList" tabindex="0" aria-label="Times"></div>
         </aside>
-      </div>
 
-      <div class="card solves-card">
-        <div class="card-title">Solves <span class="hint-inline">— click a time to reconstruct it</span></div>
-        <div id="solvesList" class="solves-list"></div>
+        <!-- right column: scramble, timer, scramble image -->
+        <div class="tm-stage">
+          <div class="tm-toolbar">
+            <select id="eventSelect" class="select" aria-label="Scramble type"></select>
+            <div class="spacer"></div>
+            <button id="btnPrevScramble" class="btn ghost sm" title="Previous scramble">last</button>
+            <button id="btnNewScramble" class="btn ghost sm" title="New scramble (→)">next</button>
+            <button id="btnCopyScramble" class="btn ghost sm" title="Copy scramble">copy</button>
+            <button id="btnTimerSettings" class="icon-btn" title="Timer options" aria-label="Timer options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+          </div>
+          <div id="scrambleText" class="scramble" aria-live="polite">loading…</div>
+
+          <div id="timerZone" class="timer-zone">
+            <div id="timeDisplay" class="timer-display">0.00</div>
+            <form id="typeForm" class="type-form" hidden autocomplete="off">
+              <input id="typeInput" class="type-input" inputmode="decimal" placeholder="type a time · Enter" aria-label="Type a time" />
+            </form>
+            <div id="timerHint" class="timer-hint">hold space</div>
+            <div id="lastAvg" class="last-avg"></div>
+          </div>
+
+          <div class="tm-bottom">
+            <div class="tm-bottom-left" id="quickPen" hidden>
+              <span class="lbl">last solve</span>
+              <button class="chip" data-pen="0">OK</button>
+              <button class="chip" data-pen="2">+2</button>
+              <button class="chip" data-pen="dnf">DNF</button>
+              <button class="chip danger" data-pen="del" title="Delete (Ctrl+Z)">✕</button>
+            </div>
+            <div id="scramblePreview" class="scramble-image" aria-label="Scramble image"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -174,12 +151,93 @@
     </section>
   </main>
 
-  <footer class="foot">
-    Scrambles &amp; 3D puzzle models by <a href="https://js.cubing.net" target="_blank" rel="noopener">cubing.js</a> (cdn.cubing.net)
-    · Solver: Kociemba two-phase via <a href="https://github.com/ldez/cubejs" target="_blank" rel="noopener">cubejs</a>
-    · Data stays in your browser
-  </footer>
+  <!-- solve details -->
+  <dialog id="solveDialog" class="site-dialog">
+    <form method="dialog" class="sd-body">
+      <header class="sd-head"><h2 id="sdTitle">Solve</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></header>
+      <div class="sd-time"><b id="sdTime"></b><span id="sdDate" class="muted"></span></div>
+      <div id="sdSplits" class="sd-splits"></div>
+      <div class="seg-ctl" id="sdPen" role="radiogroup" aria-label="Penalty">
+        <label><input type="radio" name="pen" value="0" /><span>OK</span></label>
+        <label><input type="radio" name="pen" value="2" /><span>+2</span></label>
+        <label><input type="radio" name="pen" value="dnf" /><span>DNF</span></label>
+      </div>
+      <div class="sd-field"><span class="lbl">Scramble</span><div id="sdScramble" class="scramble small"></div></div>
+      <label class="sd-field"><span class="lbl">Comment</span><input id="sdComment" class="text-input" maxlength="300" /></label>
+      <div class="btn-row">
+        <button type="button" id="sdCopy" class="btn ghost">Copy</button>
+        <button type="button" id="sdRecon" class="btn ghost" hidden>Reconstruct</button>
+        <div class="spacer"></div>
+        <button type="button" id="sdDelete" class="btn danger">Delete</button>
+      </div>
+    </form>
+  </dialog>
 
+  <!-- average details -->
+  <dialog id="avgDialog" class="site-dialog">
+    <form method="dialog" class="sd-body">
+      <header class="sd-head"><h2 id="avgTitle">Average</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></header>
+      <pre id="avgText" class="avg-text"></pre>
+      <div class="btn-row"><div class="spacer"></div><button type="button" id="avgCopy" class="btn ghost">Copy</button></div>
+    </form>
+  </dialog>
+
+  <!-- trend graph -->
+  <dialog id="graphDialog" class="site-dialog wide">
+    <form method="dialog" class="sd-body">
+      <header class="sd-head"><h2>Times</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></header>
+      <div id="graphBox"></div>
+    </form>
+  </dialog>
+
+  <!-- session options -->
+  <dialog id="sessionDialog" class="site-dialog">
+    <form method="dialog" class="sd-body">
+      <header class="sd-head"><h2>Sessions</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></header>
+      <section class="sd-sec">
+        <h3>This session</h3>
+        <label class="sd-field"><span class="lbl">Name</span><input id="sesName" class="text-input" maxlength="60" /></label>
+        <div class="btn-row">
+          <button type="button" id="sesNew" class="btn">New session</button>
+          <div class="spacer"></div>
+          <button type="button" id="sesClear" class="btn ghost">Clear times</button>
+          <button type="button" id="sesDelete" class="btn danger">Delete session</button>
+        </div>
+      </section>
+      <section class="sd-sec">
+        <h3>Import / export</h3>
+        <p class="sd-note">Same file format as csTimer (Export → to file). Importing adds solves to sessions with the same name and event and skips duplicates; other sessions are created.</p>
+        <div class="btn-row">
+          <button type="button" id="btnExportCs" class="btn">Export (csTimer)</button>
+          <button type="button" id="btnImport" class="btn">Import file…</button>
+          <button type="button" id="btnImportPaste" class="btn ghost">Paste…</button>
+          <input type="file" id="importFile" accept=".txt,.json,application/json,text/plain" hidden />
+        </div>
+        <textarea id="importText" class="text-input import-text" rows="4" placeholder="Paste csTimer export text here, then Import" hidden></textarea>
+        <div class="btn-row" id="importPasteRow" hidden><div class="spacer"></div><button type="button" id="btnImportGo" class="btn primary">Import</button></div>
+      </section>
+    </form>
+  </dialog>
+
+  <!-- timer options -->
+  <dialog id="optDialog" class="site-dialog">
+    <form method="dialog" class="sd-body">
+      <header class="sd-head"><h2>Timer options</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></header>
+      <div class="sd-list" id="optList"></div>
+      <section class="sd-sec">
+        <h3>Keys</h3>
+        <ul class="keys">
+          <li><kbd>Space</kbd> hold, release to start · any key stops</li>
+          <li><kbd>Esc</kbd> cancel inspection / a held start</li>
+          <li><kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> last solve OK / +2 / DNF</li>
+          <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> delete last solve (undo in the toast)</li>
+          <li><kbd>→</kbd> next scramble · <kbd>←</kbd> previous scramble</li>
+        </ul>
+      </section>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/nav.js"></script>
   <script type="module" src="js/main.js"></script>
   <script type="module" src="js/pairs/quick.js"></script>
 </body>

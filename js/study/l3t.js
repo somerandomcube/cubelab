@@ -1,13 +1,12 @@
-// 1L3T view: the 179 cases of mihlefeld's FTO L3T Trainer (names, diagrams, algs, read
-// live), ordered like Canyon Pettitt's "1 Look Last 3 Triples Tutorial" YouTube playlist.
+// 1L3T view: the 179 one-look L3T cases (names, diagrams and algs from mihlefeld's FTO L3T
+// Trainer, saved in ./data so the site no longer depends on it), ordered like Canyon Pettitt's
+// "1 Look Last 3 Triples Tutorial" YouTube playlist. The trainer itself is ./trainer.js.
 
 import { $, esc, fetchCached, loadSettings, bindToggles, studyList, learnBtn, setupHtml, PROGRESS, chipsHtml } from './common.js';
 
-const BASE = 'https://mihlefeld.github.io/Alg-Trainers/FTO-L3T-Trainer/';
-// serve.py proxies the trainer under /alg-trainers/, so it shares this page's origin and its
-// localStorage. SEL_KEY is the trainer's own selection key (a JSON array of case ids).
-const LOCAL_TRAINER = '/alg-trainers/FTO-L3T-Trainer/index.html';
-const PUBLIC_TRAINER = `${BASE}index.html`;
+const DATA = new URL('./data/', import.meta.url);
+// The case selection (a JSON array of case ids). The key is the one mihlefeld's trainer used,
+// so selections made before the built-in trainer existed carry over.
 const SEL_KEY = 'octaminxL3TSelection';
 const video = (id) => `https://www.youtube.com/watch?v=${id}&list=PLYSbPgcNi26o`;
 export const INTRO_VIDEO = video('bdBnZ48itRU');
@@ -100,12 +99,8 @@ function readSelection() {
 
 function writeSelection() {
   try { localStorage.setItem(SEL_KEY, JSON.stringify([...selected].sort((a, b) => a - b))); } catch { /* ignore */ }
-  const w = trainerWindow();
-  if (w) {
-    w.loadSelection(); // the trainer keeps its own copy in memory; reload it from storage
-    if (w.history.state === 'select') w.renderSelection();
-  }
   refreshSelection();
+  document.dispatchEvent(new CustomEvent('l3t-selection'));
 }
 
 function refreshSelection() {
@@ -122,54 +117,22 @@ function refreshSelection() {
   for (const b of document.querySelectorAll('#l3tTrainBar [data-mode]')) b.disabled = !selected.size;
 }
 
-// The embedded trainer's window once it has finished starting up (same-origin only), else null.
-function trainerWindow() {
-  try {
-    const w = $('trainerFrame').contentWindow;
-    return w && typeof w.changeMode === 'function' && w.history.state != null ? w : null;
-  } catch { return null; }
-}
+// The built-in trainer (./trainer.js) reads the case data and selection through this.
+export const api = {
+  cases: () => cases,
+  svgOf: () => svgOf,
+  selected: () => selected,
+  diagramImg: (id) => diagramImg(cases[id], svgOf[id]),
+  algItems: (id) => algItems(id, cases[id]),
+  setupHtml,
+  openAlgPanel: (id, meta) => openAlgPanel(id, meta),
+};
 
-let trainerUrl = null;
-
-// Opens the trainer view's iframe; mode 'train' (random) or 'recap' (each case once) jumps
-// straight into drilling the current selection.
+// Opens the trainer view; mode 'train' (random) or 'recap' (each case once).
 export async function showTrainer(mode) {
-  init(); // the alg peek needs the 1L3T case data
-  const f = $('trainerFrame');
-  if (!trainerUrl) {
-    const local = await fetch(`/alg-trainers/FTO-L3T-Trainer/algsinfo.js`).then((r) => r.ok, () => false);
-    trainerUrl = local ? LOCAL_TRAINER : PUBLIC_TRAINER;
-    $('trainerLink').href = `${trainerUrl}?select`;
-    $('trainerActions').hidden = !local;
-    $('trainerNote').textContent = local
-      ? 'mihlefeld\'s FTO L3T Trainer. It shares its case selection with the 1L3T tab both ways. '
-        + 'Forgot an alg? Press A (or Shift+A for the case you just solved).'
-      : 'mihlefeld\'s FTO L3T Trainer, loaded from its own site, so selections made on the 1L3T tab can\'t reach it '
-        + '(its own H key still shows the alg). Restart serve.py (python serve.py) to enable the shared selection.';
-  }
-  const w = trainerWindow();
-  if (w) {
-    if (mode) { w.loadSelection(); w.changeMode(mode); }
-    w.focus(); // so the spacebar reaches its timer
-  } else if (mode || !f.getAttribute('src')) {
-    f.onload = () => { f.contentWindow.focus(); hookTrainerKeys(); };
-    f.src = `${trainerUrl}?${mode || 'select'}`;
-  }
-}
-
-// A / Shift+A pressed inside the (same-origin) trainer open the alg peek. Capture phase, so
-// the trainer never sees the key; while its timer runs every key belongs to it (stops it).
-function hookTrainerKeys() {
-  let w;
-  try { w = $('trainerFrame').contentWindow; if (!w.document || w.cubelabKeys) return; } catch { return; }
-  w.cubelabKeys = true;
-  w.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyA' || e.repeat || w.running || w.dialogOpen || e.target.closest?.('input, textarea')) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    openAlgPanel(e.shiftKey ? 'prev' : 'now');
-  }, true);
+  await init(); // the trainer needs the 1L3T case data
+  const m = await import('./trainer.js');
+  m.show(mode, api);
 }
 
 const diagramImg = (c, svg) => (svg
@@ -276,17 +239,14 @@ const syncModalOpen = () => document.body.classList.toggle('modal-open', !$('vid
 
 // ------------------------------------------------------------------ alg peek (trainer view)
 
-// which: 'now' = the case whose scramble the trainer is showing, 'prev' = the one just solved.
-function openAlgPanel(which) {
-  const w = trainerWindow();
-  const id = w && (which === 'prev' ? w.lastCase : w.currentCase);
+function openAlgPanel(id, meta = '') {
   const c = cases[id];
-  $('algTitle').textContent = c ? c.name : (which === 'prev' ? 'No previous case yet' : 'No case yet');
-  $('algMeta').textContent = c ? `${which === 'prev' ? 'case you just solved' : 'scramble on screen'} · ${c.group}` : '';
+  $('algTitle').textContent = c ? c.name : 'No case yet';
+  $('algMeta').textContent = c ? `${meta}${meta ? ' · ' : ''}${c.group}` : '';
   $('algBody').innerHTML = c
     ? `<div class="diagram">${diagramImg(c, svgOf[id])}</div>
        <div class="alg-panel-text">${setupHtml(c.s)}<ol class="algs">${algItems(id, c)}</ol></div>`
-    : `<p class="hint">${Object.keys(cases).length ? 'Press Train or Recap first: the trainer picks a case when it shows a scramble.' : 'Case data is still loading.'}</p>`;
+    : `<p class="hint">${Object.keys(cases).length ? 'Start the trainer first.' : 'Case data is still loading.'}</p>`;
   $('algModal').hidden = false;
   syncModalOpen();
   $('algClose').focus();
@@ -296,7 +256,7 @@ function closeAlgPanel() {
   if ($('algModal').hidden) return false;
   $('algModal').hidden = true;
   syncModalOpen();
-  trainerWindow()?.focus(); // back to the trainer so space starts the timer again
+  document.activeElement?.blur(); // so space reaches the trainer's timer again
   return true;
 }
 
@@ -326,10 +286,10 @@ function applyFixes(info, fixes) {
 
 async function load() {
   $('l3tStatus').className = 'lbt-status';
-  $('l3tStatus').textContent = 'Loading cases from the L3T trainer…';
+  $('l3tStatus').textContent = 'Loading cases…';
   try {
     const [info, svgs, fixes] = await Promise.all([
-      ...['algs_info.json', 'combined.json'].map((f) => fetchCached(BASE + f, 'cubelab-l3t')),
+      ...['algs_info.json', 'combined.json'].map((f) => fetchCached(new URL(f, DATA).href, 'cubelab-l3t')),
       loadFixes(),
     ]);
     const n = render(applyFixes(JSON.parse(info.text), fixes), JSON.parse(svgs.text));
@@ -339,7 +299,7 @@ async function load() {
       + (cachedAt ? ` · offline: showing the copy saved ${new Date(cachedAt).toLocaleString()}` : '');
   } catch (err) {
     $('l3tStatus').className = 'lbt-status error';
-    $('l3tStatus').innerHTML = `Couldn't load the L3T trainer data: ${esc(err.message)}<br>`
+    $('l3tStatus').innerHTML = `Couldn't load the L3T case data: ${esc(err.message)}<br>`
       + '<button class="btn" id="l3tRetry">Retry</button>';
     $('l3tRetry').addEventListener('click', load);
   }
@@ -389,12 +349,8 @@ export function init() {
     const play = e.target.closest('.play-btn');
     if (play) openVideo(Number(play.dataset.n), Number(play.dataset.alg));
   });
-  $('algNow').addEventListener('click', () => openAlgPanel('now'));
-  $('algPrev').addEventListener('click', () => openAlgPanel('prev'));
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (!closeVideo()) closeAlgPanel(); return; }
-    if (e.code === 'KeyA' && !e.repeat && !$('view-trainer').hidden && $('algModal').hidden && $('videoModal').hidden
-      && !$('trainerActions').hidden && !e.target.closest('input, textarea')) openAlgPanel(e.shiftKey ? 'prev' : 'now');
+    if (e.key === 'Escape') { if (!closeVideo()) closeAlgPanel(); }
   });
   return (loading = load());
 }

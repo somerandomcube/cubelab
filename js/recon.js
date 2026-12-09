@@ -1,7 +1,7 @@
 // Reconstruction tab: pick a previous solve, watch the scramble on a 3D player,
 // type in your solution and play it back CubeDB / alg.cubing.net-style.
 
-import { EVENTS, eventById, store, session, fmtSolve, updateSolve, toast } from './state.js';
+import { store, session, sessionEvent, sessionList, fmtSolve, updateSolve, toast } from './state.js';
 import { switchTab } from './main.js';
 import { createPlayer } from './vendor.js';
 
@@ -43,10 +43,10 @@ function selectSolve(id) {
   }
   els.detail.classList.remove('hidden');
   els.placeholder.classList.add('hidden');
-  els.title.textContent = `${eventById(selEvent).name} — ${fmtSolve(s)}`;
+  els.title.textContent = `${session(selEvent).name} — ${fmtSolve(s)}`;
   els.scramble.textContent = s.scr || '(no scramble recorded)';
   els.moves.value = s.recon || '';
-  els.player.setAttribute('puzzle', eventById(selEvent).puzzle);
+  els.player.setAttribute('puzzle', sessionEvent(selEvent).puzzle);
   els.player.setAttribute('experimental-setup-alg', s.scr || '');
   els.player.setAttribute('alg', s.recon || '');
   updateCount();
@@ -84,7 +84,7 @@ function updateLink(s) {
   const q = new URLSearchParams();
   if (s.scr) q.set('setup', s.scr);
   if (els.moves.value.trim()) q.set('alg', els.moves.value.trim());
-  const puzzle = eventById(selEvent).puzzle;
+  const puzzle = sessionEvent(selEvent).puzzle;
   if (puzzle !== '3x3x3') q.set('puzzle', puzzle);
   els.link.href = 'https://alg.cubing.net/?' + q.toString().replaceAll('+', '%20');
 }
@@ -111,12 +111,7 @@ export function initRecon() {
     link: $('#reconAlgLink'),
   };
 
-  for (const ev of EVENTS) {
-    const opt = document.createElement('option');
-    opt.value = ev.id;
-    opt.textContent = ev.name;
-    els.session.appendChild(opt);
-  }
+  els.session.innerHTML = sessionList().map((s) => `<option value="${s.id}">${s.name}</option>`).join('');
   selEvent = store.current;
   els.session.value = selEvent;
 

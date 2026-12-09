@@ -10,29 +10,17 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/lbt.css" />
+  <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="logo">Cube<span>Lab</span></div>
-    <nav class="tabs">
-      <a class="tab-btn" href="index.html">⏱ Timer</a>
-      <a class="tab-btn" href="fto-practice.html">🎯 FTO Practice</a>
-      <a class="tab-btn" href="fto.html">🔺 FTO Lab</a>
-      <a class="tab-btn" href="fto-solver.html">🧩 FTO Solver</a>
-      <span class="tab-btn active">📚 FTO Algs</span>
-      <a class="tab-btn" href="bld.html">🙈 BLD Memo</a>
-      <a class="tab-btn" href="memo.html">🧠 Memo Trainer</a>
-      <a class="tab-btn" href="camera.html">📷 Camera Cube</a>
-      <a class="tab-btn" href="roadmap.html">🗺 Roadmap</a>
-    </nav>
-  </header>
+  <header class="topbar" data-page="fto"></header>
 
   <main class="lbt-main">
     <div class="study-head">
       <nav class="view-tabs" role="tablist">
-        <button class="view-btn" role="tab" data-view="lbt">LBT</button>
+        <button class="view-btn" role="tab" data-view="lbt" hidden>LBT</button>
         <button class="view-btn" role="tab" data-view="l3t">1L3T</button>
-        <button class="view-btn" role="tab" data-view="trainer">L3T Trainer</button>
+        <button class="view-btn" role="tab" data-view="trainer">Trainer</button>
       </nav>
       <div id="totalBox" class="total-learned" title="Cases ticked as Learned" hidden>
         <span class="lbl">Learned</span>
@@ -80,16 +68,16 @@
           <h1>1L3T study list</h1>
           <p class="muted">Every one-look L3T case, in the order of Canyon Pettitt's
             <a id="introVideo" target="_blank" rel="noopener">1 Look Last 3 Triples Tutorial</a> playlist
-            (the first video covers notation and fingertricks). Names, diagrams and algs are read live from
-            <a href="https://mihlefeld.github.io/Alg-Trainers/FTO-L3T-Trainer/index.html" target="_blank" rel="noopener">mihlefeld's FTO L3T Trainer</a>,
-            so they match what you drill there. Press <b>▶</b> next to an alg to watch that case in the tutorial,
-            and <b>Train</b> on a case to add it to the trainer's selection.</p>
+            (the first video covers notation and fingertricks). Names, diagrams and algs come from
+            <a href="https://mihlefeld.github.io/Alg-Trainers/FTO-L3T-Trainer/index.html" target="_blank" rel="noopener">mihlefeld's FTO L3T Trainer</a>
+            (with CubeLab's checked corrections). Press <b>▶</b> next to an alg to watch that case in the tutorial,
+            and <b>Train</b> on a case to add it to the trainer.</p>
           <p class="hint"><b>Notation:</b> <span class="mono">{U,BR}</span> = rotate so U is on top and BR in front ·
             <span class="mono">S</span> = sledge <span class="mono">R' L R L'</span> ·
             <span class="mono">H</span> = hedge <span class="mono">R B' R' B</span> (S′ and H′ are their inverses)</p>
           <p id="l3tInfo" class="hint"></p>
         </div>
-        <button class="btn primary" data-view="trainer">⏱ Open the trainer</button>
+        <button class="btn primary" data-view="trainer">Open the trainer</button>
       </section>
 
       <div class="lbt-controls">
@@ -107,21 +95,46 @@
         <button id="selLearned" class="btn ghost" title="Add every case marked Learned">+ Learned</button>
         <button id="selClear" class="btn ghost">Clear</button>
         <button class="btn" data-view="trainer" data-mode="recap" title="Each selected case once">Recap</button>
-        <button class="btn primary" data-view="trainer" data-mode="train" title="Random selected cases">⏱ Train</button>
+        <button class="btn primary" data-view="trainer" data-mode="train" title="Random selected cases">Train</button>
       </div>
     </section>
 
     <!-- ================= trainer ================= -->
     <section class="view" id="view-trainer" hidden>
-      <div class="trainer-bar">
-        <p id="trainerNote" class="hint">mihlefeld's FTO L3T Trainer.</p>
-        <div id="trainerActions" class="trainer-actions" hidden>
-          <button id="algNow" class="btn" title="Alg for the scramble on screen">💡 Show alg <kbd>A</kbd></button>
-          <button id="algPrev" class="btn ghost" title="Alg for the case you just solved">↶ Last case <kbd>⇧A</kbd></button>
+      <div class="tr-bar">
+        <div class="seg-ctl" role="radiogroup" aria-label="Trainer mode">
+          <label><input type="radio" name="trMode" value="train" checked /><span>Random</span></label>
+          <label><input type="radio" name="trMode" value="recap" /><span>Recap</span></label>
+          <label><input type="radio" name="trMode" value="weak" /><span>Weak first</span></label>
         </div>
-        <a id="trainerLink" class="btn ghost" target="_blank" rel="noopener">Open in new tab ↗</a>
+        <span id="trProgress" class="hint"></span>
+        <div class="spacer"></div>
+        <button id="trShowAlg" class="btn ghost sm" title="Alg for the scramble on screen">Show alg <kbd>A</kbd></button>
+        <button id="trSkip" class="btn ghost sm" title="Skip to another case">Skip <kbd>→</kbd></button>
+        <button class="btn sm" data-view="l3t">Select cases</button>
       </div>
-      <iframe id="trainerFrame" class="trainer-frame" title="FTO L3T Trainer" allow="fullscreen; clipboard-write"></iframe>
+      <div class="tr-layout">
+        <div class="card tr-main">
+          <div id="trScramble" class="tr-scramble"></div>
+          <div id="trZone" class="tr-zone">
+            <div id="trTime" class="tr-time">0.00</div>
+            <div id="trHint" class="hint"></div>
+          </div>
+          <p id="trStatus" class="hint tr-status"></p>
+        </div>
+        <aside class="tr-side">
+          <div class="card" id="trLast"></div>
+          <div class="card tr-session">
+            <div class="tr-session-head"><span class="card-title">This session</span><span id="trMean" class="hint"></span></div>
+            <div id="trList" class="tr-list"></div>
+          </div>
+          <details class="card tr-cases-card">
+            <summary class="card-title">Case stats <span class="hint">slowest first</span></summary>
+            <div id="trCases" class="tr-cases"></div>
+            <button id="trResetStats" class="btn ghost sm">Forget saved times</button>
+          </details>
+        </aside>
+      </div>
     </section>
   </main>
 
@@ -154,10 +167,11 @@
 
   <footer class="foot">
     LBT algs by <a href="https://zwegner.github.io/cubing/fto/lbt-algs.html" target="_blank" rel="noopener">Zach Wegner</a>
-    · 1L3T order by Canyon Pettitt · L3T trainer by <a href="https://mihlefeld.github.io/Alg-Trainers/" target="_blank" rel="noopener">mihlefeld</a>
+    · 1L3T order by Canyon Pettitt · L3T case data from <a href="https://mihlefeld.github.io/Alg-Trainers/" target="_blank" rel="noopener">mihlefeld's Alg-Trainers</a>
     · “Learned” ticks are saved in this browser
   </footer>
 
+  <script type="module" src="js/nav.js"></script>
   <script type="module" src="js/study/app.js"></script>
   <script type="module" src="js/pairs/quick.js"></script>
 </body>

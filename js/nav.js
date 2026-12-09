@@ -1,0 +1,136 @@
+// Shared top bar for every CubeLab page, plus the site settings (theme, archived tools).
+// Pages carry an empty <header class="topbar" data-page="…"> and load this module first.
+//
+// Archived tools stay on disk and keep working when opened directly; they just don't show in
+// the nav unless switched on under Settings → Archived tools.
+
+const KEY = 'cubelab.site.v1';
+
+export const ARCHIVED = [
+  { id: 'recon',       label: 'Reconstruct',   href: 'index.html#recon',  note: 'Replay a solve and type its reconstruction' },
+  { id: 'solver',      label: '3×3 Solver',    href: 'index.html#solver', note: 'Kociemba two-phase sticker solver' },
+  { id: 'camera',      label: 'Camera Cube',   href: 'camera.html',       note: 'Webcam move tracking and camera reconstructions' },
+  { id: 'ftoLab',      label: 'FTO Lab',       href: 'fto.html',          note: 'Bencisco solver and 3D FTO viewer' },
+  { id: 'ftoSolver',   label: 'FTO Solver',    href: 'fto-solver.html',   note: 'Optimal partial-state FTO solver' },
+  { id: 'ftoPractice', label: 'FTO Practice',  href: 'fto-practice.html', note: 'Split timer for single Bencisco stages' },
+  { id: 'lbt',         label: 'LBT list',      href: 'lbt.html?view=lbt', note: 'Zach Wegner\'s LBT cases on the FTO Algs page' },
+  { id: 'memo',        label: 'Memo Trainer',  href: 'memo.html',         note: 'Timed BLD memo drills' },
+  { id: 'speffz',      label: 'Speffz',        href: 'speffz.html',       note: 'Speffz lettering trainer on the BLD pages' },
+];
+
+const MAIN = [
+  { id: 'timer',   label: 'Timer',    href: 'index.html' },
+  { id: 'fto',     label: 'FTO Algs', href: 'lbt.html' },
+  { id: 'bld',     label: 'BLD',      href: 'bld.html' },
+  { id: 'roadmap', label: 'Roadmap',  href: 'roadmap.html' },
+];
+
+const DEFAULTS = { theme: 'dark', archived: {} };
+
+export function siteSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+    return { ...DEFAULTS, ...s, archived: { ...(s.archived || {}) } };
+  } catch { return { ...DEFAULTS, archived: {} }; }
+}
+
+function saveSettings(s) {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage off */ }
+  document.dispatchEvent(new CustomEvent('site-settings', { detail: s }));
+}
+
+export const archivedOn = (id) => !!siteSettings().archived[id];
+
+export function applyTheme(theme = siteSettings().theme) {
+  document.documentElement.dataset.theme = theme;
+}
+applyTheme();
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1.6"/><rect x="9" y="2" width="6" height="6" rx="1.6" opacity=".55"/><rect x="16" y="2" width="6" height="6" rx="1.6" opacity=".3"/><rect x="2" y="9" width="6" height="6" rx="1.6" opacity=".55"/><rect x="9" y="9" width="6" height="6" rx="1.6"/><rect x="16" y="9" width="6" height="6" rx="1.6" opacity=".55"/><rect x="2" y="16" width="6" height="6" rx="1.6" opacity=".3"/><rect x="9" y="16" width="6" height="6" rx="1.6" opacity=".55"/><rect x="16" y="16" width="6" height="6" rx="1.6"/></svg>`;
+const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
+
+function render() {
+  const bar = document.querySelector('header.topbar');
+  if (!bar) return;
+  const page = bar.dataset.page || '';
+  const s = siteSettings();
+  const extra = ARCHIVED.filter((a) => s.archived[a.id] && a.id !== 'lbt' && a.id !== 'speffz');
+  const link = (it) => {
+    const on = it.id === page;
+    return `<a class="nav-link${on ? ' active' : ''}" href="${it.href}"${on ? ' aria-current="page"' : ''}>${esc(it.label)}</a>`;
+  };
+  bar.innerHTML = `
+    <a class="brand" href="index.html" aria-label="CubeLab home">${LOGO}<span>CubeLab</span></a>
+    <nav class="nav" aria-label="Main">
+      ${MAIN.map(link).join('')}
+      ${extra.length ? `<span class="nav-sep" aria-hidden="true"></span>${extra.map((a) => link(a)).join('')}` : ''}
+    </nav>
+    <div class="nav-tools">
+      <button class="icon-btn" id="navSettings" title="Settings" aria-label="Settings">${GEAR}</button>
+    </div>`;
+  bar.querySelector('#navSettings').addEventListener('click', openSettings);
+  // archived sub-pages linked from page-level menus (BLD: Speffz)
+  for (const a of document.querySelectorAll('.size-switch a[href="speffz.html"]')) a.hidden = !s.archived.speffz;
+  // an archived page opened directly says so
+  const own = ARCHIVED.find((x) => x.id === page);
+  if (own && !s.archived[own.id] && !document.querySelector('.archived-note')) {
+    const note = document.createElement('div');
+    note.className = 'archived-note';
+    note.innerHTML = `${esc(own.label)} is archived. It still works; switch it on in <button type="button">Settings</button> to show it in the menu.`;
+    note.querySelector('button').addEventListener('click', openSettings);
+    bar.after(note);
+  } else if (own && s.archived[own.id]) document.querySelector('.archived-note')?.remove();
+}
+
+// ------------------------------------------------------------------ settings dialog
+
+let dlg = null;
+
+function openSettings() {
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.className = 'site-dialog';
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  }
+  const s = siteSettings();
+  dlg.innerHTML = `
+    <form method="dialog" class="sd-body">
+      <header class="sd-head"><h2>Settings</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></header>
+      <section class="sd-sec">
+        <h3>Appearance</h3>
+        <div class="seg-ctl" role="radiogroup" aria-label="Theme">
+          ${['dark', 'light'].map((t) => `<label><input type="radio" name="theme" value="${t}" ${s.theme === t ? 'checked' : ''}/><span>${t[0].toUpperCase() + t.slice(1)}</span></label>`).join('')}
+        </div>
+      </section>
+      <section class="sd-sec">
+        <h3>Archived tools</h3>
+        <p class="sd-note">These are hidden from the site but still here. Switch one on to bring it back into the menu.</p>
+        <div class="sd-list">
+          ${ARCHIVED.map((a) => `
+            <label class="sd-row">
+              <span><b>${esc(a.label)}</b><small>${esc(a.note)}</small></span>
+              <input type="checkbox" class="switch" data-id="${a.id}" ${s.archived[a.id] ? 'checked' : ''}/>
+            </label>`).join('')}
+        </div>
+      </section>
+      <p class="sd-note">Scrambles and puzzle images by <a href="https://js.cubing.net" target="_blank" rel="noopener">cubing.js</a>.
+        L3T cases from <a href="https://github.com/mihlefeld/Alg-Trainers" target="_blank" rel="noopener">mihlefeld's FTO L3T Trainer</a> (GPL-3.0).
+        Everything you save stays in this browser.</p>
+    </form>`;
+  dlg.querySelectorAll('input[name="theme"]').forEach((r) => r.addEventListener('change', () => {
+    const cur = siteSettings(); cur.theme = r.value; saveSettings(cur); applyTheme(r.value);
+  }));
+  dlg.querySelectorAll('input[data-id]').forEach((c) => c.addEventListener('change', () => {
+    const cur = siteSettings(); cur.archived[c.dataset.id] = c.checked; saveSettings(cur); render();
+  }));
+  dlg.showModal();
+}
+
+export { openSettings };
+
+window.addEventListener('storage', (e) => { if (e.key === KEY) { applyTheme(); render(); } });
+
+render();

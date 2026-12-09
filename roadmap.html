@@ -11,22 +11,10 @@
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/bld.css" />
   <link rel="stylesheet" href="css/roadmap.css" />
+  <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="logo">Cube<span>Lab</span></div>
-    <nav class="tabs">
-      <a class="tab-btn" href="index.html">⏱ Timer</a>
-      <a class="tab-btn" href="fto-practice.html">🎯 FTO Practice</a>
-      <a class="tab-btn" href="fto.html">🔺 FTO Lab</a>
-      <a class="tab-btn" href="fto-solver.html">🧩 FTO Solver</a>
-      <a class="tab-btn" href="lbt.html">📚 FTO Algs</a>
-      <a class="tab-btn" href="bld.html">🙈 BLD Memo</a>
-      <a class="tab-btn" href="memo.html">🧠 Memo Trainer</a>
-      <a class="tab-btn" href="camera.html">📷 Camera Cube</a>
-      <a class="tab-btn active" href="roadmap.html">🗺 Roadmap</a>
-    </nav>
-  </header>
+  <header class="topbar" data-page="roadmap"></header>
 
   <main class="bld-main rm-main">
     <details id="how" class="card rm-how" open>
@@ -72,6 +60,7 @@
   <footer class="foot">Ranking cut-offs are real WCA results. Resources are linked to their authors' pages; CubeLab only orders them.</footer>
 
   <div id="toast" class="toast"></div>
+  <script type="module" src="js/nav.js"></script>
   <script type="module" src="js/roadmap/app.js"></script>
   <script type="module" src="js/pairs/quick.js"></script>
 </body>

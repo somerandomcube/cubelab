@@ -3,6 +3,7 @@
 // learned counters fill in.
 
 import { $ } from './common.js';
+import { archivedOn } from '../nav.js';
 import * as lbt from './lbt.js';
 import * as l3t from './l3t.js';
 
@@ -14,8 +15,13 @@ const VIEWS = {
   trainer: l3t.showTrainer,
 };
 
+// LBT is archived: its tab shows only when switched on in Settings.
+const lbtOn = () => archivedOn('lbt');
+document.querySelector('.view-btn[data-view="lbt"]').hidden = !lbtOn();
+document.addEventListener('site-settings', () => { document.querySelector('.view-btn[data-view="lbt"]').hidden = !lbtOn(); });
+
 function show(view, mode) {
-  if (!VIEWS[view]) view = 'lbt';
+  if (!VIEWS[view] || (view === 'lbt' && !lbtOn())) view = 'l3t';
   for (const b of document.querySelectorAll('.view-btn')) {
     b.classList.toggle('active', b.dataset.view === view);
     b.setAttribute('aria-selected', String(b.dataset.view === view));
@@ -49,4 +55,4 @@ $('introVideo').href = l3t.INTRO_VIDEO;
 
 let start = new URLSearchParams(location.search).get('view');
 try { start ||= localStorage.getItem(VIEW_KEY); } catch { /* ignore */ }
-Promise.resolve(show(start)).finally(() => { lbt.init(); l3t.init(); });
+Promise.resolve(show(start)).finally(() => { if (lbtOn()) lbt.init(); l3t.init(); });

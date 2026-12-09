@@ -9,23 +9,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/legacy.css" />
   <link rel="stylesheet" href="css/fto-practice.css" />
+  <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="logo">Cube<span>Lab</span></div>
-    <nav class="tabs">
-      <a class="tab-btn" href="index.html">⏱ Timer</a>
-      <span class="tab-btn active">🎯 FTO Practice</span>
-      <a class="tab-btn" href="fto.html">🔺 FTO Lab</a>
-      <a class="tab-btn" href="fto-solver.html">🧩 FTO Solver</a>
-      <a class="tab-btn" href="lbt.html">📚 FTO Algs</a>
-      <a class="tab-btn" href="bld.html">🙈 BLD Memo</a>
-      <a class="tab-btn" href="memo.html">🧠 Memo Trainer</a>
-      <a class="tab-btn" href="camera.html">📷 Camera Cube</a>
-      <a class="tab-btn" href="roadmap.html">🗺 Roadmap</a>
-    </nav>
-  </header>
+  <header class="topbar" data-page="ftoPractice"></header>
 
   <main>
     <div class="card timer-top">
@@ -96,6 +85,7 @@
     random-state scrambles from csTimer's FTO solver (cs0x7f, GPL-3.0, as bundled in cubing.js) · data stays in your browser
   </footer>
 
+  <script type="module" src="js/nav.js"></script>
   <script type="module" src="js/fto/practice.js"></script>
   <script type="module" src="js/pairs/quick.js"></script>
 </body>
