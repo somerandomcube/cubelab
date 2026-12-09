@@ -35,6 +35,10 @@ html, body { min-width: 360px; }
 }
 .size-switch a:hover { color: var(--text); text-decoration: none; }
 .size-switch .on { background: rgba(124, 92, 255, 0.28); color: var(--text); }
+@media (max-width: 560px) {
+  .size-switch { display: flex; flex-wrap: wrap; border-radius: 16px; }
+  .size-switch > * { padding: 7px 12px; }
+}
 
 .bld-side, .bld-results, #results { display: flex; flex-direction: column; gap: 16px; }
 

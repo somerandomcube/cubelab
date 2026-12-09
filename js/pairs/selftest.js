@@ -1,6 +1,7 @@
 // (await import('/js/pairs/selftest.js')).check() → [] when the starter words are sound.
 import { DEFAULT_WORDS, ROW_LENGTHS, AZ } from './words.js';
 import { parseImport, allPairs, getWord, isDouble, mergeWords, defaultWord } from './store.js';
+import { grade, pickNext } from './train.js';
 
 export function check() {
   const errors = [];
@@ -44,5 +45,24 @@ export function check() {
     [[{}, { AB: 3 }, {}], [{}, false, true]],
   ];
   for (const [args, want2] of merges) if (m(...args) !== JSON.stringify(want2)) errors.push(`merge: ${m(...args)} ≠ ${JSON.stringify(want2)}`);
+
+  // trainer: boxes move as described in train.js
+  const boxes = (steps) => { let r; for (const [ok, ms] of steps) r = grade(r, ok, ms, 2000); return r.box; };
+  const g = [
+    [[[true, 900]], 3], // known cold the first time
+    [[[true, 3000]], 1], // right but slow the first time
+    [[[true, 900], [true, 900], [true, 900], [true, 900]], 5], // tops out at 5
+    [[[true, 900], [false, 900]], 0], // a miss drops to 0
+    [[[false, 900], [true, 3000]], 1], // slow keeps at least 1
+    [[[true, 900], [true, 3000]], 3], // slow keeps the box
+  ];
+  for (const [steps, want3] of g) if (boxes(steps) !== want3) errors.push(`grade ${JSON.stringify(steps)}: box ${boxes(steps)} ≠ ${want3}`);
+  const pool = ['AB', 'AC', 'AD', 'AE'];
+  if (pickNext(pool, {}, [], [{ key: 'AD', in: 0 }]) !== 'AD') errors.push('a due missed pair is not asked');
+  if (pickNext(pool, {}, ['AB', 'AC'], [], () => 0) !== 'AD') errors.push('a recent pair is asked again');
+  const st = { AB: { box: 0 }, AC: { box: 5 } };
+  let n0 = 0;
+  for (let i = 0; i < 2000; i++) if (pickNext(['AB', 'AC'], st) === 'AB') n0++;
+  if (n0 < 1800) errors.push(`missed pair not favoured: ${n0}/2000`);
   return errors;
 }
