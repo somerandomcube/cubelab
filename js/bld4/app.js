@@ -36,7 +36,7 @@ function validLetters(str) {
 }
 
 const DEFAULTS = {
-  scramble: '', holdTop: 'white', holdFront: 'green', scrTop: 'white', scrFront: 'green', rotation: 'scr',
+  scramble: '', holdTop: 'white', holdFront: 'green', scrTop: 'white', scrFront: 'green', rotation: 'centres',
   xMethod: 'u2', xBuffer: 'Ubl', xHelper: 'Ufr', u2Any: true, wMethod: 'r2', wBuffer: 'DFr', wHelper: 'UBr',
   cMethod: 'op', cBuffer: 'UBL', cHelper: 'RDF',
   r2Set: 'mine', hand: 'right', smart: 'smart', cAny: false, order: 'xwc', style: 'r',
@@ -71,6 +71,9 @@ try {
   // your own r2 algs arrived later than the saved choice: switch to them once
   if (saved && !saved.mineAlgs) settings.r2Set = 'mine';
   settings.mineAlgs = true;
+  // picking it up with the most centres solved became the default later: switch to it once
+  if (saved && !saved.centresPickup) settings.rotation = 'centres';
+  settings.centresPickup = true;
 } catch { /* storage unavailable */ }
 for (const t of TYPES) if (!METHODS[t][settings[t + 'Method']]) settings[t + 'Method'] = DEFAULTS[t + 'Method'];
 if (settings.hand !== 'left') settings.hand = 'right';
