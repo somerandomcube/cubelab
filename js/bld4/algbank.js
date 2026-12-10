@@ -132,7 +132,9 @@ export const PARITY = [
 export const PARITY_STD = [
   { name: 'wing parity', notation: "[D' L' F: (l' U2 l' U2 F2 l' F2 r U2 r' U2 l2)]" }, // DFr ↔ UBr (r2)
   { name: 'wing parity', notation: "l' U2 l' U2 F2 l' F2 r U2 r' U2 l2" }, // UFr ↔ UBr (Orozco)
-  { name: 'PLL parity', notation: "[B U' B': (Uw2 Rw2 U2 r2 U2 Rw2 Uw2)]" }, // UB ↔ UL (Old Pochmann)
+  // UB ↔ UL (Old Pochmann's odd corners): your own alg, no setup; it also turns the U centres
+  // within U. Was [B U' B': (Uw2 Rw2 U2 r2 U2 Rw2 Uw2)].
+  { name: 'PLL parity', notation: "Rw U r' U R' U' r U R U' Rw' U Rw' U' Rw2 U' Rw' U Rw' U Rw U2" },
   { name: 'corner parity', notation: "R U R' U' R' F R2 U' R' U' R U R' F' U' Rw2 F2 U2 r2 U2 F2 Rw2 U" },
 ];
 

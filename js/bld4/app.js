@@ -498,7 +498,9 @@ function renderSteps(res) {
     else {
       if (!prev || prev.kind !== 'fix' || prev.type !== s.type) html += `<div class="sec-title">Parity <span class="sub">${tname(s.type)}</span></div>`;
       const d = fixInfo(s, res);
-      html += stepRow(counter.n++, '<span>⚑</span>', d.alg, s.named && s.named !== 'T perm' ? '' : fmt(simplify(s.moves)), `<span style="color:var(--muted)">${d.note}</span>`, 'parity');
+      const plain = fmt(simplify(s.moves));
+      const same = s.alg && !s.alg.setup?.length && plain === note(s.alg.baseNotation || ''); // alg is plain moves already
+      html += stepRow(counter.n++, '<span>⚑</span>', d.alg, (s.named && s.named !== 'T perm') || same ? '' : plain, `<span style="color:var(--muted)">${d.note}</span>`, 'parity');
     }
     prev = s;
   }
