@@ -7,7 +7,7 @@
 import { expand, permOf, compose, samePerm, applyMoves, identity, format, keyOf, MOVE_PERM } from './cube.js';
 import { TYPE, PIECE, slotOf, aligned, piecesOf, stickerName, speffzOrder, COLOR_LIST, OPPOSITE, HAND } from './pieces.js';
 import {
-  R2_NOAH, R2_WIKI, U2_CENTRES, PARITY, PARITY_STD, OROZCO_CORNERS, tau, findAlg, findParity, sameUpToCentres, withoutCentres,
+  R2_NOAH, R2_WIKI, R2_MINE, U2_CENTRES, PARITY, PARITY_STD, OROZCO_CORNERS, tau, findAlg, findParity, sameUpToCentres, withoutCentres,
 } from './algbank.js';
 import { solveBLD, METHODS, SWAP, swapFor, TYPES, defaultHelper, planOP, ALL_ROTATIONS } from './methods.js';
 
@@ -15,7 +15,7 @@ const S = slotOf;
 
 export function checkTables() {
   const errors = [];
-  for (const [m, name, table] of [['r2', 'noah', R2_NOAH], ['r2', 'wiki', R2_WIKI], ['u2', 'noah', U2_CENTRES]]) {
+  for (const [m, name, table] of [['r2', 'mine', R2_MINE], ['r2', 'noah', R2_NOAH], ['r2', 'wiki', R2_WIKI], ['u2', 'noah', U2_CENTRES]]) {
     const sw = SWAP[m];
     if (Object.keys(table).length !== 23) errors.push(`${m} ${name}: ${Object.keys(table).length} targets`);
     for (const [n, alg] of Object.entries(table)) {
@@ -24,10 +24,12 @@ export function checkTables() {
   }
   for (const n of METHODS.x.u2.buffers) {
     const sw = swapFor('u2', S(n));
-    const entries = Object.entries(sw.tables.noah);
-    if (entries.length !== 23) errors.push(`u2 ${n}: ${entries.length} targets`);
-    for (const [t, alg] of entries) {
-      if (!samePerm(permOf(expand(alg)), compose(tau(S(n), S(t)), sw.sigma))) errors.push(`u2 ${n} ${t}: ${alg}`);
+    for (const [set, table] of Object.entries(sw.tables)) {
+      const entries = Object.entries(table);
+      if (entries.length !== 23) errors.push(`u2 ${n} ${set}: ${entries.length} targets`);
+      for (const [t, alg] of entries) {
+        if (!samePerm(permOf(expand(alg)), compose(tau(S(n), S(t)), sw.sigma))) errors.push(`u2 ${n} ${set} ${t}: ${alg}`);
+      }
     }
   }
   const dedge = compose(tau(S('UBl'), S('ULf')), tau(S('BUr'), S('LUb')));
@@ -155,7 +157,7 @@ function cfgFor(type, method, custom, hand) {
   let buffer = S(meta.buffer);
   if (custom && !meta.fixed) buffer = meta.buffers ? S(pick(meta.buffers)) : pick(speffzOrder(type, hand));
   const helper = meta.fixed || !custom ? S(meta.helper) : defaultHelper(type, method, buffer);
-  return { method, buffer, helper, anyOrientation: type === 'c' && method === 'eka' && rnd() < 0.5, set: pick(['noah', 'wiki']) };
+  return { method, buffer, helper, anyOrientation: type === 'c' && method === 'eka' && rnd() < 0.5, set: pick(['mine', 'noah', 'wiki']) };
 }
 
 const ORDERS = [['x', 'w', 'c'], ['x', 'c', 'w'], ['w', 'x', 'c'], ['w', 'c', 'x'], ['c', 'x', 'w'], ['c', 'w', 'x']];

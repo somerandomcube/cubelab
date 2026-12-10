@@ -7,7 +7,7 @@ import {
   COLOR_HEX, COLOR_LIST, OPPOSITE,
 } from './pieces.js';
 import { format, FACES, N, expand, invert, simplify, faceOf, faceIdx } from './cube.js';
-import { notationOf, styleNotation, ALG, R2_NOAH, R2_WIKI } from './algbank.js';
+import { notationOf, styleNotation, ALG, R2_NOAH, R2_WIKI, R2_MINE } from './algbank.js';
 import { createPlayer } from '../vendor.js';
 import { keyFor } from '../pairs/store.js';
 import { initPairHover } from '../pairs/hover.js';
@@ -39,7 +39,7 @@ const DEFAULTS = {
   scramble: '', holdTop: 'white', holdFront: 'green', scrTop: 'white', scrFront: 'green', rotation: 'scr',
   xMethod: 'u2', xBuffer: 'Ubl', xHelper: 'Ufr', u2Any: true, wMethod: 'r2', wBuffer: 'DFr', wHelper: 'UBr',
   cMethod: 'op', cBuffer: 'UBL', cHelper: 'RDF',
-  r2Set: 'noah', hand: 'right', smart: 'smart', cAny: false, order: 'xwc', style: 'r',
+  r2Set: 'mine', hand: 'right', smart: 'smart', cAny: false, order: 'xwc', style: 'r',
   lettersX: SPEFFZ, lettersW: SPEFFZ, lettersC: SPEFFZ, breakX: '', breakW: '', breakC: '', showLetters: true,
 };
 
@@ -68,6 +68,9 @@ try {
   // U2 used to be locked to Ubr; that was never a choice, so start from the default once
   if (saved && !saved.u2Any && settings.xMethod === 'u2') Object.assign(settings, { xBuffer: DEFAULTS.xBuffer, xHelper: DEFAULTS.xHelper });
   settings.u2Any = true;
+  // your own r2 algs arrived later than the saved choice: switch to them once
+  if (saved && !saved.mineAlgs) settings.r2Set = 'mine';
+  settings.mineAlgs = true;
 } catch { /* storage unavailable */ }
 for (const t of TYPES) if (!METHODS[t][settings[t + 'Method']]) settings[t + 'Method'] = DEFAULTS[t + 'Method'];
 if (settings.hand !== 'left') settings.hand = 'right';
@@ -218,7 +221,7 @@ function run() {
     breakPriority: { x: settings.breakX.trim(), w: settings.breakW.trim(), c: settings.breakC.trim() },
   };
   for (const t of TYPES) {
-    config[t] = { method: settings[t + 'Method'], buffer: S(settings[t + 'Buffer']), helper: S(settings[t + 'Helper']), set: settings.r2Set };
+    config[t] = { method: settings[t + 'Method'], buffer: S(settings[t + 'Buffer']), helper: S(settings[t + 'Helper']), set: t === 'x' ? 'mine' : settings.r2Set };
   }
   config.c.anyOrientation = settings.cMethod === 'eka' && settings.cAny;
   let res;
@@ -557,13 +560,17 @@ function renderLogic(res) {
         ? `<h5>${name} (buffer ${bl(b)}, swap spot ${bl(h)})</h5><p>Identical to 3×3: set up to ${bl(h)} with R, F and D moves only, do the modified Y perm ${code(ALG.Y)}, undo the setup. Each Y perm also swaps the UB and UL edge <i>pairs</i> (and turns the U centres, which you can't see once they are solved). An odd number of corner letters leaves UB and UL swapped: 4×4 PLL parity.</p>`
         : `<h5>${name} (custom: buffer ${bl(b)}, swap spot ${bl(h)})</h5><p>Swap algorithm: <b>${esc(part.plan.swap.name)}</b> ${code(part.plan.swap.notation)} — swaps the buffer with the swap spot and, as a side effect, the edge pairs ${part.plan.sidePairs.join(' ↔ ')}.</p>`);
     } else if (part.method === 'r2') {
-      const table = settings.r2Set === 'wiki' ? R2_WIKI : R2_NOAH;
+      const table = { mine: R2_MINE, wiki: R2_WIKI }[settings.r2Set] || R2_NOAH;
+      const source = { mine: "your own algs for C, K, Q and W; I and S from Noah Arthurs' list", wiki: 'SpeedSolving wiki' }[settings.r2Set] || "Noah Arthurs' list";
       const sp = ['FUr', 'BDr', 'BUl', 'UFl', 'FDl', 'DBl'].map((n) => `${L(S(n))} (${stickerName(withHand(S(n), settings.hand))}) ${code(table[n])}`).join('<br>');
-      out.push(`<h5>${name} (buffer ${bl(b)}, target spot ${bl(h)})</h5><p>M2 for wings: set the target up to UBr, turn the inner right slice twice (${code('r2')}), undo the setup. Most letters are your M2 algs with r2 in place of M2. Every r2 also swaps UFr↔DBr and turns the r-slice centres, so those cancel in pairs.</p><p><b>Second-letter rule:</b> after an odd number of r2s, UFr and DBr sit in each other's places, so when ${L(S('FUr'))} or ${L(S('BDr'))} is the <i>second</i> letter of a pair you do the other one's algorithm (marked → in the memo). Unlike M2, only these two swap.</p><p>Special cases (${settings.r2Set === 'wiki' ? 'SpeedSolving wiki' : "Noah Arthurs' list"}, all verified for a first letter):<br>${sp}</p>`);
+      out.push(`<h5>${name} (buffer ${bl(b)}, target spot ${bl(h)})</h5><p>M2 for wings: set the target up to UBr, turn the inner right slice twice (${code('r2')}), undo the setup. Most letters are your M2 algs with r2 in place of M2. Every r2 also swaps UFr↔DBr and turns the r-slice centres, so those cancel in pairs.</p><p><b>Second-letter rule:</b> after an odd number of r2s, UFr and DBr sit in each other's places, so when ${L(S('FUr'))} or ${L(S('BDr'))} is the <i>second</i> letter of a pair you do the other one's algorithm (marked → in the memo). Unlike M2, only these two swap.</p><p>Special cases (${source}, all verified for a first letter):<br>${sp}</p>`);
     } else if (part.method === 'u2') {
-      const sw = swapFor('u2', b), u2 = sw.tables.noah;
+      const sw = swapFor('u2', b), u2 = sw.tables.mine || sw.tables.noah;
+      const from = sw.tables.mine
+        ? "<p>B, D and the four D-face letters are your own algorithms. The rest is Noah Arthurs' list (written for buffer Ubr) turned or mirrored to your buffer.</p>"
+        : stickerName(b) === 'Ubr' ? '' : '<p>Published U2 lists use Ubr as buffer. These algorithms are that list turned or mirrored to your buffer, whichever is easier for each letter.</p>';
       const [A, C] = [...sw.special];
-      out.push(`<h5>${name} (buffer ${bl(b)}, target spot ${bl(h)})</h5><p>M2's idea for centres: set the target up to ${stickerName(h)} without disturbing anything else in the U layer, do U2, undo the setup. Every U2 also turns the rest of the U layer, which cancels in pairs.</p><p><b>Second-letter rule:</b> ${bl(A)} and ${bl(C)} trade places on every second letter. Their algorithms: ${code(u2[stickerName(A)])} and ${code(u2[stickerName(C)])}. No other letter changes.</p><p>Odd number of letters: do one more U2. The buffer and ${stickerName(h)} have the same colour, so nothing is left over.</p>${stickerName(b) === 'Ubr' ? '' : `<p>Published U2 lists use Ubr as buffer. These algorithms are that list turned or mirrored to your buffer, whichever is easier for each letter.</p>`}`);
+      out.push(`<h5>${name} (buffer ${bl(b)}, target spot ${bl(h)})</h5><p>M2's idea for centres: set the target up to ${stickerName(h)} without disturbing anything else in the U layer, do U2, undo the setup. Every U2 also turns the rest of the U layer, which cancels in pairs.</p><p><b>Second-letter rule:</b> ${bl(A)} and ${bl(C)} trade places on every second letter. Their algorithms: ${code(u2[stickerName(A)])} and ${code(u2[stickerName(C)])}. No other letter changes.</p><p>Odd number of letters: do one more U2. The buffer and ${stickerName(h)} have the same colour, so nothing is left over.</p>${from}`);
     } else if (part.method === 'orozco') {
       out.push(`<h5>${name} (buffer ${bl(b)}, helper ${bl(h)})</h5><p>One algorithm per letter through a fixed helper. 1st letter of a pair: cycle buffer → letter → helper. 2nd letter: helper → letter → buffer. Together the two do buffer → 1st → 2nd, exactly like one 3-Style commutator. The helper's own letter is skipped.</p>${t === 'c' && b === S('UFR') && h === S('UBR') ? '<p>Algorithms: the standard Orozco list (speedsolving wiki); the two that use 3×3 wide moves (DFL, DBL) are replaced by 4×4-safe ones.</p>' : '<p>The commutators are generated and verified for your pieces.</p>'}`);
     } else if (part.method === 'eka') {

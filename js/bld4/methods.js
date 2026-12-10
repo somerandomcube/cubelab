@@ -19,7 +19,7 @@ import {
   speffzOrder, withHand, HAND,
 } from './pieces.js';
 import {
-  ALG, R2_NOAH, R2_WIKI, U2_CENTRES, u2Table, OROZCO_CORNERS, FACE_PLL, MOVESET, ALL_MOVES, tau, findAlg, findParity, findFacePLL, tableDict,
+  ALG, R2_NOAH, R2_WIKI, R2_MINE, U2_CENTRES, U2_MINE, u2Table, OROZCO_CORNERS, FACE_PLL, MOVESET, ALL_MOVES, tau, findAlg, findParity, findFacePLL, tableDict,
   findSetup, findSetupNet, netSetupTable, score, sameUpToCentres, restrict, withoutCentres, setupList, styleNotation,
 } from './algbank.js';
 
@@ -58,7 +58,7 @@ const swapMethod = (type, move, b, h, special, tables) => ({
   type, move, b: S(b), h: S(h), sigma: compose(permOf([move]), tau(S(b), S(h))), special: new Set(special.map(S)), tables,
 });
 export const SWAP = {
-  r2: swapMethod('w', '2R2', 'DFr', 'UBr', ['FUr', 'BDr'], { noah: R2_NOAH, wiki: R2_WIKI }),
+  r2: swapMethod('w', '2R2', 'DFr', 'UBr', ['FUr', 'BDr'], { mine: R2_MINE, noah: R2_NOAH, wiki: R2_WIKI }),
   u2: swapMethod('x', 'U2', 'Ubr', 'Ufl', ['Ubl', 'Ufr'], { noah: U2_CENTRES }),
 };
 // U2 works from any of the four U centres; the target spot is always the one diagonally opposite
@@ -69,7 +69,9 @@ export function swapFor(method, b) {
   if (!u2Swaps.has(b)) {
     if (!METHODS.x.u2.buffers.includes(stickerName(b))) throw new Error('U2 needs a buffer on the U face.');
     const side = METHODS.x.u2.buffers.filter((n) => S(n) !== b && S(n) !== u2Opposite(b));
-    u2Swaps.set(b, swapMethod('x', 'U2', stickerName(b), stickerName(u2Opposite(b)), side, { noah: u2Table(b) }));
+    const tables = { noah: u2Table(b) };
+    if (stickerName(b) === U2_MINE.buffer) tables.mine = { ...tables.noah, ...U2_MINE.algs };
+    u2Swaps.set(b, swapMethod('x', 'U2', stickerName(b), stickerName(u2Opposite(b)), side, tables));
   }
   return u2Swaps.get(b);
 }

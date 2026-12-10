@@ -51,6 +51,13 @@ export const R2_WIKI = {
   FDl: "x' l2 F U' R F' U r2 U' F R' U F' l2 x",
   DBl: "x' l F U' R F' U r2 U' F R' U F' l' x",
 };
+// Your own algs, the default list (2026-12-10). C is [U' f2 L2 f2 U: r2]; K, Q and W turn
+// the l slice to bring their wing to C's spot first.
+const R2_C = "U' f2 L2 f2 U r2 U' f2 L2 f2 U";
+export const R2_MINE = {
+  ...R2_NOAH,
+  UFl: R2_C, FDl: `[l': ${R2_C}]`, BUl: `[l: ${R2_C}]`, DBl: `[l2: ${R2_C}]`,
+};
 
 // U2 centres (buffer Ubr, target spot Ufl), Noah Arthurs' 4BLD tutorial.
 export const U2_CENTRES = {
@@ -63,6 +70,18 @@ export const U2_CENTRES = {
   Bur: "f u f' U2 f u' f'", Bul: "u' l' u l U2 l' u' l u", Bdl: "f' d f U2 f' d' f", Bdr: "l d2 l' U2 l d2 l'",
   Dfl: "D' l B2 d2 B2 l' U2 l B2 d2 B2 l' D", Dfr: "D2 l B2 d2 B2 l' U2 l B2 d2 B2 l' D2",
   Dbr: "D l B2 d2 B2 l' U2 l B2 d2 B2 l' D'", Dbl: "l B2 d2 B2 l' U2 l B2 d2 B2 l'",
+};
+
+// Your own U2 algs for buffer Ubl (A), target spot Ufr (C). B and D are a commutator plus U2
+// (D's is B's backwards); the D face is V's alg after a D turn. Every other letter stays
+// Noah's list turned to Ubl.
+const U2_V = "r2 D' r2 D r2 U2 r2 D' r2 D r2";
+export const U2_MINE = {
+  buffer: 'Ubl',
+  algs: {
+    Ubr: "Rw' F' U r U' l' U r' U' l F Rw U2", Ufl: "U2 Rw' F' l' U r U' l U r' U' F Rw",
+    Dfr: U2_V, Dfl: `[D: ${U2_V}]`, Dbl: `[D2: ${U2_V}]`, Dbr: `[D': ${U2_V}]`,
+  },
 };
 
 // The same list for any U buffer (target: the diagonal opposite). Turning or mirroring the
