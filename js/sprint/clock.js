@@ -82,7 +82,7 @@ function fallback(ev) {
   const faces = ['U', 'D', 'R', 'L', 'F', 'B'];
   const out = [];
   let last = '';
-  const n = ev === '444bf' ? 46 : 22;
+  const n = ev === '444bf' ? 46 : 25;
   while (out.length < n) {
     const f = pick(faces);
     if (f === last) continue;

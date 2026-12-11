@@ -107,7 +107,7 @@ export function mountAttempts(el, block, ctx) {
       const live = timer.running || timer.armed;
       body = `<div class="w-stage zone">
         ${methodBadge()}
-        <div class="w-scr mono${four ? ' small' : ''}${live ? ' faded' : ''}">${esc(scr.alg)}${scr.official ? '' : ' <small class="dim">(offline scramble)</small>'}</div>
+        <div class="w-scr mono${four ? ' small' : ''}${live ? ' faded' : ''}">${esc(scr.alg)}${scr.official ? '' : ' <small class="dim" title="The official random-state scrambler didn\'t load, so this is a random-move scramble. Fine for practice.">(random-move scramble)</small>'}</div>
         <div class="at-time big-time ${timer.state}">${fmtRun(timer.elapsed())}</div>
         <div class="at-split">${splitText(timer.splits, timer.elapsed())}</div>
         <p class="w-hint">${roundOver ? 'The round is over: 20:00 used. At the comp the rest would be DNS.'
