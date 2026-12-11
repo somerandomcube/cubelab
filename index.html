@@ -205,7 +205,11 @@
         </div>
       </section>
       <section class="sd-sec">
-        <h3>Import / export</h3>
+        <h3>csTimer account</h3>
+        <div id="csAccountBody"></div>
+      </section>
+      <section class="sd-sec">
+        <h3>Files (csTimer format)</h3>
         <p class="sd-note">Same file format as csTimer (Export → to file). Importing adds solves to sessions with the same name and event and skips duplicates; other sessions are created.</p>
         <div class="btn-row">
           <button type="button" id="btnExportCs" class="btn">Export (csTimer)</button>
@@ -216,6 +220,14 @@
         <textarea id="importText" class="text-input import-text" rows="4" placeholder="Paste csTimer export text here, then Import" hidden></textarea>
         <div class="btn-row" id="importPasteRow" hidden><div class="spacer"></div><button type="button" id="btnImportGo" class="btn primary">Import</button></div>
       </section>
+    </form>
+  </dialog>
+
+  <!-- import from csTimer's server -->
+  <dialog id="csImportDialog" class="site-dialog">
+    <form method="dialog" class="sd-body">
+      <header class="sd-head"><h2>Import from csTimer</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></header>
+      <div id="csImportBody"></div>
     </form>
   </dialog>
 

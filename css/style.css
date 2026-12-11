@@ -600,3 +600,26 @@ body.timing .timer-hint.splits { opacity: 1; }
 .nav-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 99px; background: var(--accent-soft); color: var(--accent2); font: 600 10.5px/16px var(--mono); vertical-align: 1px; }
 .nav-badge.ok { background: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); }
 .nav-badge.todo { background: none; color: var(--amber); padding: 0 2px; font-size: 14px; line-height: 10px; }
+
+/* csTimer account (Timer → Sessions) */
+.cs-linked { display: flex; align-items: center; gap: 10px; }
+.cs-linked .muted { font-size: 12.5px; }
+.cs-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--good); flex: none; }
+.cs-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 13px; }
+.cs-steps a:not(.btn) { color: var(--accent2); }
+.cs-bm { cursor: grab; margin-left: 4px; }
+.cs-id-row { display: flex; gap: 6px; margin-top: 8px; }
+.cs-id-row .text-input { flex: 1; min-width: 0; }
+.cs-more summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+.cs-more .sd-note { margin-top: 6px; }
+.linkish { background: none; border: none; padding: 0; color: var(--accent2); font: inherit; cursor: pointer; text-decoration: underline; }
+.cs-status { color: var(--muted); }
+.cs-src { margin: 0; font-size: 13px; }
+.cs-pick { display: flex; flex-direction: column; max-height: 46vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+.cs-sess { display: grid; grid-template-columns: 20px 1fr auto 70px; gap: 8px; align-items: center; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+.cs-sess + .cs-sess { border-top: 1px solid var(--line); }
+.cs-sess .ev { color: var(--muted); font-size: 12px; }
+.cs-sess .n { text-align: right; font-family: var(--mono); color: var(--muted); }
+.cs-room { margin: 0; font-size: 12.5px; min-height: 0; }
+.cs-room.bad { color: var(--warn); }
+.btn-row[hidden] { display: none; }

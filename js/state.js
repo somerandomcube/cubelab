@@ -66,8 +66,8 @@ function load() {
 export const store = load();
 
 export function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(store)); }
-  catch (e) { toast('Could not save: browser storage is full or blocked'); console.warn(e); }
+  try { localStorage.setItem(KEY, JSON.stringify(store)); return true; }
+  catch (e) { toast('Could not save: browser storage is full or blocked'); console.warn(e); return false; }
 }
 
 // Another tab or page (Camera Cube) wrote the store: take its version, so this tab never saves
@@ -296,7 +296,10 @@ export function exportCsTimer() {
 
 // Accepts a csTimer export or a CubeLab backup. Returns [{ name, event, solves }].
 export function parseImport(text) {
-  const data = JSON.parse(text);
+  return parseImportData(JSON.parse(text));
+}
+
+export function parseImportData(data) {
   if (data && data.v === 2 && data.sessions) {
     return Object.entries(data.sessions).map(([, s]) => ({ name: s.name, event: s.event, solves: s.solves || [] }));
   }
@@ -355,8 +358,8 @@ export function mergeImport(sessions) {
     }
     list.sort((a, b) => a.ts - b.ts);
   }
-  save();
+  const saved = save();
   emit('sessions-changed');
   emit('solves-changed');
-  return { added, created };
+  return { added, created, saved };
 }

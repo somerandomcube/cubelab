@@ -10,6 +10,7 @@ import { newScramble, preload } from './scramble.js';
 import { createPlayer } from './vendor.js';
 import { activeTab } from './main.js';
 import { archivedOn } from './nav.js';
+import { initCstimer } from './timer-cstimer.js';
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -716,6 +717,7 @@ export function initTimer() {
   });
   $('#btnImportPaste').addEventListener('click', () => { $('#importText').hidden = false; $('#importPasteRow').hidden = false; $('#importText').focus(); });
   $('#btnImportGo').addEventListener('click', () => { if (doImport($('#importText').value)) { $('#importText').value = ''; $('#sessionDialog').close(); } });
+  initCstimer({ imported: renderSessions });
 
   // typing mode
   els.typeForm.addEventListener('submit', (e) => {

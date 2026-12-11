@@ -8,7 +8,7 @@
 //       cause: 'memo' | 'exec' | 'trace' | 'parity' | 'other' (DNFs), off: text }
 // - Letter-pair progress is the Pair trainer's own (recall mode), so both pages agree.
 
-import { store, createSession, addSolve, deleteSolve, save as saveTimer, emit, uid } from '../state.js';
+import { store, createSession, addSolve, deleteSolve, updateSolve, save as saveTimer, emit, uid } from '../state.js';
 import { getWord, letters, allPairs } from '../pairs/store.js';
 import { LEARNED } from '../pairs/train.js';
 import {
@@ -76,14 +76,20 @@ export const real = (list) => list.filter((x) => x.bld.kind !== 'sighted');
 
 export function logAttempt(event, { ms, pen, scr, splits, meta }) {
   const sid = sessionFor(event);
-  const bits = [meta.memo && meta.memo !== 'current' ? meta.memo : '', pen === 'dnf' && meta.cause ? `DNF: ${causeLabel(meta.cause).toLowerCase()}` : '', meta.off || '', meta.kind === 'sighted' ? 'sighted' : ''].filter(Boolean);
   const solve = { id: uid(), ms, pen, scr: scr || '', ts: Date.now(), bld: meta };
   if (splits && splits.length) solve.splits = splits;
-  if (bits.length) solve.comment = bits.join(' · ');
+  const c = commentOf(pen, meta);
+  if (c) solve.comment = c;
   addSolve(solve, sid);
   return solve;
 }
 export function removeAttempt(x) { return deleteSolve(x.sid, x.id); }
+const commentOf = (pen, meta) => [meta.memo && meta.memo !== 'current' ? meta.memo : '', pen === 'dnf' && meta.cause ? `DNF: ${causeLabel(meta.cause).toLowerCase()}` : '', meta.off || '', meta.kind === 'sighted' ? 'sighted' : ''].filter(Boolean).join(' · ');
+// change the result of a saved attempt: { pen, cause, off }
+export function updateAttempt(x, { pen = x.pen, cause = x.bld.cause, off = x.bld.off } = {}) {
+  const bld = { ...x.bld, cause: pen === 'dnf' ? cause || null : null, off: off || null };
+  updateSolve(x.sid, x.id, { pen, bld, comment: commentOf(pen, bld) || undefined });
+}
 
 export const attemptsOn = (event, k, kinds = null) => attempts(event).filter((x) => x.bld.day === k && (!kinds || kinds.includes(x.bld.kind)));
 
