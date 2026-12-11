@@ -1,4 +1,4 @@
-// Official WCA random-state scrambles via cubing.js (loaded from cdn.cubing.net).
+// Official WCA random-state scrambles via cubing.js (vendored in vendor/cubing, see js/vendor.js).
 // Falls back to a naive random-move generator for NxN cubes when offline.
 
 import { loadCubing } from './vendor.js';

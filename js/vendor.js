@@ -1,14 +1,15 @@
-// cubing.js module loader. Prefer the same-origin proxy (serve.py caches the CDN and
-// keeps workers same-origin); fall back to cdn.cubing.net when hosted statically.
+// cubing.js module loader. Load the vendored snapshot in vendor/cubing/ (same origin, so
+// its scramble workers start natively, and relative to this file, so it works under the
+// /cubelab/ subpath on GitHub Pages); fall back to cdn.cubing.net if that fails.
 
-const LOCAL = '/cubing/v0/js/cubing/';
+const VENDORED = new URL('../vendor/cubing/cubing/', import.meta.url).href;
 const REMOTE = 'https://cdn.cubing.net/v0/js/cubing/';
 
 export async function loadCubing(mod) {
   try {
-    return await import(LOCAL + mod);
+    return await import(`${VENDORED}${mod}.js`);
   } catch (e) {
-    console.warn(`local cubing proxy unavailable for "${mod}", trying CDN`, e);
+    console.warn(`vendored cubing.js failed for "${mod}", trying CDN`, e);
     return import(REMOTE + mod);
   }
 }
