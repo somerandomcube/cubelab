@@ -594,6 +594,9 @@ async function randomScramble() {
 function boot() {
   initPairHover({ toast });
   drawStory = storyCard($('storyCard'), { toast });
+  // ?scr=… (from the BLD Sprint page): open that scramble
+  const qScr = new URLSearchParams(location.search).get('scr');
+  if (qScr) { settings.scramble = qScr; save(); history.replaceState(null, '', location.pathname); }
   writeForm();
   const onChange = (e) => {
     const id = e.target.id;

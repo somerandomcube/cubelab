@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeLab — BLD Sprint</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='9' width='28' height='14' rx='7' fill='%235b8cff'/%3E%3Ccircle cx='10' cy='16' r='3.5' fill='%230a0d14'/%3E%3Ccircle cx='22' cy='16' r='3.5' fill='%230a0d14'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/bld.css" />
+  <link rel="stylesheet" href="css/sprint.css" />
+  <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
+</head>
+<body>
+  <header class="topbar" data-page="sprint"></header>
+
+  <main class="bld-main sx-main">
+    <section id="hero" class="card sx-hero"></section>
+
+    <div class="sx-grid">
+      <section id="session" class="card sx-session" aria-live="polite"></section>
+      <aside class="sx-side">
+        <section id="numbers" class="card"></section>
+        <section id="gates" class="card"></section>
+        <section id="goals" class="card"></section>
+      </aside>
+    </div>
+
+    <section id="log" class="card"></section>
+
+    <div class="sx-two">
+      <section id="weeks" class="card"></section>
+      <div class="sx-stack">
+        <section id="comp" class="card"></section>
+        <section id="rules" class="card"></section>
+        <section class="card">
+          <div class="card-title">Backup</div>
+          <p class="hint">Sprint progress lives in this browser. Your attempts are also in the Timer's 3BLD and 4BLD sessions (and its csTimer export). Download a backup every Sunday.</p>
+          <div class="btn-row">
+            <button class="btn ghost sm" type="button" data-act="export">Download backup</button>
+            <label class="btn ghost sm file-btn">Restore a backup<input id="importFile" type="file" accept=".json,application/json" hidden /></label>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">Plan to 2 Jan 2027. Memo checks use your settings from the 3×3 BLD page. Letter-pair progress is shared with the Pair trainer.</footer>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="js/nav.js"></script>
+  <script type="module" src="js/sprint/app.js"></script>
+  <script type="module" src="js/pairs/quick.js"></script>
+</body>
+</html>

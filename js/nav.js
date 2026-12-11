@@ -20,6 +20,7 @@ export const ARCHIVED = [
 
 const MAIN = [
   { id: 'timer',   label: 'Timer',    href: 'index.html' },
+  { id: 'sprint',  label: 'BLD Sprint', href: 'sprint.html' },
   { id: 'fto',     label: 'FTO Algs', href: 'lbt.html' },
   { id: 'bld',     label: 'BLD',      href: 'bld.html' },
   { id: 'roadmap', label: 'Roadmap',  href: 'roadmap.html' },
@@ -51,6 +52,20 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1.6"/><rect x="9" y="2" width="6" height="6" rx="1.6" opacity=".55"/><rect x="16" y="2" width="6" height="6" rx="1.6" opacity=".3"/><rect x="2" y="9" width="6" height="6" rx="1.6" opacity=".55"/><rect x="9" y="9" width="6" height="6" rx="1.6"/><rect x="16" y="9" width="6" height="6" rx="1.6" opacity=".55"/><rect x="2" y="16" width="6" height="6" rx="1.6" opacity=".3"/><rect x="9" y="16" width="6" height="6" rx="1.6" opacity=".55"/><rect x="16" y="16" width="6" height="6" rx="1.6"/></svg>`;
 const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
 
+// today's BLD Sprint progress (written by the Sprint page; days turn over at 04:00), until the comp
+function sprintBadge() {
+  try {
+    const d = new Date(Date.now() - 4 * 3600e3);
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (k > '2027-01-02') return '';
+    const sum = JSON.parse(localStorage.getItem('cubelab.sprint.v1') || '{}').days?.[k]?.summary;
+    if (!sum) return '<span class="nav-badge todo" title="Today\'s BLD session hasn\'t started">•</span>';
+    return sum.done >= sum.total
+      ? '<span class="nav-badge ok" title="Today\'s BLD session is done">✓</span>'
+      : `<span class="nav-badge" title="Today's BLD session">${sum.done}/${sum.total}</span>`;
+  } catch { return ''; }
+}
+
 function render() {
   const bar = document.querySelector('header.topbar');
   if (!bar) return;
@@ -59,7 +74,8 @@ function render() {
   const extra = ARCHIVED.filter((a) => s.archived[a.id] && a.id !== 'lbt' && a.id !== 'speffz');
   const link = (it) => {
     const on = it.id === page;
-    return `<a class="nav-link${on ? ' active' : ''}" href="${it.href}"${on ? ' aria-current="page"' : ''}>${esc(it.label)}</a>`;
+    const badge = it.id === 'sprint' ? sprintBadge() : '';
+    return `<a class="nav-link${on ? ' active' : ''}" href="${it.href}"${on ? ' aria-current="page"' : ''}>${esc(it.label)}${badge}</a>`;
   };
   bar.innerHTML = `
     <a class="brand" href="index.html" aria-label="CubeLab home">${LOGO}<span>CubeLab</span></a>
@@ -131,6 +147,12 @@ function openSettings() {
 
 export { openSettings };
 
-window.addEventListener('storage', (e) => { if (e.key === KEY) { applyTheme(); render(); } });
+window.addEventListener('storage', (e) => { if (e.key === KEY) { applyTheme(); render(); } if (e.key === 'cubelab.sprint.v1') render(); });
+document.addEventListener('sprint-changed', () => {
+  const a = document.querySelector('.nav-link[href="sprint.html"]');
+  if (!a) return;
+  a.querySelector('.nav-badge')?.remove();
+  a.insertAdjacentHTML('beforeend', sprintBadge());
+});
 
 render();

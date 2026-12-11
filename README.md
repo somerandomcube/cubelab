@@ -25,7 +25,7 @@ with a fresh history.
 
 ## Pages
 
-Every page shares one top bar (`js/nav.js`): Timer, FTO Algs, BLD, Roadmap, and a ⚙ Settings dialog
+Every page shares one top bar (`js/nav.js`): Timer, BLD Sprint, FTO Algs, BLD, Roadmap, and a ⚙ Settings dialog
 with a dark/light theme and **Archived tools**. Archived tools are still in the repo and still work
 when opened directly; they only leave the menu. Switch one on in Settings to bring it back:
 Reconstruct, 3×3 Solver, Camera Cube, FTO Lab, FTO Solver, FTO Practice, the LBT list, Memo Trainer
@@ -88,6 +88,17 @@ and Speffz. Their descriptions below are kept for when they're switched on.
   how much misses, slowness and few tries push a sticker up; progress net and rolling-average charts.
   Your colour orientation, buffers and own scheme come from the BLD Memo page. Stats stay in the
   browser. `(await import('/js/speffz/selftest.js')).check()` → `[]`.
+- **BLD Sprint** (`sprint.html`, `js/sprint/`) — the 3BLD + 4BLD plan from 11 Dec 2026 to Pretoria
+  Clocktahedron Craze (2 Jan 2027) as a daily session: a list of blocks (letter pairs, memo drills,
+  execution drills, 3BLD attempts, 4BLD attempt, gates) where the open block shows its tool and the page
+  moves on by itself once its "done when" is met. The plan is data in `js/sprint/plan.js`
+  (`dayPlan(day, ctx)`): weeks, gates, new letter-pair sets per day, the memo-method test, light days,
+  week 3 comp simulation (4BLD first and cold, 3BLD as Best of 5 inside 20:00). Attempts are timer
+  solves in the 3BLD/4BLD sessions with a `bld` field (day, kind, mode, memo method, DNF cause), so the
+  Timer page and its csTimer export see them; memo/exec drills, letter-flash times and comp results live
+  in `cubelab.sprint.v1`; letter-pair progress is the Pair trainer's. Memo drills check a typed memo by
+  replaying it on the cube (`js/sprint/memo3.js`), so any cycle breaks pass. The BLD pages open a
+  scramble from `?scr=`. A small badge on the nav link shows today's progress until the comp.
 - **🗺 Roadmap** (`roadmap.html`) — an event tree (every WCA event plus FTO and Foundations, 19 tracks)
   where each track is a path of stages: why, a gate, a practice plan, a checklist (📘 learn / 🔁 drill /
   ✅ check) with links to tutorials and to the matching CubeLab page, and "stuck?" tips. Gates are real
