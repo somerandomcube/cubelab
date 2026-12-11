@@ -237,7 +237,11 @@ function renderSession() {
       ${stateOf(K, b) === 'open' ? btn('skip', 'Skip this block', { cls: 'ghost sm' }) + btn('markdone', 'Mark done, next →', { cls: 'ghost sm' }) : `<span class="dim small">Done ✓. Extra work here still counts.</span>${nextOpen(plan, b.id) ? btn('gonext', 'Next block →', { cls: 'sm' }) : btn('gosummary', 'Session summary', { cls: 'sm' })}`}
     </div>`;
   const host = $('widget');
-  const ctx = { k: K, refresh, metNow: () => met(b, K) && stateOf(K, b) === 'open' };
+  const ctx = {
+    k: K, refresh, metNow: () => met(b, K) && stateOf(K, b) === 'open',
+    steps: () => planFor(K).blocks.map((x) => ({ title: x.title, state: stateOf(K, x), on: x.id === activeId })),
+    clock: () => ({ ms: rec(K, b.id).ms || 0, min: b.min }),
+  };
   const mount = { setup: mountSetup, pairs: mountPairs, memo: mountMemo, exec: mountExec, bld3: mountAttempts, bld4: mountAttempts, gate1: mountGate }[b.type];
   widget = mount(host, b, ctx);
   mountedFor = `${K}|${activeId}`;
@@ -427,7 +431,7 @@ function onKey(e) {
   if (view !== K || !widget) return;
   if (document.querySelector('dialog[open]')) return;
   if (isTyping(e) && !['Enter', 'NumpadEnter', 'Escape'].includes(e.code)) return;
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.altKey || ((e.ctrlKey || e.metaKey) && !(e.code === 'KeyZ' && widget.ctrlZ))) return;
   if (widget.key(e)) e.preventDefault();
 }
 window.addEventListener('keydown', onKey);

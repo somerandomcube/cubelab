@@ -270,3 +270,43 @@ code { font: 12.5px var(--mono); background: var(--bg-2); padding: 1px 5px; bord
   .pp-pair { font-size: 46px; }
   .fl-letter { font-size: 96px; }
 }
+
+/* ---------- full-screen attempt timer (csTimer layout) ---------- */
+.sx-tv { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: flex; flex-direction: column; }
+body.tv-open { overflow: hidden; }
+.tv-top { display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 13px; min-height: 46px; }
+.tv-block { color: var(--muted); }
+.tv-block b { color: var(--text); font-weight: 600; }
+.tv-steps { display: flex; gap: 5px; }
+.tv-step { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line-strong, var(--faint)); font-size: 9px; line-height: 11px; text-align: center; color: var(--bg); }
+.tv-step.done { background: var(--good); border-color: var(--good); }
+.tv-step.skipped { background: var(--faint); border-color: var(--faint); }
+.tv-step.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.tv-clock { margin-left: auto; font: 500 13px var(--mono); color: var(--muted); }
+.tv-clock.over { color: var(--amber); }
+.sx-tv .tm-layout.tv-layout { flex: 1; height: auto; min-height: 0; }
+.tv-title { padding: 0 14px 10px; font-size: 14px; }
+.tv-title .muted { font-size: 12px; }
+.tv-head, .tv-row { grid-template-columns: 34px 1.3fr 0.8fr 1fr; }
+.tv-row .a { text-align: right; color: var(--muted); }
+.tv-row.dnf .t { color: var(--warn); }
+.tv-row.now .n { color: var(--accent2); }
+.tv-day { padding: 8px 14px 2px; font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.5px; }
+.tv-stage .tm-toolbar { gap: 6px; min-height: 34px; }
+.tv-stage .at-method { font-size: 13px; padding: 4px 11px; }
+.tv-zone .timer-display.late { color: var(--amber); }
+.tv-zone .timer-display.over { color: var(--warn); }
+.tv-zone .at-res { margin-top: 18px; }
+.tv-count { display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
+.tv-count b { color: var(--text); font-family: var(--mono); }
+.tv-count .goal { color: var(--accent2); }
+.tv-img { width: 240px; height: 175px; }
+.tv-detail .seg-ctl { align-self: flex-start; }
+.at-causes.left { justify-content: flex-start; padding: 0; }
+body.timing .tv-top { opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+@media (max-width: 900px) {
+  .tv-top .tv-steps { display: none; }
+  .sx-tv .tm-layout.tv-layout { overflow-y: auto; }
+  .sx-tv .tm-stage { min-height: calc(100vh - 46px); }
+  .tv-img { width: 160px; height: 120px; }
+}
