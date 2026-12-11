@@ -16,6 +16,7 @@
 //     t0 }                     onset of the motion that just ended (for move timing)
 
 import * as C from '../cube/cube.js';
+import { bridgeSearch, disagreement } from './bridge.js';
 
 export const AXIS_MOVES = [['R', 'L', 'M', 'r', 'l', 'x'], ['U', 'D', 'E', 'u', 'd', 'y'], ['F', 'B', 'S', 'f', 'b', 'z']];
 const AMOUNTS = [1, -1, 2];
@@ -65,7 +66,17 @@ export function allOrientations(state) {
 // misread that persists outvotes the move prior and the decoder invents moves to explain it.
 // The decoder measures the rate itself: it re-reads recent frames against its own best path,
 // skipping the newest `skip` frames, which aren't settled yet.
-export const ADAPT_DEFAULT = { lo: 0.15, hi: 1, epsLo: 0.03, epsHi: 0.10, window: 240, skip: 30, every: 15, minFrames: 60, init: 0.15 };
+// Times are camera milliseconds (the window was 240 frames, skip 30, every 15, start after 60 —
+// measured at 60 fps — which meant 3× longer at 20 fps).
+export const ADAPT_DEFAULT = { lo: 0.15, hi: 1, epsLo: 0.03, epsHi: 0.10, windowMs: 4000, skipMs: 500, everyMs: 250, minMs: 1000, init: 0.15, ring: 1024 };
+
+// Multi-move bridge (decode/bridge.js): tried when a frame with enough confident reads disagrees with
+// the best hypothesis on at least minWrong of them and minFrac of all; depth grows with the time
+// since the best path last fitted a frame well (one more turn per msPerMove, up to maxDepth).
+// Candidates are chosen by how well they explain the frame (movePen raw nats per move, bridge.js) and
+// enter the beam with the decoder's own score; at most one search per everyMs of camera time.
+export const BRIDGE_DEFAULT = { on: true, minWrong: 4, minFrac: 0.2, minReads: 8, fitFrac: 0.1, from: 3, minDepth: 2, maxDepth: 4, msPerMove: 180, limit: 12,
+  lpFace: -3.5, lpSlice: -5.5, movePen: 1.5, everyMs: 90, fitMinReads: 4 };
 export function scaleForMisread(eps, a = ADAPT_DEFAULT) {
   if (typeof eps !== 'number' || !(eps >= 0)) return a.init;   // (null >= 0 is true in JS)
   if (eps <= a.epsLo) return a.hi;
@@ -75,7 +86,7 @@ export function scaleForMisread(eps, a = ADAPT_DEFAULT) {
 
 export class BeamDecoder {
   /** scale: fixed evidence weight; adapt: true / options → weight follows the measured misread rate. */
-  constructor({ start, beam = 400, allowDouble = true, moveCostFloor = 1e-4, scale = 1, adapt = null } = {}) {
+  constructor({ start, beam = 400, allowDouble = true, moveCostFloor = 1e-4, scale = 1, adapt = null, bridge = BRIDGE_DEFAULT } = {}) {
     this.beamWidth = beam;
     this.allowDouble = allowDouble;
     this.floor = moveCostFloor;
@@ -91,6 +102,11 @@ export class BeamDecoder {
     this.eps = null;          // misread rate over the recent window
     this.cum = { dis: 0, tot: 0, upto: -1 };   // over the whole recording (each frame once)
     this.plan = null; this.planBonus = 0;
+    this.bridge = bridge ? { ...BRIDGE_DEFAULT, ...(bridge === true ? {} : bridge) } : null;
+    this.lastFitT = null;       // camera time of the last frame the best path fitted well
+    this.lastMisreadT = -Infinity;
+    this.bridges = 0;           // frames a bridge was added on (diagnostics)
+    this.lastBridgeT = null;    // camera time of the last bridge search
   }
 
   /** Plan prior (scramble guidance): a move that lands on one of these state keys gets a one-time
@@ -121,7 +137,9 @@ export class BeamDecoder {
     let ll = 0;
     const { L, vis } = obs;
     for (let k = 0; k < vis.length; k++) { const j = vis[k]; ll += L[j * 6 + s[j]]; }
-    return this.scale * ll;
+    // dtScale (observer): how much camera time this frame stands for, so evidence per second, not per
+    // frame, is what decides (fewer frames at 20 fps each carry more)
+    return this.scale * ll * (obs.dtScale ?? 1);
   }
 
   /** Confident colour reads of one observation: [slot, colour] pairs (best beats runner-up by 0.5 nats). */
@@ -139,21 +157,23 @@ export class BeamDecoder {
   }
 
   /** Re-read the recent window against the best path; update the misread rate and the weight. */
-  _updateMisread() {
-    const a = this.adapt, f1 = this.frame - 1, f0 = Math.max(0, this.frame - a.window);
+  _updateMisread(now) {
+    const a = this.adapt, f1 = this.frame - 1, f0 = Math.max(0, this.frame - a.ring);
     const h = this.hyps[0];
-    let s = h.s.slice(), node = h.hist, dis = 0, tot = 0;
+    let s = h.s.slice(), node = h.hist, dis = 0, tot = 0, uptoNew = this.cum.upto;
     for (let f = f1; f >= f0; f--) {
       while (node && node.frame > f) { s = C.apply(s, node.face, -node.amount); node = node.parent; }
-      if (f > f1 - a.skip) continue;
-      const r = this.reads[f % a.window];
+      const r = this.reads[f % a.ring];
       if (!r || r.f !== f) continue;
+      if (r.t < now - a.windowMs) break;
+      if (r.t > now - a.skipMs) continue;   // not settled yet
+      uptoNew = Math.max(uptoNew, f);
       let d = 0;
       for (let k = 0; k < r.v.length; k += 2) if (s[r.v[k]] !== r.v[k + 1]) d++;
       dis += d; tot += r.v.length / 2;
       if (f > this.cum.upto) { this.cum.dis += d; this.cum.tot += r.v.length / 2; }
     }
-    this.cum.upto = Math.max(this.cum.upto, f1 - a.skip);
+    this.cum.upto = uptoNew;
     if (tot > 200) { this.eps = dis / tot; this.scale = scaleForMisread(this.eps, a); }
   }
 
@@ -167,7 +187,9 @@ export class BeamDecoder {
   _moveCosts(obs) {
     const pEv = Math.min(0.999, Math.max(this.floor, obs.pEvent ?? 0.08));
     const axisP = obs.axisP || [1 / 3, 1 / 3, 1 / 3];
-    const rotP = Math.min(0.98, Math.max(0.01, obs.rotP ?? 0.05));
+    // rotations: the observer's pose says whether the whole cube turned (rotP 0.8 when it confirmed
+    // one, ~0.002 otherwise), so the colours alone can't flip the cube's orientation
+    const rotP = Math.min(0.98, Math.max(1e-4, obs.rotP ?? 0.05));
     const out = [];
     for (const m of MOVES) {
       const pa = Math.max(0.01, axisP[m.axis]);
@@ -182,11 +204,13 @@ export class BeamDecoder {
   /** Advance one frame. rank(h) (optional) decides which hypotheses survive the beam cut — the
    *  offline pass uses score + look-ahead from the backward pass. */
   step(obs, rank = null) {
+    if (this.t0 === undefined) this.t0 = obs.t;
     if (this.adapt) {
       const a = this.adapt;
-      this.reads[this.frame % a.window] = { f: this.frame, v: BeamDecoder._reads(obs) };
-      if (this.frame >= a.minFrames && this.frame % a.every === 0) this._updateMisread();
+      this.reads[this.frame % a.ring] = { f: this.frame, t: obs.t, v: BeamDecoder._reads(obs) };
+      if (obs.t - this.t0 >= a.minMs && obs.t - this.lastMisreadT >= a.everyMs) { this.lastMisreadT = obs.t; this._updateMisread(obs.t); }
     }
+    const prevHyps = this.hyps;
     const { stay, moves } = this._moveCosts(obs);
     const cand = new Map();
     let curStart = 0;
@@ -233,6 +257,7 @@ export class BeamDecoder {
     // observation scores, then keep the best `beam`
     const arr = [...cand.values()];
     for (const h of arr) h.score += this._obsScore(h.s, obs);
+    this._bridge(obs, prevHyps, arr, cand);
     if (rank) {
       for (const h of arr) h._r = rank(h);
       arr.sort((a, b) => b._r - a._r);
@@ -244,6 +269,56 @@ export class BeamDecoder {
     for (const h of this.hyps) h.score -= best;
     this.frame++;
     this.lastT = obs.t;
+  }
+
+  /**
+   * A sharp frame that the best candidate gets clearly wrong: search several turns at once from the
+   * best few hypotheses of the previous frame (decode/bridge.js) and add the end states as candidates.
+   * Their moves are spread over the time since the path last fitted a frame (when they happened, as
+   * far as the frames can tell) and flagged `bridged`.
+   */
+  _bridge(obs, prevHyps, arr, cand) {
+    const b = this.bridge;
+    if (!b || !b.on || !obs.vis || obs.vis.length < (b.fitMinReads ?? b.minReads)) return;
+    let top = arr[0];
+    for (const h of arr) if (h.score > top.score) top = h;
+    const dis = disagreement(top.s, obs);
+    // a fit needs fewer reads than a surprise: a few sharp stickers that all agree still mark the
+    // path as good up to here (else a clip that opens on a sliver of the cube never sets lastFitT)
+    if (dis.n >= (b.fitMinReads ?? b.minReads) && dis.wrong / dis.n <= b.fitFrac) { this.lastFitT = obs.t; return; }
+    if (obs.vis.length < b.minReads) return;
+    if (this.debug) this.debug.push({ t: obs.t, n: dis.n, wrong: dis.wrong, vis: obs.vis.length, top: BeamDecoder.path(top.hist).map((m) => C.formatMove(m.face, m.amount)).join(' ') });
+    if (dis.n >= b.minReads && dis.wrong / dis.n <= b.fitFrac) { this.lastFitT = obs.t; return; }
+    if (dis.n < b.minReads || dis.wrong < b.minWrong || dis.wrong / dis.n < b.minFrac) return;
+    if (this.lastBridgeT != null && obs.t - this.lastBridgeT < (b.everyMs ?? 0) && obs.t >= this.lastBridgeT) return;
+    this.lastBridgeT = obs.t;
+    // no good fit yet: the start state (scramble / solved) held at the first frame
+    const since = obs.t - (this.lastFitT ?? this.t0 ?? obs.t);
+    const depth = Math.max(b.minDepth, Math.min(b.maxDepth, 1 + Math.ceil(since / b.msPerMove)));
+    const scale = this.scale * (obs.dtScale ?? 1);
+    const tFrom = this.lastFitT ?? this.t0 ?? this.lastT ?? obs.t;
+    const sources = [...prevHyps].sort((x, y) => y.score - x.score).slice(0, b.from);
+    let added = 0;
+    for (const h of sources) {
+      const res = bridgeSearch(h.s, obs, { depth, scale, lpFace: b.lpFace, lpSlice: b.lpSlice, limit: b.limit, movePen: b.movePen });
+      const base = h.score + this._obsScore(h.s, obs);
+      if (this.debug) this.debug[this.debug.length - 1].src = [...(this.debug[this.debug.length - 1].src || []), { from: BeamDecoder.path(h.hist).map((m) => C.formatMove(m.face, m.amount)).join(' '), depth, base: +base.toFixed(1), topScore: +top.score.toFixed(1), res: res.slice(0, 4).map((r) => [r.moves.map((m) => C.formatMove(m.face, m.amount)).join(' '), +r.gain.toFixed(1)]) }];
+      for (const r of res) {
+        const key = hashState(r.s);
+        const score = base + r.gain;
+        const prev = cand.get(key);
+        if (prev && prev.score >= score) continue;
+        let node = h.hist;
+        r.moves.forEach((m, i) => {
+          const t = tFrom + ((i + 1) / (r.moves.length + 1)) * (obs.t - tFrom);
+          node = { face: m.face, amount: m.amount, frame: this.frame, t, t0: null, parent: node, bridged: true };
+        });
+        const hyp = { s: r.s, key, score, hist: node, start: h.start };
+        if (prev) Object.assign(prev, hyp); else { cand.set(key, hyp); arr.push(hyp); }
+        added++;
+      }
+    }
+    if (added) this.bridges++;
   }
 
   best() { return this.hyps[0]; }

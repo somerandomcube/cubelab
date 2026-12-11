@@ -208,9 +208,13 @@
       <ul>
         <li>Sticker colours read right on your held-out clips (never trained on): 89.9% (the setup calibration: 88.4%;
           97.5% on clips it trained on).</li>
-        <li>Two held-out move checks (R U R' U'): one exactly right, the other three of four moves. Across all 16 saved
-          checks and drills about 11% of sticker reads disagree with the decoded state (it was 28%). Fast drills
-          recorded at 6–17 fps — about 3.5 frames per turn — still decode nothing: frame rate and light are the limit now.</li>
+        <li>Move checks (R U R' U'), live: 8 of your 10 come out exactly right (it was 3). Their whole trigger falls inside
+          a ~1 s stall of the phone camera, and the decoder now fills in up to 4 turns across a stall. Of the other two,
+          one does its last turn on the clip's final frame (only the after-solve pass gets it), and one is 13 frames long.
+          The same holds with the clips darkened and warm, cooled, brightened, with glare, at 20 fps, or seen from a turned
+          camera: 7–8 of 10.</li>
+        <li>Fast drills recorded at 5–17 fps with stalls of up to 1.5 s still decode nothing: under 1.3 usable frames per
+          turn. The camera is the limit there, not the tracker. After a solve, Live now tells you when the camera stalled.</li>
       </ul>
       <h3>Measured on rendered video — this page</h3>
       <ul>

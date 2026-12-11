@@ -109,7 +109,7 @@ export function initLive(st) {
   function reset() {
     lv.tracker.reset(C.solved());   // (a fresh decoder: no plan prior)
     if (lv.view3d) lv.view3d.reset(null);
-    lv.guide = null; lv.g = null; lv.solvedChk = []; lv.t0 = null; lv.vouched = false;
+    lv.guide = null; lv.g = null; lv.solvedChk = []; lv.solvedChkT = null; lv.t0 = null; lv.vouched = false;
     $('#scrMoves').textContent = '—'; $('#scrFix').textContent = '';
     setPhase('free');
     verdict($('#liveMsg'), [['ok', 'Tracking from a solved cube. Hold it in view.']]);
@@ -117,6 +117,14 @@ export function initLive(st) {
 
   async function frame(img, t) {
     const tr = lv.tracker;
+    // camera frames during the solve: rate and the longest stall (a phone app over Wi-Fi can stop
+    // sending for over a second; turns inside a stall are only filled in from the frames around it)
+    if (lv.phase === 'solving' && lv.cam) {
+      const c = lv.cam;
+      if (c.last !== null && t - c.last > c.gap) { c.gap = t - c.last; c.gapAt = c.last; }
+      if (c.t0 === null) c.t0 = t;
+      c.last = t; c.n++;
+    }
     const { obs, ok, nCorr, rms } = await tr.frame(img, t);
     if (lv.dbg) logDebugFrame(t, obs, ok, nCorr, rms);
     // is the cube well placed in the picture? (a warning on the video when it isn't)
@@ -125,14 +133,15 @@ export function initLive(st) {
       if (msg !== lv.framingMsg) { lv.framingMsg = msg; $('#frameWarn').textContent = msg || ''; $('#frameWarn').classList.toggle('hidden', !msg); }
     }
     if (lv.view3d) { const b = tr.dec.best(); lv.view3d.update({ state: b.s, node: b.hist, S: obs.S, Rw: obs.Rw, ok, rotated: !!obs.rotated, nCorr, rms, size: st.fe.box ? st.fe.box.size : 0, t }); }
-    // the first ~30 tracked frames: does it really look solved? (tracking assumes it)
+    // the first second of tracked frames (≥ 10 of them): does it really look solved? (tracking assumes it)
     if (lv.solvedChk !== null && obs.nVis > 6) {
       const s = tr.state();
       let n = 0, ok = 0;
       for (const j of obs.vis) { let b = 0; for (let c = 1; c < 6; c++) if (obs.L[j * 6 + c] > obs.L[j * 6 + b]) b = c; n++; if (b === s[j]) ok++; }
       lv.solvedChk.push(ok / n);
-      if (lv.solvedChk.length >= 30) {
-        const m = lv.solvedChk.sort((a, b) => a - b)[15];
+      if (lv.solvedChkT == null) lv.solvedChkT = t;
+      if (lv.solvedChk.length >= 10 && t - lv.solvedChkT >= 1000) {
+        const m = lv.solvedChk.sort((a, b) => a - b)[lv.solvedChk.length >> 1];
         verdict($('#liveMsg'), m >= 0.7 ? [['good', 'Cube recognised. Turn away — or press New scramble.']]
           : [['bad', `Only ${(100 * m).toFixed(0)}% of sticker reads fit a solved cube. Tracking assumes the cube starts solved: solve it, then press “Cube is solved — reset”.`]]);
         lv.solvedChk = null;
@@ -148,12 +157,16 @@ export function initLive(st) {
       const phys = BeamDecoder.path(best.hist).filter((n) => !C.isRotation(n.face)).map((n) => ({ face: n.face, amount: n.amount }));
       const wasOff = lv.g && lv.g.off;
       lv.g = lv.guide.update(best.s, phys.slice(lv.guideFrom));
-      lv.offFrames = lv.g.off ? (lv.offFrames || 0) + 1 : 0;
-      lv.nFrame = (lv.nFrame || 0) + 1;
-      // off the path for ~0.5 s: let the colours re-sync it to a nearby scramble state
-      if (lv.offFrames >= 30 && lv.offFrames % 15 === 0 && lv.phase === 'scrambling' && lv.guide.resync(tr.dec)) lv.injectedAt = lv.nFrame;
+      // off the scramble's path for 0.5 s of camera time: let the colours re-sync it to a nearby
+      // scramble state, then again every 250 ms while it stays off (was 30 / 15 frames)
+      if (!lv.g.off) { lv.offSince = null; lv.lastResync = null; }
+      else if (lv.offSince == null) lv.offSince = t;
+      if (lv.g.off && t - lv.offSince >= 500 && (lv.lastResync == null || t - lv.lastResync >= 250) && lv.phase === 'scrambling') {
+        lv.lastResync = t;
+        if (lv.guide.resync(tr.dec)) lv.injectedAt = t;
+      }
       // back on the path right after a re-sync offer (not through a turn you made): say so
-      if (wasOff && !lv.g.off && lv.injectedAt && lv.nFrame - lv.injectedAt <= 20) {
+      if (wasOff && !lv.g.off && lv.injectedAt && t - lv.injectedAt <= 330) {
         lv.resyncs = (lv.resyncs || 0) + 1;
         verdict($('#liveMsg'), [['ok', `Tracking had lost the scramble and re-synced from the colours (${lv.resyncs}×). If the guide looks wrong, trust your cube — or press “I scrambled it correctly”.`]]);
       }
@@ -215,7 +228,7 @@ export function initLive(st) {
     $('#btnScramble').disabled = true;
     try {
       const { alg } = await newScramble('333');
-      lv.guide = new ScrambleGuide(alg); lv.g = null; lv.offFrames = 0; lv.resyncs = 0; lv.injectedAt = null; lv.vouched = false;
+      lv.guide = new ScrambleGuide(alg); lv.g = null; lv.offSince = null; lv.lastResync = null; lv.resyncs = 0; lv.injectedAt = null; lv.vouched = false;
       lv.tracker.dec.setPlan(lv.guide.planKeys);
       lv.guideFrom = BeamDecoder.path(lv.tracker.dec.best().hist).filter((n) => !C.isRotation(n.face)).length;
       setPhase('scrambling');
@@ -231,7 +244,7 @@ export function initLive(st) {
     if (lv.view3d) lv.view3d.reset(lv.tracker.state());
     lv.solvedChk = null;
     lv.guide.k = lv.guide.moves.length; lv.guide.matchAt = 0; lv.guideFrom = 0;
-    lv.g = null; lv.offFrames = 0; lv.injectedAt = null;
+    lv.g = null; lv.offSince = null; lv.lastResync = null; lv.injectedAt = null;
     lv.vouched = true;   // you vouched for it: the guide stops second-guessing until the next scramble
     $('#scrMoves').innerHTML = lv.guide.moves.map((m) => `<span class="done">${C.formatMove(m.face, m.amount)}</span>`).join(' ');
     $('#scrFix').textContent = '';
@@ -251,7 +264,7 @@ export function initLive(st) {
     else if (phase === 'idle') { endAttempt(); $('#timerHint').textContent = 'hold space to start (any key stops)'; }
     else if (phase === 'inspection') { trackFromScramble(); setPhase('inspection'); $('#timerHint').textContent = 'inspect — hold space and release to start'; tickLoop(); }
     else if (phase === 'solving') {
-      trackFromScramble(); setPhase('solving'); lv.solveT0 = t;
+      trackFromScramble(); setPhase('solving'); lv.solveT0 = t; lv.cam = { n: 0, t0: null, last: null, gap: 0, gapAt: null };
       $('#timerHint').textContent = 'any key stops'; tickLoop();
     } else if (phase === 'done') {
       setPhase('done'); lv.finished = false;
@@ -320,6 +333,7 @@ export function initLive(st) {
     const camera = {
       v: 1, live: solve.map(rel), inspection: insp.map(rel), startIdx: tr.dec.best().start, stm: turns, tps: ms ? +(turns / (ms / 1000)).toFixed(2) : null,
       endSolved, flags, tracked: +(tr.tracked / Math.max(1, tr.frames)).toFixed(3), misread: mr.eps === null ? null : +mr.eps.toFixed(3),
+      ...(lv.cam && lv.cam.n > 1 ? { fps: +((lv.cam.n - 1) / ((lv.cam.last - lv.cam.t0) / 1000)).toFixed(1), maxGapMs: Math.round(lv.cam.gap) } : {}),
     };
     const saved = addCameraSolve({ ms, scr: a.scramble, camera });
     lv.lastSolve = { ms, scramble: a.scramble, camera, obs: tr.log, start: a.start, scale: mr.scale, startT: tm.startT, stopT: tm.stopT, id: saved && saved.id };
@@ -332,6 +346,11 @@ export function initLive(st) {
     const items = [[endSolved ? 'good' : 'bad',
       `<span class="num">${fmtClock(ms)}</span> · ${turns} turns · ${camera.tps ?? '—'} TPS · ${endSolved ? 'ends solved ✓' : 'tracked cube not solved at the stop — marked for review'}`]];
     if (flags.length) items.push(['ok', flags.filter((f) => !f.startsWith('review')).join(' · ') || 'flagged for review']);
+    // the camera itself as the limit: a stall or a low frame rate hides turns no tracker can see
+    if (camera.maxGapMs > 300 || (camera.fps && camera.fps < 15)) {
+      const at = lv.cam.gapAt !== null ? ` at ${((lv.cam.gapAt - tm.startT) / 1000).toFixed(1)} s` : '';
+      items.push(['bad', `The camera ${camera.maxGapMs > 300 ? `stopped sending for ${(camera.maxGapMs / 1000).toFixed(1)} s${at}` : 'was slow'} (${camera.fps} fps over the solve). Turns in a stall are filled in from the frames on both sides — up to 4 of them; more than that can't be recovered. A USB camera, or the phone app on USB, avoids stalls.`]);
+    }
     items.push([saved ? 'good' : 'bad', saved ? 'Saved to your 3×3 session (📷 in the timer’s list).' : 'Could not save (browser storage unavailable).']);
     verdict($('#liveMsg'), items);
   }

@@ -7,6 +7,20 @@ import { acquire, newAcquireState } from './acquire.js';
 import { BeamDecoder, allOrientations } from '../decode/beam.js';
 import { toNotation } from '../track/frames.js';
 import { CENTRE_SLOTS } from '../track/colouradapt.js';
+import { emaAlpha } from '../track/timebase.js';
+
+// White balance + exposure for the network input, from the stickers the tracked state says are white
+// (colour 0, the U colour of the solved cube = white in the standard scheme). A white sticker is a
+// neutral reflector, so its mean colour IS the light's colour: dividing it out (per channel, in linear
+// light) makes a dim warm room and a bright cool one look alike to the network, which was trained on
+// a limited range of light. Target: white at linear luminance WHITE_Y (sRGB ≈ 200).
+const WHITE_Y = 0.6;
+function labToLinear([L, a, b]) {
+  const fy = (L + 16) / 116, fx = fy + a / 500, fz = fy - b / 200;
+  const finv = (t) => (t ** 3 > 0.008856 ? t ** 3 : (t - 16 / 116) / 7.787);
+  const X = finv(fx) * 0.95047, Y = finv(fy), Z = finv(fz) * 1.08883;
+  return [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z].map((v) => Math.max(1e-3, v));
+}
 
 // Real-video settings measured on held-out solves (docs/camera-cube-gap-report.md); the decoder
 // adapts its evidence weight to the misread rate it measures.
@@ -14,8 +28,11 @@ export const REAL_OBSERVER = { idleP: 0.01, maxW: 0.55, maxEventP: 0.3, obsScale
 
 export class LiveTracker {
   /** fe: initialised FrontEndB (its colour model = the calibrated one); cam: CameraModel with calibrated Rwc/z0 */
-  constructor(fe, cam, { observer = REAL_OBSERVER, beam = 400, holdMs = 220 } = {}) {
-    this.fe = fe; this.cam = cam; this.beam = beam; this.holdMs = holdMs;
+  /** normInput: white balance + exposure for the network input from the tracked white stickers;
+   *  bridge: the decoder's multi-move bridge settings (decode/beam.js BRIDGE_DEFAULT; false = off) */
+  constructor(fe, cam, { observer = REAL_OBSERVER, beam = 400, holdMs = 220, normInput = true, bridge = undefined, debugBridge = false } = {}) {
+    this.debugBridge = debugBridge;
+    this.fe = fe; this.cam = cam; this.beam = beam; this.holdMs = holdMs; this.normInput = normInput; this.bridgeOpts = bridge;
     this.obsOpts = observer;
     this.reset(C.solved());
   }
@@ -23,10 +40,13 @@ export class LiveTracker {
   /** Start from a known state (any grip: all 24 orientations are tried). */
   reset(state) {
     const fe = this.fe; fe.box = null; fe.prevPose = null; fe.moving = null; fe.idle = 0;
+    this.logGain = [0, 0, 0]; this.gainT = null;
+    if (fe.setInputGain) fe.setInputGain([1, 1, 1]);
     // colours adapt to the lighting from the visible centres (unless observer.adapt === false)
     this.observer = new Observer(this.cam, { colour: fe.colour, ...this.obsOpts });
     this.starts = allOrientations(state);
-    this.dec = new BeamDecoder({ start: this.starts, beam: this.beam, adapt: true });
+    this.dec = new BeamDecoder({ start: this.starts, beam: this.beam, adapt: true, ...(this.bridgeOpts !== undefined ? { bridge: this.bridgeOpts } : {}) });
+    if (this.debugBridge) this.dec.debug = [];
     this.frames = 0; this.tracked = 0; this.inferMs = 0;
     this.lastObs = null;
     this.log = []; this.recording = false;   // observations of the current attempt (offline refinement)
@@ -42,11 +62,37 @@ export class LiveTracker {
     this.inferMs += performance.now() - i0;
     const s = this.dec.best().s;
     const obs = this.observer.toObs(out, t, { centreColour: CENTRE_SLOTS.map((j) => s[j]) });
+    if (this.normInput && out.ok) this._updateGain(out, obs, s, t);
     this.dec.step(obs);
     if (this.recording) this.log.push(obs);
     this.frames++; if (out.ok) this.tracked++;
     this.lastObs = obs;
     return { ok: out.ok, obs, box: fe.box, nCorr: out.nCorr || 0, rms: out.rms ?? null, tc: out.tc || null };
+  }
+
+  /** Per-channel input gains from this frame's white stickers (sharp, unclipped, well-read ones),
+   *  smoothed over ~0.5 s of camera time in the log domain; used from the next frame on. */
+  _updateGain(out, obs, s, t) {
+    if (!obs.slot || !obs.w) return;
+    const lin = [0, 0, 0];
+    let n = 0;
+    for (let j = 0; j < 54; j++) {
+      if (s[j] !== 0 || !(obs.w[j] > 0.2)) continue;
+      const r = out.reads[obs.slot[j]];
+      if (!r || !r.lab || (r.sharp ?? 1) < 0.5 || (r.glare ?? 0) > 0.2) continue;
+      const c = labToLinear(r.lab);
+      for (let k = 0; k < 3; k++) lin[k] += c[k];
+      n++;
+    }
+    if (n < 2) return;
+    // the gains the camera's picture had when these stickers were read: they were read from the raw
+    // picture, so the target is absolute (no feedback through the gain being applied)
+    const want = lin.map((v) => Math.log(Math.min(4, Math.max(0.5, WHITE_Y / (v / n)))));
+    const a = this.gainT === null ? 1 : emaAlpha(t - this.gainT, 500);
+    this.logGain = this.logGain.map((g, k) => g + a * (want[k] - g));
+    this.gainT = t;
+    // linear-light gain → sRGB multiplier (the network input is sRGB)
+    this.fe.setInputGain(this.logGain.map((g) => Math.exp(g / 2.2)));
   }
 
   /** Moves so far in your frame (rotations included), from the best hypothesis or the

@@ -101,16 +101,17 @@ export class LiveCubeView {
   /** canvas: a <canvas> sized by CSS; opts.view 'you' | 'camera'; opts.cam (CameraModel) for the camera view */
   /** Pose filtering (measured on the user's clips, held still: orientation jumps > 20° came from poses on
    *  few stickers, median 7 vs 13, and a poor fit, 6.7 px vs 4.1): minCorr / maxRms reject those,
-   *  a jump bigger than jumpDeg must last 3 frames, and a One-Euro filter (minCutoff Hz + beta per °/s)
-   *  smooths hard while the cube is still and lightly while it turns. switchFrames: frames the decoder
-   *  must prefer a different reading before the cube shown changes (no flicker). */
+   *  a jump bigger than jumpDeg must last jumpMs of camera time (and 2+ frames), and a One-Euro filter
+   *  (minCutoff Hz + beta per °/s, already time-based) smooths hard while the cube is still and lightly
+   *  while it turns. switchMs: camera time the decoder must prefer a different reading before the
+   *  cube shown changes (no flicker). Both were 3 frames: 50 ms at 60 fps, 150 ms at 20 fps. */
   constructor(canvas, { view = 'you', cam = null, smoothMs = 30, turnMs = 110, minCorr = 8, maxRms = 6, maxRmsRel = 0.032, jumpDeg = 40,
-    minCutoff = 0.8, beta = 0.012, switchFrames = 3 } = {}) {
+    minCutoff = 0.8, beta = 0.012, switchMs = 110, jumpMs = 110 } = {}) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false });
     if (!gl) throw new Error('WebGL2 unavailable');
     this.gl = gl; this.canvas = canvas; this.view = view; this.cam = cam;
     this.smoothMs = smoothMs; this.turnMs = turnMs;
-    Object.assign(this, { minCorr, maxRms, maxRmsRel, jumpDeg, minCutoff, beta, switchFrames });
+    Object.assign(this, { minCorr, maxRms, maxRmsRel, jumpDeg, minCutoff, beta, switchMs, jumpMs });
     this.prog = compile(gl, VS, FS);
     this.box = mesh(gl, boxGeom()); this.quad = mesh(gl, quadGeom());
     this.reset(null);
@@ -126,7 +127,7 @@ export class LiveCubeView {
     // Q = Rw·Sᵀ: world-snapped state frame → world. Unlike Rw it doesn't change when the network
     // re-picks its own body frame (every time the cube passes 45° to the camera); it turns by 90° only
     // when the cube is rotated, together with the state. qF: One-Euro filtered Q, qShown: drawn.
-    this.qTarget = null; this.qShown = null; this.qF = null; this.tF = null; this.speedF = 0; this.jumpRun = 0; this.qRaw = null;
+    this.qTarget = null; this.qShown = null; this.qF = null; this.tF = null; this.speedF = 0; this.jumpRun = 0; this.jumpT = null; this.qRaw = null;
     this.lastNode = null; this.queue = []; this.anim = null; this.pend = null; this.final = null;
     this.tracked = false; this.lastPoseT = -1e9; this.alpha = 1;
     this.stats = { anims: 0, snaps: 0, flips: 0, rejected: 0, heldJumps: 0 };
@@ -145,7 +146,7 @@ export class LiveCubeView {
     const fitOk = size > 0 ? (rms ?? 0) / size <= this.maxRmsRel : (rms ?? 0) <= this.maxRms;
     if (ok && Rw && S) this._pose(mul3(Rw, T3(S)), { rotated, good: nCorr >= this.minCorr && fitOk, t });
     // The state shown. Turns the best path adds on top of what is on screen are animated. Any other
-    // change (the decoder changed its mind) waits until the decoder has preferred it for switchFrames
+    // change (the decoder changed its mind) waits until the decoder has preferred it for switchMs
     // frames, so a reading that flickers for a frame or two never reaches the screen; except with
     // a rotation, which must change together with Q (they describe the same 90° relabelling).
     const added = [];
@@ -164,8 +165,8 @@ export class LiveCubeView {
       if (!differs) { this.lastNode = node; this.pend = null; return; }
       // same reading as last frame's candidate (or one that grew from it)?
       if (this.pend && isAncestor(this.pend.node, node, 6)) this.pend.count++;
-      else this.pend = { node, count: 1 };
-      if (!rotated && this.pend.count < this.switchFrames) return;
+      else this.pend = { node, count: 1, t };
+      if (!rotated && (this.pend.count < 2 || t - this.pend.t < this.switchMs)) return;
       this.stats.snaps++; if ([4, 13, 22, 31, 40, 49].some((i) => prev[i] !== state[i])) this.stats.flips++;
       this.queue = []; this.anim = null; this.shown = state.slice(); this.final = null;
       this.lastNode = node; this.pend = null;
@@ -186,8 +187,11 @@ export class LiveCubeView {
     this.lastPoseT = performance.now();
     if (!this.qF) { this.qF = q; this.qShown = q; this.qTarget = q; this.tF = t; return; }
     const a = angDeg(q, this.qF), dt = Math.min(0.25, Math.max(0.01, (t - this.tF) / 1000));
-    if (a > this.jumpDeg && ++this.jumpRun < 3) { this.stats.heldJumps++; return; }   // not (yet) a real move
-    this.jumpRun = 0;
+    if (a > this.jumpDeg) {   // not (yet) a real move: it has to stay for jumpMs
+      if (this.jumpT === null) this.jumpT = t;
+      if (++this.jumpRun < 2 || t - this.jumpT < this.jumpMs) { this.stats.heldJumps++; return; }
+    }
+    this.jumpRun = 0; this.jumpT = null;
     const lp = (cut) => 1 / (1 + 1 / (2 * Math.PI * cut * dt));
     this.speedF += lp(1) * (a / dt - this.speedF);
     this.qF = slerp(this.qF, q, lp(this.minCutoff + this.beta * this.speedF));

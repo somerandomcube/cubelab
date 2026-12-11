@@ -254,7 +254,7 @@ $('#btnCheck').onclick = () => {
   $('#btnCheckSave').classList.add('hidden');
   // "Go" only once the cube is tracked steadily: on the user's first checks the turns were done
   // while the cube was still being found (the first ~1–2 s), so only the first R was ever seen
-  let t0 = null, lastText = '', lastChange = 0, steady = 0, tWait = null, slowSaid = false;
+  let t0 = null, lastText = '', lastChange = 0, steady = 0, steadyT = null, tWait = null, slowSaid = false;
   verdict($('#checkVerdict'), [['ok', 'Hold the cube still — white on top, green in front — while it is found…']]);
   $('#btnCheckDone').classList.remove('hidden');
   $('#btnCheckDone').onclick = () => { if (st.mode) { st.mode = null; finishCheck(tr); } };
@@ -262,8 +262,10 @@ $('#btnCheck').onclick = () => {
     if (t0 === null) {
       if (tWait === null) tWait = t;
       const r = await tr.frame(img, t);
-      steady = r.ok && r.obs.nVis >= 8 ? steady + 1 : 0;
-      if (steady >= 8) {
+      // steady = tracked with ≥ 8 stickers for 300 ms of camera time (was 8 frames: 130 ms at 60 fps,
+      // 400 ms at 20 fps) and at least 4 frames
+      if (r.ok && r.obs.nVis >= 8) { steady++; if (steadyT === null) steadyT = t; } else { steady = 0; steadyT = null; }
+      if (steady >= 4 && t - steadyT >= 300) {
         t0 = t; lastChange = t;
         verdict($('#checkVerdict'), [['good', 'Found it. <b>Go: R U R\' U\'</b>, then hold still. (Press Done if it doesn’t stop by itself.)']]);
       } else if (t - tWait > 6000 && !slowSaid) {

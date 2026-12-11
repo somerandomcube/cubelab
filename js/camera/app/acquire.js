@@ -40,7 +40,9 @@ export async function acquire(fe, img, cam, state, t = performance.now()) {
     return 'colour';
   }
   if (recent) return null;   // hidden for a moment (a hand over it): keep looking where it was
-  const now = performance.now();
+  // camera time, not the wall clock: a replay or a slow machine must search as often per second of
+  // video as the live page does
+  const now = t;
   if (now - state.lastScan < 1500) return null;
   state.lastScan = now; state.scans++;
   const b = await fe.locate(img, prefer);

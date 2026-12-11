@@ -15,12 +15,17 @@
 // Measured on 15 of the user's clips against their forced alignment (tools/camera/colour_adapt.py):
 // 70% → 87% of stickers read right.
 
+import { alphaFor } from './timebase.js';
+
 export const CENTRE_SLOTS = [4, 13, 22, 31, 40, 49];
 
 export class ColourAdapter {
   /** model: the calibrated ColourModel (Gaussians in Lab, classes 0..5 = sticker colours) */
-  constructor(model, { k = 0.45, alpha = 0.5, minPix = 8, guardNats = 8 } = {}) {
-    this.model = model; this.k = k; this.alpha = alpha; this.minPix = minPix; this.guardNats = guardNats;
+  /** alpha: smoothing per frame at refDt ms (0.5 at the ~25 fps of the user's clips it was measured on),
+   *  converted to the real frame interval; lWeight < 1 makes lightness count less than chroma (a*b*),
+   *  so a brightness change (shadow, glare, exposure) moves a colour less than a hue change */
+  constructor(model, { k = 0.45, alpha = 0.5, refDt = 40, minPix = 8, guardNats = 8, lWeight = 1 } = {}) {
+    this.model = model; this.k = k; this.alpha = alpha; this.refDt = refDt; this.minPix = minPix; this.guardNats = guardNats; this.lWeight = lWeight;
     this.reset();
   }
 
@@ -30,8 +35,9 @@ export class ColourAdapter {
    * reads: front-end reads by body slot ({ lab, n } each, or null); slot[j] = body slot shown at
    * world slot j; centreColour[f] = the tracked colour of the centre at world face f.
    */
-  update(reads, slot, centreColour) {
+  update(reads, slot, centreColour, dt = this.refDt) {
     const shifts = this.shifts();
+    const alpha = alphaFor(this.alpha, dt, this.refDt);
     for (let f = 0; f < 6; f++) {
       const r = reads[slot[CENTRE_SLOTS[f]]], c = centreColour[f];
       if (!r || !r.lab || (r.n ?? 0) < this.minPix || c == null) continue;
@@ -45,7 +51,7 @@ export class ColourAdapter {
       if (ll[c] < Math.max(...ll) - this.guardNats) continue;
       const d = [0, 1, 2].map((a) => (r.lab[a] - g.mean[a]) * this.k);
       const s = this.shift[c];
-      this.shift[c] = s ? s.map((v, a) => (1 - this.alpha) * v + this.alpha * d[a]) : d;
+      this.shift[c] = s ? s.map((v, a) => (1 - alpha) * v + alpha * d[a]) : d;
     }
   }
 
@@ -61,7 +67,7 @@ export class ColourAdapter {
     for (let c = 0; c < 6; c++) {
       const g = this.model.g[c];
       if (!g) { ll[c] = -Infinity; continue; }
-      const d = [lab[0] - g.mean[0] - shifts[c][0], lab[1] - g.mean[1] - shifts[c][1], lab[2] - g.mean[2] - shifts[c][2]];
+      const d = [(lab[0] - g.mean[0] - shifts[c][0]) * this.lWeight, lab[1] - g.mean[1] - shifts[c][1], lab[2] - g.mean[2] - shifts[c][2]];
       let q = 0;
       for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) q += d[i] * g.inv[i * 3 + j] * d[j];
       ll[c] = -0.5 * q - 0.5 * g.logdet;

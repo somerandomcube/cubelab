@@ -11,6 +11,14 @@
 import * as C from '../cube/cube.js';
 import { axisAngle, mul } from './orient.js';
 import { srgbToLab } from './colour.js';
+import { emaAlpha } from './timebase.js';
+
+// Blur + motion gate. Measured on the user's 10 aligned clips (17,842 reads, tools/camera/stress_quality.py):
+// wrong reads by sticker sharpness (relative to the camera's sharp stickers) < 0.2: 59%, 0.2–0.35: 26%,
+// 0.35–0.5: 14%, 0.5–0.65: 6%, above: 3–4%; by frame motion (per 40 ms) < 0.8: 1–2%, 0.8–1.2: 7%,
+// ≥ 1.2: 14%. A read's weight ramps from ×floor at lo to ×1 at hi, none below drop; a frame's reads
+// from ×1 at motionLo down to ×motionFloor at motionHi.
+export const BLUR_GATE = { on: true, lo: 0.3, hi: 0.7, floor: 0.3, drop: 0.2, motionLo: 0.8, motionHi: 2.0, motionFloor: 0.35 };
 
 const ORT_VER = '1.20.1';
 const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VER}/dist/`;
@@ -72,7 +80,19 @@ export class FrontEndB {
     this.idle = 0;
     this.handLabs = [];
     this.lastLabs = null;
+    // Per-channel gains on the network input (exposure + white balance from the tracked white
+    // stickers, set by the tracker through setInputGain); 1 = the camera's picture as it is.
+    this.inGain = [1, 1, 1];
+    // Sharpness reference: a running high quantile of the stickers' sharpness on this camera, so the
+    // blur gate is relative to what this camera's sharp frames look like (time-based, track/timebase.js).
+    this.sharpRef = null; this.sharpT = null;
+    this.prevLuma = null; this.prevCrop = null; this.prevT = null;
+    this.luma = new Float32Array(IN * IN);
+    this.lap2 = new Float32Array(IN * IN); this.grad2 = new Float32Array(IN * IN);
   }
+
+  /** Gains for the network input (sRGB multipliers per channel, clamped); [1,1,1] resets. */
+  setInputGain(g) { this.inGain = g.map((v) => Math.min(3, Math.max(0.4, v))); }
 
   async init() {
     const { ort, ep } = await loadOrt(this.o.ep);
@@ -100,9 +120,52 @@ export class FrontEndB {
         r += d[o] * wgt; g += d[o + 1] * wgt; b += d[o + 2] * wgt;
       }
       const o = y * IN + x;
-      this.input[o] = r / 255; this.input[N + o] = g / 255; this.input[2 * N + o] = b / 255;
+      const [gr, gg, gb] = this.inGain;
+      const R = Math.min(1, gr * r / 255), G = Math.min(1, gg * g / 255), B = Math.min(1, gb * b / 255);
+      this.input[o] = R; this.input[N + o] = G; this.input[2 * N + o] = B;
+      this.luma[o] = 0.299 * R + 0.587 * G + 0.114 * B;
     }
     return { x0, y0, k: size / OUT };
+  }
+
+  /**
+   * Sharpness maps of the crop: per input pixel the squared Laplacian and the squared gradient of
+   * the luma. Their ratio over a sticker's pixels is high on crisp edges and drops with blur, and
+   * doesn't depend on brightness or contrast (both scale with the contrast squared), so dim and
+   * bright frames are judged the same way.
+   */
+  _sharpMaps() {
+    const Y = this.luma, L = this.lap2, G = this.grad2;
+    for (let y = 1; y < IN - 1; y++) for (let x = 1; x < IN - 1; x++) {
+      const o = y * IN + x, l = Y[o - 1], r = Y[o + 1], u = Y[o - IN], d = Y[o + IN];
+      const lap = 4 * Y[o] - l - r - u - d, gx = (r - l) / 2, gy = (d - u) / 2;
+      L[o] = lap * lap; G[o] = gx * gx + gy * gy;
+    }
+  }
+
+  /**
+   * How much the cube moved since the last frame: mean absolute luma change over the cube's pixels,
+   * comparing each pixel with the same image point in the previous crop (the tracking box moves),
+   * divided by the mean gradient (so it reads the same in dim and bright light). ~0.1–0.3 for a still
+   * cube (noise, compression), > 1 for a cube being turned over or moved fast.
+   */
+  _motionScore(map, cubeMask) {
+    const prev = this.prevLuma, pc = this.prevCrop;
+    if (!prev || !pc) return null;
+    const k = this.box.size / IN, x0 = this.box.cx - this.box.size / 2, y0 = this.box.cy - this.box.size / 2;
+    const pk = pc.size / IN, px0 = pc.cx - pc.size / 2, py0 = pc.cy - pc.size / 2;
+    let dsum = 0, gsum = 0, n = 0;
+    for (let p = 0; p < OUT * OUT; p++) {
+      if (!cubeMask[p]) continue;
+      const ix = (p % OUT) * 2 + 1, iy = ((p / OUT) | 0) * 2 + 1;
+      const X = x0 + (ix + 0.5) * k, Yp = y0 + (iy + 0.5) * k;
+      const qx = Math.round((X - px0) / pk - 0.5), qy = Math.round((Yp - py0) / pk - 0.5);
+      if (qx < 0 || qy < 0 || qx >= IN || qy >= IN) continue;
+      const o = iy * IN + ix;
+      dsum += Math.abs(this.luma[o] - prev[qy * IN + qx]); gsum += Math.sqrt(this.grad2[o]); n++;
+    }
+    void map;
+    return n > 50 ? dsum / Math.max(1e-4, gsum) : null;
   }
 
   /** Run the network on one candidate box; how much cube does it see there?
@@ -181,6 +244,9 @@ export class FrontEndB {
     const cnt = new Float32Array(54), sx = new Float32Array(54), sy = new Float32Array(54), mv = new Float32Array(54);
     const colSum = colP ? new Float32Array(54 * 6) : null;
     const labSum = new Float32Array(54 * 3);   // Lab summed over each slot's sticker pixels (colour reads)
+    const labN = new Float32Array(54);         // pixels in labSum / colSum (blown-out glare pixels left out)
+    const labAll = new Float32Array(54 * 3), colAll = colP ? new Float32Array(54 * 6) : null;   // incl. blown-out pixels
+    const shL = new Float32Array(54), shG = new Float32Array(54), clipN = new Float32Array(54);   // sharpness sums, clipped pixels
     const stick = new Int16Array(N).fill(-1);  // sticker pixels: slot label (confident), else -1
     let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9, nCube = 0;
     // per-pixel argmax + confidence, kept for self-training (hand mask / unsure pixels)
@@ -204,7 +270,11 @@ export class FrontEndB {
       if (best < 3 || bp < 0.5) continue;
       stick[p] = best - 3;
     }
-    if (nCube < 30) { this.idle++; this.lastFail = `cube pixels ${nCube}`; return { ok: false, t }; }
+    if (nCube < 30) { this.idle++; this.lastFail = `cube pixels ${nCube}`; this._keepPrev(t); return { ok: false, t }; }
+    this._sharpMaps();
+    const cubeMask = new Uint8Array(N);
+    for (let p = 0; p < N; p++) cubeMask[p] = argmax[p] >= 2 ? 1 : 0;
+    const motion = this._motionScore(map, cubeMask);
     // patches: connected pixels with the same slot label (a label split across the cube = two patches)
     const blobs = [], seen = new Uint8Array(N), queue = new Int32Array(N);
     for (let p0 = 0; p0 < N; p0++) {
@@ -231,10 +301,18 @@ export class FrontEndB {
       for (const p of b.px) {
         const x = map.x0 + ((p % OUT) + 0.5) * map.k, y = map.y0 + (((p / OUT) | 0) + 0.5) * map.k;
         cnt[sl]++; sx[sl] += x; sy[sl] += y; mv[sl] += mov[p];
-        if (colSum) for (let c = 0; c < 6; c++) colSum[sl * 6 + c] += colP[c * N + p];
+        // sharpness over the 2×2 input pixels under this output pixel
+        const ix = (p % OUT) * 2, iy = ((p / OUT) | 0) * 2;
+        for (const o of [iy * IN + ix, iy * IN + ix + 1, (iy + 1) * IN + ix, (iy + 1) * IN + ix + 1]) { shL[sl] += this.lap2[o]; shG[sl] += this.grad2[o]; }
         if (x >= 0 && y >= 0 && x < img.width && y < img.height) {
-          const o = ((y | 0) * img.width + (x | 0)) * 4, lab = srgbToLab(img.data[o], img.data[o + 1], img.data[o + 2]);
-          labSum[sl * 3] += lab[0]; labSum[sl * 3 + 1] += lab[1]; labSum[sl * 3 + 2] += lab[2];
+          const o = ((y | 0) * img.width + (x | 0)) * 4, R = img.data[o], G = img.data[o + 1], B = img.data[o + 2];
+          const lab = srgbToLab(R, G, B);
+          labAll[sl * 3] += lab[0]; labAll[sl * 3 + 1] += lab[1]; labAll[sl * 3 + 2] += lab[2];
+          if (colAll) for (let c = 0; c < 6; c++) colAll[sl * 6 + c] += colP[c * N + p];
+          // a blown-out pixel (specular glare) has lost its colour: leave it out of the colour reads
+          if (R >= 250 || G >= 250 || B >= 250) { clipN[sl]++; continue; }
+          labSum[sl * 3] += lab[0]; labSum[sl * 3 + 1] += lab[1]; labSum[sl * 3 + 2] += lab[2]; labN[sl]++;
+          if (colSum) for (let c = 0; c < 6; c++) colSum[sl * 6 + c] += colP[c * N + p];
         }
       }
     }
@@ -244,7 +322,7 @@ export class FrontEndB {
     // Not enough of the cube for a pose = a failed frame: count it (after 3 the cube is searched for
     // again) and leave the box alone. Updating the box from a partial view shrank it onto a sliver
     // of the cube, where it stayed for good (seen on real video: 394 → 48 px).
-    if (corr.length < 4) { this.idle++; this.lastFail = `stickers usable for the pose ${corr.length} (cube px ${nCube})`; return { ok: false, t }; }
+    if (corr.length < 4) { this.idle++; this.lastFail = `stickers usable for the pose ${corr.length} (cube px ${nCube})`; this._keepPrev(t); return { ok: false, t }; }
     // update the tracking box: follow the cube, but never more than ±20% size per frame and never
     // smaller than a tenth of the picture
     const minSize = Math.min(img.width, img.height) * 0.1;
@@ -265,28 +343,78 @@ export class FrontEndB {
     // so the observer can re-read it under adapted colours (track/colouradapt.js).
     // lastDrop, why a slot got no read (diagnostics): 0 read, 1 not seen, 2 too few pixels, 3 moving
     const drop = this.lastDrop = new Uint8Array(54);
+    // Sharpness per sticker (Laplacian / gradient energy over its pixels), relative to this camera's
+    // sharp stickers: a running 75th percentile, smoothed over ~3 s of camera time. A motion-blurred
+    // sticker (a regrip, a fast turn the moving-layer output missed, a long exposure in dim light)
+    // reads its colour badly; its read counts less, down to blurGate.floor, and isn't used at all
+    // below blurGate.drop — the decoder then waits for the next sharp frame instead of guessing.
+    const ratio = new Float32Array(54).fill(-1), ratios = [];
+    for (let s = 0; s < 54; s++) if (cnt[s] >= this.o.minPix && mv[s] / cnt[s] <= 0.4 && shG[s] > 1e-6) { ratio[s] = shL[s] / shG[s]; ratios.push(ratio[s]); }
+    if (ratios.length >= 4) {
+      ratios.sort((a, b) => a - b);
+      const q75 = ratios[Math.floor(0.75 * (ratios.length - 1))];
+      const a = this.sharpRef === null ? 1 : emaAlpha(this.sharpT === null ? 33 : t - this.sharpT, 3000);
+      this.sharpRef = this.sharpRef === null ? q75 : this.sharpRef + a * (q75 - this.sharpRef);
+      this.sharpT = t;
+    }
+    const gate = this.o.blurGate || BLUR_GATE;
+    const sharpList = [];
+    // frame motion per 40 ms (the score is a frame-to-frame difference, so it grows with the interval)
+    const m40 = motion == null ? null : motion * 40 / Math.min(200, Math.max(10, this.prevT == null ? 40 : t - this.prevT));
+    const fMot = !gate.on || m40 == null || gate.motionLo == null ? 1
+      : 1 - (1 - gate.motionFloor) * Math.min(1, Math.max(0, (m40 - gate.motionLo) / (gate.motionHi - gate.motionLo)));
     for (let s = 0; s < 54; s++) {
       if (cnt[s] < this.o.minPix || mv[s] / cnt[s] > 0.4) { drop[s] = !cnt[s] ? 1 : cnt[s] < this.o.minPix ? 2 : 3; continue; }
-      const lab = [labSum[s * 3] / cnt[s], labSum[s * 3 + 1] / cnt[s], labSum[s * 3 + 2] / cnt[s]];
+      // mostly blown out: on the user's clips those are white stickers in bright light, read right 99% of
+      // the time from all their pixels — keep them, from all pixels
+      const useAll = labN[s] < Math.max(3, 0.3 * cnt[s]);
+      const nU = useAll ? cnt[s] : labN[s], LS = useAll ? labAll : labSum, CS = useAll ? colAll : colSum;
+      if (!(nU > 0)) { drop[s] = 4; continue; }
+      const lab = [LS[s * 3] / nU, LS[s * 3 + 1] / nU, LS[s * 3 + 2] / nU];
       this.lastLabs[s] = lab;
+      const sharp = ratio[s] >= 0 && this.sharpRef > 0 ? ratio[s] / this.sharpRef : 1;
+      sharpList.push(sharp);
+      const f = gate.on ? Math.min(1, Math.max(0, (sharp - gate.lo) / (gate.hi - gate.lo))) : 1;
+      if (gate.on && sharp < gate.drop) { drop[s] = 5; continue; }
+      const glare = clipN[s] / cnt[s];
       const cl = this.colour.classifyMean([lab]);
-      // pNet: the network's colour for this sticker (mean of its pixels' probabilities)
-      const pNet = colSum ? Array.from({ length: 6 }, (_, c) => colSum[s * 6 + c] / cnt[s]) : null;
-      reads[s] = { p: cl.p, w: Math.min(1, cnt[s] / 25), lab, n: cnt[s], pNet };
+      // pNet: the network's colour for this sticker (mean of its unclipped pixels' probabilities)
+      const pNet = CS ? Array.from({ length: 6 }, (_, c) => CS[s * 6 + c] / nU) : null;
+      const w = Math.min(1, cnt[s] / 25) * (gate.floor + (1 - gate.floor) * f) * fMot;
+      reads[s] = { p: cl.p, w, lab, n: cnt[s], pNet, sharp, glare };
     }
-    return { ok: true, t, R: pose.R, tc: pose.t, reads, events, reacquired: false, nCorr: corr.length, rms: pose.rms, relabelled: this.lastRelabelled || 0 };
+    sharpList.sort((a, b) => a - b);
+    const quality = { sharp: sharpList.length ? sharpList[sharpList.length >> 1] : null, motion, m40, fMot, gain: this.inGain.slice(), layerTurn: this.layerContrast ?? 0 };
+    this.lastReads = reads;
+    this._keepPrev(t);
+    return { ok: true, t, R: pose.R, tc: pose.t, reads, events, reacquired: false, nCorr: corr.length, rms: pose.rms, relabelled: this.lastRelabelled || 0, quality };
+  }
+
+  /** keep this frame's crop luma for the next frame's motion score */
+  _keepPrev(t) {
+    if (!this.box) return;
+    if (!this.prevLuma) this.prevLuma = new Float32Array(IN * IN);
+    this.prevLuma.set(this.luma); this.prevCrop = { ...this.box }; this.prevT = t;
   }
 
   _motion(mv, cnt, t) {
     // which of the 9 layers (camera-snapped body axes) is moving?
-    let best = null, top = null;
-    for (let axis = 0; axis < 3; axis++) for (const l of [-1, 0, 1]) {
-      let m = 0, n = 0;
-      for (let s = 0; s < 54; s++) if (cnt[s] > 0 && C.layerOf(s, axis) === l) { m += mv[s]; n += cnt[s]; }
-      if (n > 20 && m / n > (this.motionThr ?? 0.5) && (!best || m / n > best.f)) best = { axis, l, f: m / n };
-      if (n > 20 && (!top || m / n > top.f)) top = { axis, l, f: m / n };   // diagnostics: strongest layer even below the bar
+    let best = null, top = null, contrast = 0;
+    for (let axis = 0; axis < 3; axis++) {
+      let fMax = -1, fMin = 2;
+      for (const l of [-1, 0, 1]) {
+        let m = 0, n = 0;
+        for (let s = 0; s < 54; s++) if (cnt[s] > 0 && C.layerOf(s, axis) === l) { m += mv[s]; n += cnt[s]; }
+        if (n > 20 && m / n > (this.motionThr ?? 0.5) && (!best || m / n > best.f)) best = { axis, l, f: m / n };
+        if (n > 20 && (!top || m / n > top.f)) top = { axis, l, f: m / n };   // diagnostics: strongest layer even below the bar
+        if (n > 20) { fMax = Math.max(fMax, m / n); fMin = Math.min(fMin, m / n); }
+      }
+      if (fMax >= 0 && fMin <= 1) contrast = Math.max(contrast, fMax - fMin);
     }
     this.lastLayerMotion = top;
+    // layer-turn contrast: one layer of an axis moving while another stays still is a turn; a whole-cube
+    // rotation moves every layer (the observer won't let motion confirm a rotation during a turn)
+    this.layerContrast = contrast;
     const events = [];
     if (best) {
       if (!this.moving) this.moving = { axis: best.axis, layer: best.l, t0: t, frames: 0 };
