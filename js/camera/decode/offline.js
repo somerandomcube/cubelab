@@ -16,8 +16,10 @@ import { bridgeSearch, disagreement } from './bridge.js';
  * @param starts       start states (e.g. allOrientations(scrambled))
  * @param ends         end states (e.g. allOrientations(solved))
  */
-export function refineOffline(observations, starts, ends, { beam = 1500, backBeam = 1500, unseen = -12, scale = 1, onProgress, bridge = BRIDGE_DEFAULT } = {}) {
+export function refineOffline(observations, starts, ends, { beam = 1500, backBeam = 1500, unseen = -12, scale = 1, onProgress, bridge = BRIDGE_DEFAULT, ngram = null } = {}) {
   // scale: evidence weight per frame — pass the live decoder's misread().scale (see beam.js)
+  // ngram: the n-gram move prior (decode/ngram.js), forward pass only (the backward pass has no
+  // "previous moves"; its future scores stay a look-ahead for ranking). null = off.
   const T = observations.length;
   const tmp = new BeamDecoder({ start: starts[0], beam: 1, scale, bridge: false });
   const B = bridge ? { ...BRIDGE_DEFAULT, ...(bridge === true ? {} : bridge) } : null;
@@ -76,7 +78,7 @@ export function refineOffline(observations, starts, ends, { beam = 1500, backBea
     if (onProgress && t % 60 === 0) onProgress(`backward ${T - t}/${T}`);
   }
   // ---- forward pass with look-ahead ----
-  const dec = new BeamDecoder({ start: starts, beam, scale });
+  const dec = new BeamDecoder({ start: starts, beam, scale, ...(ngram ? { ngram } : {}) });
   // States the backward pass never reached must not look better than states it did reach:
   // their penalty is the worst future seen at that frame, minus a margin (was a fixed −12, which
   // let unseen garbage outrank the true path whenever its future score was below −12).

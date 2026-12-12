@@ -17,6 +17,7 @@
 
 import * as C from '../cube/cube.js';
 import { bridgeSearch, disagreement } from './bridge.js';
+import { NgramPrior } from './ngram.js';
 
 export const AXIS_MOVES = [['R', 'L', 'M', 'r', 'l', 'x'], ['U', 'D', 'E', 'u', 'd', 'y'], ['F', 'B', 'S', 'f', 'b', 'z']];
 const AMOUNTS = [1, -1, 2];
@@ -109,8 +110,10 @@ function topK(v, n, K, B) {
 }
 
 export class BeamDecoder {
-  /** scale: fixed evidence weight; adapt: true / options → weight follows the measured misread rate. */
-  constructor({ start, beam = 400, allowDouble = true, moveCostFloor = 1e-4, scale = 1, adapt = null, bridge = BRIDGE_DEFAULT } = {}) {
+  /** scale: fixed evidence weight; adapt: true / options → weight follows the measured misread rate.
+   *  ngram: null/false = off (default); true / options → n-gram move prior from the hypothesis's last moves
+   *  (decode/ngram.js, EXPERIMENTAL). */
+  constructor({ start, beam = 400, allowDouble = true, moveCostFloor = 1e-4, scale = 1, adapt = null, bridge = BRIDGE_DEFAULT, ngram = null } = {}) {
     this.beamWidth = beam;
     this.allowDouble = allowDouble;
     this.floor = moveCostFloor;
@@ -131,6 +134,7 @@ export class BeamDecoder {
     this.lastMisreadT = -Infinity;
     this.bridges = 0;           // frames a bridge was added on (diagnostics)
     this.lastBridgeT = null;    // camera time of the last bridge search
+    this.ng = ngram ? new NgramPrior(ngram) : null;
   }
 
   /** Plan prior (scramble guidance): a move that lands on one of these state keys gets a one-time
@@ -222,7 +226,7 @@ export class BeamDecoder {
       out.push({ m, lp });
     }
     out.sort((a, b) => b.lp - a.lp);
-    return { stay: Math.log(1 - pEv), moves: out };
+    return { stay: Math.log(1 - pEv), moves: out, pEv };
   }
 
   /** Advance one frame. rank(h) (optional) decides which hypotheses survive the beam cut — the
@@ -240,12 +244,14 @@ export class BeamDecoder {
       if (obs.t - this.t0 >= a.minMs && obs.t - this.lastMisreadT >= a.everyMs) { this.lastMisreadT = obs.t; this._updateMisread(obs.t); }
     }
     const prevHyps = this.hyps;
-    const { stay, moves } = this._moveCosts(obs);
+    const { stay, moves, pEv } = this._moveCosts(obs);
     const top = moves[0].lp;
     const mv = moves.filter((x) => x.lp > top - 12);
     let lpMax = -Infinity; for (const x of mv) lpMax = Math.max(lpMax, x.lp);
     let sumP = 0; for (const x of mv) sumP += Math.exp(x.lp - lpMax);
     const H = prevHyps.length, M = mv.length;
+    const ng = this.ng;
+    if (ng) ng.begin(mv, lpMax, sumP, pEv, obs.dt);
     const Bf = this._buffers(H * (M + 1) + 64);
     const { cA, cB, cPre, cPar, cMov, tab, uWin, uPre, uFin } = Bf;
     const mask = tab.length - 1;
@@ -273,7 +279,11 @@ export class BeamDecoder {
     for (let hi = 0; hi < H; hi++) {
       const h = prevHyps[hi], s = h.s;
       if (h.ka === undefined) { h.ka = hashA(s); h.kb = hashB(s); }
-      insert(h.ka, h.kb, h.score + stay, hi, -1);
+      // n-gram prior (decode/ngram.js): per-move adjustment from this hypothesis's last moves (or null), and
+      // the trigger hazard (or null: a move is due inside a known sequence)
+      const ngKey = ng ? ng.key(h.hist, obs.t) : 0;
+      const na = ng ? ng.adj(ngKey) : null, due = ng ? ng.due(ngKey, h.hist, obs.t) : null;
+      insert(h.ka, h.kb, due ? h.score + due.stay : h.score + stay, hi, -1);
       for (let i = 0; i < M; i++) {
         const m = mv[i].m, g = m.g, ch = m.changed;
         let a = h.ka, b = h.kb;
@@ -286,10 +296,16 @@ export class BeamDecoder {
       let Z = 0;
       if (plan) {
         let sumB = 0;
-        for (let i = 0; i < M; i++) sumB += Math.exp(mv[i].lp - lpMax) * (plan.has(keyOf(kA[i], kB[i])) ? eb : 1);
-        Z = Math.log(sumB / sumP);
+        if (na) {
+          let sP = 0;
+          for (let i = 0; i < M; i++) { const e = Math.exp(mv[i].lp + na[i] - lpMax); sP += e; sumB += e * (plan.has(keyOf(kA[i], kB[i])) ? eb : 1); }
+          Z = Math.log(sumB / sP);
+        } else {
+          for (let i = 0; i < M; i++) sumB += Math.exp(mv[i].lp - lpMax) * (plan.has(keyOf(kA[i], kB[i])) ? eb : 1);
+          Z = Math.log(sumB / sumP);
+        }
       }
-      for (let i = 0; i < M; i++) insert(kA[i], kB[i], h.score + mv[i].lp + (plan ? (plan.has(keyOf(kA[i], kB[i])) ? this.planBonus : 0) - Z : 0), hi, i);
+      for (let i = 0; i < M; i++) insert(kA[i], kB[i], (na ? (due ? h.score + mv[i].lp + na[i] + due.dl : h.score + mv[i].lp + na[i]) : h.score + mv[i].lp) + (plan ? (plan.has(keyOf(kA[i], kB[i])) ? this.planBonus : 0) - Z : 0), hi, i);
     }
     // observation score of each distinct state (as _obsScore: same order of summation)
     const { L, vis } = obs, nv = vis.length, dts = obs.dtScale ?? 1;
@@ -364,7 +380,7 @@ export class BeamDecoder {
       if (obs.t - this.t0 >= a.minMs && obs.t - this.lastMisreadT >= a.everyMs) { this.lastMisreadT = obs.t; this._updateMisread(obs.t); }
     }
     const prevHyps = this.hyps;
-    const { stay, moves } = this._moveCosts(obs);
+    const { stay, moves, pEv } = this._moveCosts(obs);
     const cand = new Map();
     let curStart = 0;
     const push = (s, key, score, hist) => {
@@ -377,10 +393,16 @@ export class BeamDecoder {
     // log-sum of the move priors (for the plan prior's normalisation)
     let lpMax = -Infinity; for (const x of mv) lpMax = Math.max(lpMax, x.lp);
     let sumP = 0; for (const x of mv) sumP += Math.exp(x.lp - lpMax);
+    const ng = this.ng;
+    if (ng) ng.begin(mv, lpMax, sumP, pEv, obs.dt);
     const s2s = new Array(mv.length), k2s = new Array(mv.length);
     for (const h of this.hyps) {
       curStart = h.start;
-      push(h.s, h.key, h.score + stay, h.hist);
+      // n-gram prior (decode/ngram.js): per-move adjustment from this hypothesis's last moves (or null), and
+      // the trigger hazard (or null: a move is due inside a known sequence)
+      const ngKey = ng ? ng.key(h.hist, obs.t) : 0;
+      const na = ng ? ng.adj(ngKey) : null, due = ng ? ng.due(ngKey, h.hist, obs.t) : null;
+      push(h.s, h.key, due ? h.score + due.stay : h.score + stay, h.hist);
       // plan prior: shifts WHICH move it probably was toward the planned ones, normalised so the
       // chance that a move happened at all is unchanged (an un-normalised bonus made back-and-forth
       // along the plan profitable — the decoder then "turned" 300 times during a 22-move scramble)
@@ -388,20 +410,29 @@ export class BeamDecoder {
       for (let i = 0; i < mv.length; i++) { const { m } = mv[i]; s2s[i] = C.apply(h.s, m.face, m.amount); k2s[i] = hashState(s2s[i]); }
       if (this.plan) {
         let sumB = 0; const eb = Math.exp(this.planBonus);
-        for (let i = 0; i < mv.length; i++) sumB += Math.exp(mv[i].lp - lpMax) * (this.plan.has(k2s[i]) ? eb : 1);
-        Z = Math.log(sumB / sumP);
+        if (na) {
+          let sP = 0;
+          for (let i = 0; i < mv.length; i++) { const e = Math.exp(mv[i].lp + na[i] - lpMax); sP += e; sumB += e * (this.plan.has(k2s[i]) ? eb : 1); }
+          Z = Math.log(sumB / sP);
+        } else {
+          for (let i = 0; i < mv.length; i++) sumB += Math.exp(mv[i].lp - lpMax) * (this.plan.has(k2s[i]) ? eb : 1);
+          Z = Math.log(sumB / sumP);
+        }
       }
       for (let i = 0; i < mv.length; i++) {
         const { m, lp } = mv[i];
         const s2 = s2s[i], k2 = k2s[i];
         const node = { face: m.face, amount: m.amount, frame: this.frame, t: obs.t, t0: obs.t0 ?? null, parent: h.hist };
-        push(s2, k2, h.score + lp + (this.plan ? (this.plan.has(k2) ? this.planBonus : 0) - Z : 0), node);
+        push(s2, k2, (na ? (due ? h.score + lp + na[i] + due.dl : h.score + lp + na[i]) : h.score + lp) + (this.plan ? (this.plan.has(k2) ? this.planBonus : 0) - Z : 0), node);
         if (this.allowDouble && obs.pDouble > 0.01) { // a second move in the same frame interval
-          for (const { m: m2, lp: lp2 } of mv) {
+          // n-gram: the second move's context includes the first
+          const na2 = ng ? ng.adj(ng.extend(ngKey, m.face, m.amount)) : null;
+          for (let j = 0; j < mv.length; j++) {
+            const { m: m2, lp: lp2 } = mv[j];
             if (m2.face === m.face) continue;
             const s3 = C.apply(s2, m2.face, m2.amount);
             const k3 = hashState(s3);
-            push(s3, k3, h.score + lp + lp2 + Math.log(obs.pDouble),
+            push(s3, k3, ng ? h.score + lp + lp2 + Math.log(obs.pDouble) + (na ? na[i] : 0) + (due ? due.dl : 0) + (na2 ? na2[j] : 0) : h.score + lp + lp2 + Math.log(obs.pDouble),
               { face: m2.face, amount: m2.amount, frame: this.frame, t: obs.t, t0: null, parent: node });
           }
         }
@@ -460,7 +491,8 @@ export class BeamDecoder {
       const base = h.score + this._obsScore(h.s, obs);
       if (this.debug) this.debug[this.debug.length - 1].src = [...(this.debug[this.debug.length - 1].src || []), { from: BeamDecoder.path(h.hist).map((m) => C.formatMove(m.face, m.amount)).join(' '), depth, base: +base.toFixed(1), topScore: +top.score.toFixed(1), res: res.slice(0, 4).map((r) => [r.moves.map((m) => C.formatMove(m.face, m.amount)).join(' '), +r.gain.toFixed(1)]) }];
       for (const r of res) {
-        const hyp = mkHyp(r.s, base + r.gain, null, h.start), key = hyp.key, score = hyp.score;
+        // n-gram prior (decode/ngram.js): summed along the bridged moves from this source's history
+        const hyp = mkHyp(r.s, this.ng ? base + r.gain + this.ng.seqAdj(h.hist, obs.t, r.moves) : base + r.gain, null, h.start), key = hyp.key, score = hyp.score;
         const prev = store.get(key);
         if (prev && prev.score >= score) continue;
         let node = h.hist;

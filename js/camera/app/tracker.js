@@ -34,8 +34,10 @@ export class LiveTracker {
   /** normInput: white balance + exposure for the network input from the tracked white stickers;
    *  bridge: the decoder's multi-move bridge settings (decode/beam.js BRIDGE_DEFAULT; false = off) */
   /** acquireRuns: network runs per frame for finding a lost cube (app/acquire.js); Infinity = all at once */
-  constructor(fe, cam, { observer = REAL_OBSERVER, beam = 400, holdMs = 220, normInput = false, bridge = undefined, debugBridge = false, acquireRuns = Infinity, adapt = true } = {}) {
+  /** ngram: the decoder's n-gram move prior (decode/ngram.js; null = off, true / options = on). EXPERIMENTAL */
+  constructor(fe, cam, { observer = REAL_OBSERVER, beam = 400, holdMs = 220, normInput = false, bridge = undefined, debugBridge = false, acquireRuns = Infinity, adapt = true, ngram = null } = {}) {
     this.debugBridge = debugBridge; this.acquireRuns = acquireRuns; this.adaptOpts = adapt;   // adapt: the decoder's evidence weight (true = ADAPT_DEFAULT, or overrides)
+    this.ngramOpts = ngram;
     this.fe = fe; this.cam = cam; this.beam = beam; this.holdMs = holdMs; this.normInput = normInput; this.bridgeOpts = bridge;
     this.obsOpts = observer;
     this.reset(C.solved());
@@ -49,7 +51,8 @@ export class LiveTracker {
     // colours adapt to the lighting from the visible centres (unless observer.adapt === false)
     this.observer = new Observer(this.cam, { colour: fe.colour, ...this.obsOpts });
     this.starts = allOrientations(state);
-    this.dec = new BeamDecoder({ start: this.starts, beam: this.beam, adapt: this.adaptOpts, ...(this.bridgeOpts !== undefined ? { bridge: this.bridgeOpts } : {}) });
+    this.dec = new BeamDecoder({ start: this.starts, beam: this.beam, adapt: this.adaptOpts, ...(this.bridgeOpts !== undefined ? { bridge: this.bridgeOpts } : {}),
+      ...(this.ngramOpts ? { ngram: this.ngramOpts } : {}) });
     if (this.debugBridge) this.dec.debug = [];
     this.frames = 0; this.tracked = 0; this.inferMs = 0;
     // stage times (ms, summed over frames; maxima per frame) for profiling (tools/camera/stress_bench.py reports them)
