@@ -44,7 +44,9 @@ export class LiveTracker {
   }
 
   /** Start from a known state (any grip: all 24 orientations are tried). */
-  reset(state) {
+  /** opts.ngram: the n-gram move prior for this attempt (overrides the constructor's; null = off) */
+  reset(state, opts = {}) {
+    const ngram = 'ngram' in opts ? opts.ngram : this.ngramOpts;
     const fe = this.fe; fe.box = null; fe.prevPose = null; fe.moving = null; fe.idle = 0;
     this.logGain = [0, 0, 0]; this.gainT = null;
     if (fe.setInputGain) fe.setInputGain([1, 1, 1]);
@@ -52,7 +54,7 @@ export class LiveTracker {
     this.observer = new Observer(this.cam, { colour: fe.colour, ...this.obsOpts });
     this.starts = allOrientations(state);
     this.dec = new BeamDecoder({ start: this.starts, beam: this.beam, adapt: this.adaptOpts, ...(this.bridgeOpts !== undefined ? { bridge: this.bridgeOpts } : {}),
-      ...(this.ngramOpts ? { ngram: this.ngramOpts } : {}) });
+      ...(ngram ? { ngram } : {}) });
     if (this.debugBridge) this.dec.debug = [];
     this.frames = 0; this.tracked = 0; this.inferMs = 0;
     // stage times (ms, summed over frames; maxima per frame) for profiling (tools/camera/stress_bench.py reports them)

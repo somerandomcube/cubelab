@@ -8,6 +8,7 @@ import * as C from '../cube/cube.js';
 import { allOrientations } from './beam.js';
 import { refineOffline } from './offline.js';
 import { moveEvidence } from './confidence.js';
+import { SOLVE_PRIOR } from './ngram.js';
 
 export const END_GAP_NATS = 15;
 
@@ -16,9 +17,9 @@ export const END_GAP_NATS = 15;
  * @param start  state at tracking start (the scrambled state), any grip
  * @returns { path: [{face, amount, t, t0}], startIdx, endSolved, gap, evidence: [nats | null per path move] }
  */
-export function refineSolve(obs, start, { beam = 600, scale = 1, onProgress } = {}) {
+export function refineSolve(obs, start, { beam = 600, scale = 1, onProgress, ngram = SOLVE_PRIOR } = {}) {
   const starts = allOrientations(start), ends = allOrientations(C.solved());
-  const r = refineOffline(obs, starts, ends, { beam, backBeam: beam, scale, onProgress });
+  const r = refineOffline(obs, starts, ends, { beam, backBeam: beam, scale, onProgress, ngram });
   const best = r.decoder.hyps[0];
   const gap = r.solved ? best.score - r.hyp.score : Infinity;
   const endSolved = r.solved && gap <= END_GAP_NATS;

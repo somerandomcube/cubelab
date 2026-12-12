@@ -47,6 +47,12 @@
 import * as C from '../cube/cube.js';
 import { hazard, REF_DT } from '../track/timebase.js';
 
+// The setting used for solves (Live solve tracking and the after-solve pass; never scramble guidance,
+// where moves are random and the prior hurts). Measured 12 Dec 2026, dev split, every stress condition
+// (tag ngt1 vs s1, docs/camera-cube-scoreboard.md): exact after the solve never worse and better in 9 of
+// 11 conditions; Cubed Core fps20+dim+glare+warp 0/3 → 2/3; ~1 ms more per frame.
+export const SOLVE_PRIOR = { w: 1, trig: { p: 0.12, ms: 400, minQ: 0.3 } };
+
 export const NGRAM_DEFAULT = {
   w: 1,           // weight on log(Q / base)
   lo: -2, hi: 3,  // clamp of the weighted log ratio (nats): the prior can never forbid a move

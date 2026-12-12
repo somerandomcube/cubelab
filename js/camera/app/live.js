@@ -22,6 +22,7 @@ import { reportStats, renderReport } from './livereport.js';
 import { modelUrl } from './model.js';
 import { colourModelToJSON } from '../track/colour.js';
 import { frameClass, FramingMonitor, CoverageMonitor, facesInView } from './framing.js';
+import { SOLVE_PRIOR } from '../decode/ngram.js';
 
 // written moves: quarter turns done in one motion become half turns (R R → R2; R R' stays)
 const written = (moves) => mergeQuarterTurns(moves.map((m) => ({ face: m.face, amount: m.amount, t0: m.t0 ?? m.t, t1: m.t })));
@@ -310,7 +311,7 @@ export function initLive(st) {
     if (!a || a.tracking) return;
     const tr = lv.tracker;
     a.start = a.scramble ? C.applyAlg(C.solved(), a.scramble) : tr.state();
-    tr.reset(a.start);
+    tr.reset(a.start, { ngram: SOLVE_PRIOR });   // solves are made of triggers and algs; scrambles aren't
     tr.recording = true;
     a.tracking = true;
     if (!lv.rec) startClip();
