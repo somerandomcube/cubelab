@@ -58,9 +58,30 @@ export const NEW_SETS = {
   '2026-12-23': 1, '2026-12-24': 2, '2026-12-25': 2, '2026-12-26': 1, '2026-12-27': 2, '2026-12-28': 1,
   '2026-12-29': 1,
 };
+// Delusional track: all 24 by 24 Dec, so the last week is pure speed on pairs you already own.
+export const NEW_SETS_DELUSIONAL = {
+  '2026-12-11': 1, '2026-12-12': 1, '2026-12-13': 2, '2026-12-14': 2, '2026-12-15': 2, '2026-12-16': 2,
+  '2026-12-17': 2, '2026-12-18': 1, '2026-12-19': 2, '2026-12-20': 2, '2026-12-21': 2, '2026-12-22': 2,
+  '2026-12-23': 2, '2026-12-24': 1,
+};
 export const LAST_NEW_SET_DAY = '2026-12-29';
+export const setsOn = (k, track) => ((track === 'delusional' ? NEW_SETS_DELUSIONAL : NEW_SETS)[k] || 0);
 // sets you should have learned by the end of day k
-export const setsTargetBy = (k) => Object.entries(NEW_SETS).filter(([d]) => d <= k).reduce((a, [, n]) => a + n, 0);
+export const setsTargetBy = (k, track) => Object.entries(track === 'delusional' ? NEW_SETS_DELUSIONAL : NEW_SETS)
+  .filter(([d]) => d <= k).reduce((a, [, n]) => a + n, 0);
+
+// ------------------------------------------------------------------ the Delusional track
+
+export const TRACKS = { standard: 'Standard', delusional: 'Delusional' };
+// 3BLD attempts a day in total (all blocks together) on the Delusional track
+export const DELUSIONAL_VOLUME = (k) => (k < '2026-12-16' ? 8 : 12);
+// Checkpoints: miss one and that part of Delusional is off; go for Stretch instead.
+export const CHECKPOINTS = [
+  { id: 'd1', date: '2026-12-18', ev: '333bf', title: '3BLD on pace', need: ['A success under 2:00', '40%+ success over your last 20', 'Memo method locked'] },
+  { id: 'd4', date: '2026-12-20', ev: '444bf', title: 'First 4BLD success', need: ['One 4BLD success (keeps sub-12:00 possible)'] },
+  { id: 'd2', date: '2026-12-25', ev: '333bf', title: '3BLD speed', need: ['A success under 1:20', '50%+ success over your last 20', 'All 24 letter-pair sets learned'] },
+  { id: 'd3', date: '2026-12-30', ev: '333bf', title: 'Sub-1:00 in reach', need: ['A success under 1:05'] },
+];
 
 export const CAUSES = [
   { id: 'memo', label: 'Memo', fix: 'Forgot or mixed up a letter. More memo drills, and say each image once more before blindfolding.' },
@@ -93,8 +114,8 @@ const B = {
     what: 'Five minutes of admin so nothing surprises you later.',
     done: 'Every box ticked',
   }),
-  pairs: (k) => {
-    const n = NEW_SETS[k] || 0;
+  pairs: (k, track) => {
+    const n = setsOn(k, track);
     return {
       id: 'pairs', type: 'pairs', title: 'Letter pairs', min: 15, newSets: n,
       what: n ? `Today's new set${n > 1 ? 's' : ''}, then a review of the last three sets.` : 'Review only: the last three sets and any pair that is slipping.',
@@ -137,6 +158,17 @@ const B = {
         : 'One full blind attempt at a calm pace. Log where it broke if it DNFs.',
     done: 'One attempt logged',
   }),
+  // Delusional extras: their targets are today's totals, so they're met after the main block's work
+  bld3x: (mode, total) => ({
+    id: 'bld3x', type: 'bld3', event: '333bf', mode, attempts: total, extra: true, min: 40,
+    title: 'Delusional: more 3BLD', what: 'Extra full attempts. Volume is what turns M2/OP into a sub-1:00. Stop if you start DNFing from tiredness.',
+    done: `${total} 3BLD attempts today in total`,
+  }),
+  execx: (written, flash) => ({
+    id: 'execx', type: 'exec', written, flash, extra: true, min: 15, title: 'Delusional: speed drills',
+    what: 'More letter flash, mostly your slowest letters, plus a written-memo solve at full speed. Every pause between targets costs you the sub-1:00.',
+    done: `${written} written-memo solves and ${flash} flash rounds today in total`,
+  }),
   gate1: () => ({
     id: 'gate1', type: 'gate1', title: 'Gate: lock your 3BLD memo', min: 5,
     what: 'Look at the story vs palace results and lock the method with the higher success rate (tie: the faster one).',
@@ -157,7 +189,7 @@ export function dayPlan(k, ctx = {}) {
   if (k === COMP.date) { out.kind = 'comp'; out.title = 'Comp day'; return out; }
   if (k > COMP.date) { out.kind = 'after'; out.title = 'After the comp'; return out; }
 
-  const memoGoal = week.n >= 2 ? 'memo under 40 s' : '';
+  const memoGoal = week.n >= 2 ? (ctx.track === 'delusional' ? 'memo under 30 s' : 'memo under 40 s') : '';
   const focus = ctx.focus;
   const memoFocus = focus === 'memo' || focus === 'trace';
   const execFocus = focus === 'exec' || focus === 'parity';
@@ -165,11 +197,24 @@ export function dayPlan(k, ctx = {}) {
   const exec = () => { const b = execFocus && week.n >= 2 ? B.exec(2, 2) : B.exec(); if (execFocus && week.n >= 2) b.min += 10; return b; };
 
   const light = ctx.light || k === '2026-12-24' || k === '2026-12-25';
+  const track = ctx.track;
+  const del = track === 'delusional';
+  // Delusional extras go after a normal day's session (not light days, kick-off, taper or comp day)
+  const extras = (o) => {
+    if (!del || k < '2026-12-13') return o;
+    const main = o.blocks.find((b) => b.id === 'bld3');
+    const ex = o.blocks.find((b) => b.id === 'exec');
+    const mode = main && main.mode !== 'comp' ? main.mode : 'volume';
+    o.blocks.push(B.bld3x(mode, Math.max(DELUSIONAL_VOLUME(k), (main?.attempts || 0) + 4)));
+    if (ex) o.blocks.push(B.execx(ex.written + 1, ex.flash + 2));
+    o.note += ' Delusional track: two extra blocks at the end.';
+    return o;
+  };
   if (k === START) {
     out.kind = 'kickoff';
     out.title = 'Kick-off';
     out.note = 'A short first session so tomorrow starts with everything working.';
-    out.blocks = [B.setup(), B.pairs(k), B.memo(2), B.bld3('warmup', 3)];
+    out.blocks = [B.setup(), B.pairs(k, track), B.memo(2), B.bld3('warmup', 3)];
     return out;
   }
   if (k >= '2026-12-31') {
@@ -178,14 +223,14 @@ export function dayPlan(k, ctx = {}) {
     out.note = k === '2027-01-01'
       ? 'Short and easy. Pack your blindfold and go to bed early: 4BLD starts at 08:00 tomorrow.'
       : 'Short session. Confidence, not volume.';
-    out.blocks = [B.pairs(k), B.memo(2), B.bld3('easy', 5)];
+    out.blocks = [B.pairs(k, track), B.memo(2), B.bld3('easy', 5)];
     return out;
   }
   if (light) {
     out.kind = 'light';
     out.title = k === '2026-12-24' || k === '2026-12-25' ? 'Light day' : 'Light day (your choice)';
     out.note = 'Letter pairs and memo drills only. No load on your wrists, memo still moves forward.';
-    out.blocks = [B.pairs(k), B.memo(3)];
+    out.blocks = [B.pairs(k, track), B.memo(3)];
     return out;
   }
 
@@ -194,28 +239,28 @@ export function dayPlan(k, ctx = {}) {
     if (k === '2026-12-12') {
       out.title += ' · day 1';
       out.note = 'Day 1 job: find your own split. Ten honest attempts, then prove your 4BLD method sighted.';
-      out.blocks = [B.pairs(k), B.memo(3), B.exec(), B.bld3('baseline', 10), B.bld4('sighted')];
+      out.blocks = [B.pairs(k, track), B.memo(3), B.exec(), B.bld3('baseline', 10), B.bld4('sighted')];
       return out;
     }
     const fourDay = ['2026-12-13', '2026-12-15', '2026-12-17'].includes(k);
-    out.blocks = [B.pairs(k), B.memo(3), exec(), B.bld3(ctx.locked || ctx.testDone ? 'volume' : 'test', 4)];
+    out.blocks = [B.pairs(k, track), B.memo(3), exec(), B.bld3(ctx.locked || ctx.testDone ? 'volume' : 'test', 4)];
     if (fourDay) out.blocks.push(B.bld4('full'));
     if (k === '2026-12-18' || (ctx.testDone && !ctx.locked)) out.blocks.push(B.gate1());
     out.note = k === '2026-12-18'
       ? 'Gate day: finish the memo test and lock the winner.'
       : 'The memo test: the attempt block tells you which memo to use each time.';
-    return out;
+    return extras(out);
   }
 
   if (week.n === 2) {
     out.title = `Week 2 · ${week.name}`;
     const stillTesting = !ctx.locked && !ctx.testDone && k <= '2026-12-20';
-    out.blocks = [B.pairs(k), memo(3), exec(), B.bld3(stillTesting ? 'test' : 'volume', 6), B.bld4('full')];
+    out.blocks = [B.pairs(k, track), memo(3), exec(), B.bld3(stillTesting ? 'test' : 'volume', 6), B.bld4('full')];
     if (ctx.testDone && !ctx.locked) out.blocks.push(B.gate1());
     out.note = stillTesting
       ? 'Gate 1 is still open: the first two days of this week finish the memo test.'
       : k === '2026-12-23' ? 'Aim: your first 4BLD success today.' : 'Full session, 4BLD every day.';
-    return out;
+    return extras(out);
   }
 
   // week 3: comp simulation. Both BLD events go first, cold, like the comp (4BLD is the day's first event).
@@ -224,9 +269,9 @@ export function dayPlan(k, ctx = {}) {
   out.note = k === '2026-12-30'
     ? 'No new letter pairs from today: review only.'
     : 'Do the two BLD blocks first, before any drills: the comp gives you no warm-up.';
-  out.blocks = [B.bld4('limit'), B.bld3('comp', 5), B.pairs(k), memo(3), exec()];
+  out.blocks = [B.bld4('limit'), B.bld3('comp', 5), B.pairs(k, track), memo(3), exec()];
   if (ctx.testDone && !ctx.locked) out.blocks.push(B.gate1());
-  return out;
+  return extras(out);
 }
 
 // The goal ladder from the plan doc.

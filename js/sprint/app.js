@@ -3,7 +3,7 @@
 
 import {
   dayPlan, DAYS, START, END, COMP, WEEKS, GATES, GOALS, LEVELS, RULES, COMP_DAY, CAUSES, MEMO_METHODS,
-  fmtDay, weekOf, daysBetween, causeLabel, setsTargetBy, weekdayOf,
+  fmtDay, weekOf, daysBetween, causeLabel, setsTargetBy, weekdayOf, CHECKPOINTS, TRACKS,
 } from './plan.js';
 import * as D from './data.js';
 import { mountPairs } from './w-pairs.js';
@@ -26,7 +26,7 @@ let clockT = 0; // when the open block's clock last ticked
 
 const ctxFor = (k) => {
   const t = D.memoTest();
-  return { light: D.day(k).light, locked: D.S.locked, testDone: t.done, focus: D.focusFor(k) };
+  return { light: D.day(k).light, locked: D.S.locked, testDone: t.done, focus: D.focusFor(k), track: D.S.track };
 };
 const planFor = (k) => dayPlan(k, ctxFor(k));
 
@@ -337,7 +337,7 @@ function renderSide() {
       <div><b>${secs(avg(memos))}</b><span>memo avg</span></div>
       <div><b>${secs(avg(execs))}</b><span>exec avg (successes)</span></div>
       <div><b>${a4.filter(D.isOk).length}/${a4.length}</b><span>4BLD successes</span></div>
-      <div><b>${pp.learnedCount}/${pp.list.length}</b><span>pair sets · plan ${Math.min(setsTargetBy(K), pp.list.length)} by today</span></div>
+      <div><b>${pp.learnedCount}/${pp.list.length}</b><span>pair sets · plan ${Math.min(setsTargetBy(K, D.S.track), pp.list.length)} by today</span></div>
       <div><b>${secs(avg(mw.map((x) => x.ms)))}</b><span>memo drill avg (last 10)</span></div>
       <div><b>${D.S.locked ? esc(D.S.locked === 'story' ? 'Story' : 'Palace') : '—'}</b><span>3BLD memo method</span></div>
     </div>`;
@@ -346,15 +346,29 @@ function renderSide() {
   $('gates').innerHTML = `<div class="card-title">Gates</div>${GATES.map((g) => {
     const s = D.gateStatus(g.id, K);
     return `<div class="gate ${s.state}"><span class="gate-d">◆</span><div><b>${esc(fmtDay(g.date, false))} · ${esc(g.title)}</b><small>${esc(s.text)}${g.aim && s.state !== 'passed' ? ` · aim ${esc(fmtDay(g.aim, false))}` : ''}</small></div></div>`;
-  }).join('')}`;
+  }).join('')}${D.delusional() ? checkpointsHtml() : ''}`;
 
   // goal ladder
   const gs = D.goalStatus();
-  $('goals').innerHTML = `<div class="card-title">Goal ladder</div><table class="ladder"><thead><tr><th></th>${LEVELS.map((l) => `<th>${l}</th>`).join('')}</tr></thead><tbody>
+  const del = D.delusional();
+  $('goals').innerHTML = `<div class="card-title">Goal ladder</div>
+    <div class="track-row"><span class="lbl">Track</span>
+      <div class="track-sw" role="radiogroup" aria-label="Track">${Object.entries(TRACKS).map(([id, l]) => `<button type="button" role="radio" aria-checked="${D.S.track === id}" class="${D.S.track === id ? 'on' : ''}${id === 'delusional' ? ' del' : ''}" data-act="track" data-v="${id}">${l}</button>`).join('')}</div></div>
+    <p class="hint">${del ? 'Delusional: 8–12 3BLD attempts a day, extra speed drills, all letter pairs by 24 Dec, and checkpoints that tell you honestly when a goal is off.' : 'Standard aims at Solid and Stretch. Switch to Delusional for more daily volume and hard checkpoints.'}</p><table class="ladder"><thead><tr><th></th>${LEVELS.map((l) => `<th>${l}</th>`).join('')}</tr></thead><tbody>
     ${GOALS.map((g) => `<tr><th>${esc(g.label)}<small>${esc(gs[g.id].now)}</small></th>${g.levels.map((l, i) => `<td class="${gs[g.id].hit[i] ? 'hit' : ''}">${gs[g.id].hit[i] ? '✓ ' : ''}${esc(l)}</td>`).join('')}</tr>`).join('')}
   </tbody></table>`;
 
   renderLog();
+}
+
+function checkpointsHtml() {
+  const missed3 = CHECKPOINTS.some((c) => c.ev === '333bf' && D.checkpointStatus(c.id, K).state === 'missed');
+  const missed4 = D.checkpointStatus('d4', K).state === 'missed';
+  return `<div class="cp-head">Delusional checkpoints</div>${CHECKPOINTS.map((c) => {
+    const s = D.checkpointStatus(c.id, K);
+    return `<div class="gate ${s.state}"><span class="gate-d">◆</span><div><b>${esc(fmtDay(c.date, false))} · ${esc(c.title)}</b>
+      <ul class="cp-list">${c.need.map((n, i) => `<li class="${s.checks[i][0] ? 'ok' : ''}">${s.checks[i][0] ? '✓' : '○'} ${esc(n)} <span class="dim">· ${esc(s.checks[i][1])}</span></li>`).join('')}</ul></div></div>`;
+  }).join('')}${missed3 || missed4 ? `<p class="cp-off">${missed3 ? 'A 3BLD checkpoint was missed: the sub-1:00 is off. Aim for Stretch now and protect your success rate. ' : ''}${missed4 ? 'The 4BLD checkpoint was missed: a finished, successful comp attempt is the real goal now.' : ''}</p>` : ''}`;
 }
 
 function renderLog() {
@@ -403,6 +417,17 @@ onAct(document.body, {
   markdone: () => { tickClock(true); const r = rec(K, activeId); r.done = true; r.manual = true; D.save(); const nx = nextOpen(planFor(K), activeId); activeId = nx ? nx.id : null; renderSession(); renderHero(); },
   gonext: () => { tickClock(true); const nx = nextOpen(planFor(K), activeId); activeId = nx ? nx.id : null; renderSession(); },
   gosummary: () => { tickClock(true); activeId = null; const p = planFor(K); $('blockPanel').innerHTML = finishedHtml(p); if (widget) { widget.destroy(); widget = null; mountedFor = ''; } renderSteps(); },
+  track: (b) => {
+    const v = b.dataset.v;
+    if (v === D.S.track) return;
+    if (widget?.busy?.()) { toast('Finish or cancel the current attempt first'); return; }
+    if (v === 'delusional' && !confirm('Go Delusional?\n\n• 8 3BLD attempts a day (12 from 16 Dec) instead of 4–6\n• An extra speed-drill block\n• Two letter-pair sets most days, all 24 by 24 Dec\n• Checkpoints on 18, 20, 25 and 30 Dec\n\nYou can switch back any time; nothing you logged is lost.')) return;
+    tickClock(true);
+    D.setTrack(v);
+    activeId = null;
+    renderAll();
+    toast(v === 'delusional' ? 'Delusional track on. The extras come after the normal blocks.' : 'Back on the Standard track');
+  },
   light: () => { const d = D.day(K); d.light = !d.light; D.save(); activeId = null; renderAll(); },
   stop: () => { if (widget?.busy?.()) { toast('Finish or cancel the current attempt first'); return; } tickClock(true); D.day(K).stopped = true; D.save(); renderAll(); },
   resume: () => { D.day(K).stopped = false; D.save(); renderAll(); },

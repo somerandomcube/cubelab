@@ -12,7 +12,7 @@ import { store, createSession, addSolve, deleteSolve, updateSolve, save as saveT
 import { getWord, letters, allPairs } from '../pairs/store.js';
 import { LEARNED } from '../pairs/train.js';
 import {
-  dayKey, fmtDay, START, END, COMP, setsTargetBy, LAST_NEW_SET_DAY, NEW_SETS, TEST_N, WEEKS, weekOf, CAUSES, testMethodFor, causeLabel,
+  dayKey, fmtDay, START, END, COMP, setsTargetBy, setsOn, LAST_NEW_SET_DAY, TEST_N, CHECKPOINTS, WEEKS, weekOf, CAUSES, testMethodFor, causeLabel,
 } from './plan.js';
 
 const KEY = 'cubelab.sprint.v1';
@@ -21,7 +21,7 @@ const PT_SET = 'cubelab.pairtrain.v1';
 
 const blank = () => ({
   v: 1, days: {}, setup: {}, locked: null, lockedOn: null, learnedOn: {},
-  memo: [], exec: [], flash: {}, comp: { bld3: [], bld4: [] }, pools: 'corners',
+  memo: [], exec: [], flash: {}, comp: { bld3: [], bld4: [] }, pools: 'corners', track: 'standard', trackOn: null,
 });
 
 function load() {
@@ -197,8 +197,8 @@ export function sets(k = today()) {
 export function pairPlan(k = today()) {
   const list = sets(k);
   const learnedBefore = list.filter((s) => S.learnedOn[s.letter] && S.learnedOn[s.letter] < k);
-  const target = setsTargetBy(k);
-  const scheduled = NEW_SETS[k] || 0;
+  const target = setsTargetBy(k, S.track);
+  const scheduled = setsOn(k, S.track);
   const behind = Math.max(0, target - learnedBefore.length);
   const extra = day(k).extraSets || 0;
   const want = k <= LAST_NEW_SET_DAY ? Math.min(Math.max(scheduled ? 1 : 0, Math.min(2, behind)), 2) + extra : extra;
@@ -259,6 +259,36 @@ export function gateStatus(id, k = today()) {
   const ok3 = c.bld3.some((a) => a && a.ok), fin4 = c.bld4.some((a) => a && a.ms);
   if (ok3 || fin4) return { state: ok3 && fin4 ? 'passed' : 'open', text: `${ok3 ? '3BLD success' : '3BLD —'} · ${fin4 ? '4BLD finished' : '4BLD —'}` };
   return { state: k > COMP.date ? 'missed' : 'open', text: 'Sat 2 Jan' };
+}
+
+// ------------------------------------------------------------------ the Delusional track
+
+export function setTrack(t) { S.track = t; S.trackOn = today(); save(); }
+export const delusional = () => S.track === 'delusional';
+
+// A checkpoint counts only with what you'd done by the end of its day.
+export function checkpointStatus(id, k = today()) {
+  const cp = CHECKPOINTS.find((c) => c.id === id);
+  const by = k < cp.date ? k : cp.date;
+  const a3 = real(attempts('333bf')).filter((x) => x.bld.day <= by);
+  const ok3 = a3.filter(isOk).map(effMs);
+  const last20 = a3.slice(-20);
+  const rate = last20.length ? last20.filter(isOk).length / last20.length : 0;
+  const under = (ms) => ok3.some((t) => t < ms);
+  const best = ok3.length ? fmt(Math.min(...ok3)) : null;
+  let checks;
+  if (id === 'd1') checks = [[under(120000), best ? `best ${best}` : 'no success yet'], [last20.length >= 10 && rate >= 0.4, `${Math.round(rate * 100)}% of ${last20.length}`], [!!(S.locked && S.lockedOn && S.lockedOn <= by), S.locked ? 'locked' : 'not locked']];
+  else if (id === 'd2') {
+    const list = sets(k).filter((x) => x.total);
+    const n = list.filter((x) => S.learnedOn[x.letter] && S.learnedOn[x.letter] <= by).length;
+    checks = [[under(80000), best ? `best ${best}` : 'no success yet'], [last20.length >= 20 && rate >= 0.5, `${Math.round(rate * 100)}% of ${last20.length}`], [list.length > 0 && n === list.length, `${n}/${list.length} sets`]];
+  } else if (id === 'd3') checks = [[under(65000), best ? `best ${best}` : 'no success yet']];
+  else {
+    const ok4 = real(attempts('444bf')).filter((x) => x.bld.day <= by && isOk(x));
+    checks = [[ok4.length > 0, ok4.length ? `first on ${fmtDay(ok4[0].bld.day, false)}` : 'no success yet']];
+  }
+  const all = checks.every((c) => c[0]);
+  return { state: all ? 'passed' : k > cp.date ? 'missed' : 'open', checks };
 }
 
 // goal ladder: for each goal, which levels are reached, plus a short "now" line
