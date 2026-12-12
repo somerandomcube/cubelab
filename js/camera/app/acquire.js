@@ -18,22 +18,42 @@ export const newAcquireState = () => ({ last: null, gotOk: false, lastScan: -Inf
 export const LOCAL_MS = 1500;
 
 /** Sets fe.box if the cube is found. Returns 'colour' | 'scan' | null. Call when !fe.box || fe.idle > 2;
- *  set state.gotOk = true, state.lastBox and state.lastOkT = t whenever a frame is tracked. */
-export async function acquire(fe, img, cam, state, t = performance.now()) {
-  const cands = [];
+ *  set state.gotOk = true, state.lastBox and state.lastOkT = t whenever a frame is tracked.
+ *  maxRuns: network runs allowed per call (per frame). The search used to judge every candidate box in one
+ *  frame (10–16 runs, ~0.4 s in Live on 12 Dec: every one of the 0.3–0.6 s stalls in the bug reports came
+ *  with a lost cube). With a finite maxRuns the candidates are queued and judged over the next frames
+ *  (most likely first: where the cube was), and the best one wins once all are judged. */
+export async function acquire(fe, img, cam, state, t = performance.now(), { maxRuns = Infinity } = {}) {
   const recent = state.lastBox && t - state.lastOkT < LOCAL_MS;
-  const near = (c) => !recent || Math.hypot(c.cx - state.lastBox.cx, c.cy - state.lastBox.cy) < 1.5 * state.lastBox.size;
-  if (!state.scanOnly) {
-    const z0 = cam.twc[2];
-    for (const k of [0.5, 0.7, 1, 1.4, 2]) {
-      const w = findCubeWindow(img, fe.colour, cam, z0 * k);
-      if (w) for (const f of [1.6, 2.4]) { const c = { cx: w.u, cy: w.v, size: w.size * f }; if (near(c)) cands.push(c); }
-    }
-  }
-  if (state.lastBox) for (const f of [0.7, 1, 1.5]) cands.push({ ...state.lastBox, size: state.lastBox.size * f });
   const half = Math.min(img.width, img.height) * 0.6;
   const prefer = recent ? null : (r) => 1 - 0.6 * Math.min(1, Math.hypot(r.cx - cam.cx, r.cy - cam.cy) / half);
-  const best = cands.length ? await fe.bestBox(img, cands, prefer) : null;
+  if (!state.queue || t - state.queueT > 600 || t < state.queueT) {
+    const cands = [];
+    if (state.lastBox) for (const f of maxRuns === Infinity ? [0.7, 1, 1.5] : [1, 0.7, 1.5]) cands.push({ ...state.lastBox, size: state.lastBox.size * f });
+    const near = (c) => !recent || Math.hypot(c.cx - state.lastBox.cx, c.cy - state.lastBox.cy) < 1.5 * state.lastBox.size;
+    if (!state.scanOnly) {
+      const z0 = cam.twc[2];
+      for (const k of [0.5, 0.7, 1, 1.4, 2]) {
+        const w = findCubeWindow(img, fe.colour, cam, z0 * k);
+        if (w) for (const f of [1.6, 2.4]) { const c = { cx: w.u, cy: w.v, size: w.size * f }; if (near(c)) cands.push(c); }
+      }
+    }
+    // the old order (colour windows first, then the last box) when everything is judged at once
+    if (maxRuns === Infinity && state.lastBox) cands.push(...cands.splice(0, 3));
+    state.queue = cands; state.queueT = t; state.queueBest = null;
+  }
+  let runs = 0;
+  while (state.queue.length && runs < maxRuns) {
+    const b = state.queue.shift();
+    if (!(b.size > 16)) continue;
+    const r = await fe.scoreBox(img, b);
+    runs++;
+    if (r && prefer) r.score *= prefer(r);
+    if (r && (!state.queueBest || r.score > state.queueBest.score)) state.queueBest = r;
+  }
+  if (state.queue.length) return null;   // judged over the next frames
+  const best = state.queueBest;
+  state.queue = null; state.queueBest = null;
   if (best) {
     fe.setBox(best.box.cx, best.box.cy, best.box.size); fe.idle = 0;   // the very box the network judged best
     state.last = 'colour'; state.gotOk = false;

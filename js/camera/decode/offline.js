@@ -8,17 +8,8 @@
 // Moves the backward pass never saw get a fixed penalty instead of being dropped.
 
 import * as C from '../cube/cube.js';
-import { BeamDecoder, MOVES, BRIDGE_DEFAULT } from './beam.js';
+import { BeamDecoder, MOVES, BRIDGE_DEFAULT, hashState } from './beam.js';
 import { bridgeSearch, disagreement } from './bridge.js';
-
-function hashState(s) { // must match beam.js
-  let h1 = 0x811c9dc5 | 0, h2 = 0x9e3779b1 | 0;
-  for (let i = 0; i < 54; i++) {
-    h1 = Math.imul(h1 ^ s[i], 0x01000193);
-    h2 = Math.imul(h2 ^ (s[i] + i * 7), 0x85ebca6b);
-  }
-  return (h1 >>> 0) * 2097152 + ((h2 >>> 11) & 0x1fffff);
-}
 
 /**
  * @param observations array of decoder observations (as fed to BeamDecoder.step)

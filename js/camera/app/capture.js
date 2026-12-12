@@ -6,7 +6,7 @@ export class Capture {
   constructor(video) {
     this.video = video;
     this.stream = null; this.track = null;
-    this.times = []; this.dropped = 0; this.delivered = 0;
+    this.times = []; this.dropped = 0; this.delivered = 0; this.camFrames = 0;
     this.running = false; this.busy = false;
     this.exposure = 'unknown';
   }
@@ -42,7 +42,7 @@ export class Capture {
         this.exposure = 'set short (manual)';
       } catch { this.exposure = 'available, but refused'; }
     }
-    this.times = []; this.dropped = 0; this.delivered = 0;
+    this.times = []; this.dropped = 0; this.delivered = 0; this.camFrames = 0;
     this.diffs = []; this.thumbPrev = null; this.thumbT = 0;
     try { if (this.track.label) localStorage.setItem('cubelab.camera.device', this.track.label); } catch { /* ignore */ }
     this._tick();
@@ -86,6 +86,7 @@ export class Capture {
     v.requestVideoFrameCallback((now, md) => {
       const t = md.captureTime ?? md.expectedDisplayTime ?? now;
       this.times.push(t); if (this.times.length > 120) this.times.shift();
+      this.camFrames++;
       try { this._thumb(now); } catch { /* ignore */ }
       if (this.running) this._deliver(t);
       this._tick();
@@ -110,11 +111,13 @@ export class Capture {
     this.busy = true;
     try {
       const { ctx, aw, ah } = this;
+      const g0 = performance.now();
       ctx.setTransform(this.flip ? -1 : 1, 0, 0, 1, this.flip ? aw : 0, 0);
       ctx.drawImage(this.video, 0, 0, aw, ah);
       if (this.onCanvas) this.onCanvas(this.canvas, t);   // the recorder gets exactly the analysed frame
       if (this.recordOnly) { this.delivered++; return; }  // training drills: every camera frame, no analysis
       const img = ctx.getImageData(0, 0, aw, ah);
+      this.lastGrabMs = performance.now() - g0;
       this.delivered++;
       await this.onFrame(img, t);
     } finally { this.busy = false; }

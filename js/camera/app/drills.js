@@ -27,13 +27,26 @@ const $ = (s) => document.querySelector(s);
 export function initDrills(st) {
   const dr = { rec: null, tracker: null, drill: null, saved: 0, t0: null };
   st.drills = dr;
-  $('#drillList').innerHTML = DRILLS.map((d) => `<button class="btn drill" data-id="${d.id}"><span class="mono">(${d.name}) ×6</span></button>`).join('');
+  $('#drillList').innerHTML = DRILLS.map((d) => `<button class="btn drill" data-id="${d.id}"><span class="mono">(${d.name}) ×6</span></button>`).join('') +
+    '<button class="btn drill" data-id="custom"><span>Your own moves…</span></button>';
+  // custom: any exact move sequence you type or paste (a PLL attack with your algs, a scramble and its
+  // inverse, an OLL run) — the truth is what you wrote, so do exactly that, from solved
+  const customDrill = () => {
+    const text = $('#drillCustom').value.trim();
+    let moves = null;
+    try { moves = text ? C.parseAlg(text).map((m) => C.formatMove(m.face, m.amount)) : null; } catch { moves = null; }
+    return moves && moves.length ? { id: 'custom', name: text, alg: text, moves } : null;
+  };
   const select = (id) => {
-    dr.drill = DRILLS.find((d) => d.id === id);
+    dr.custom = id === 'custom';
+    dr.drill = dr.custom ? customDrill() : DRILLS.find((d) => d.id === id);
+    $('#drillCustomRow').classList.toggle('hidden', !dr.custom);
     document.querySelectorAll('#drillList .drill').forEach((b) => b.classList.toggle('active', b.dataset.id === id));
-    $('#drillNow').textContent = dr.drill ? `(${dr.drill.name}) ×6 — from solved, white top, green front` : '';
+    $('#drillNow').textContent = dr.custom ? (dr.drill ? `${dr.drill.moves.length} moves — from solved, white top, green front` : ($('#drillCustom').value.trim() ? 'can’t read those moves' : 'type or paste your moves'))
+      : dr.drill ? `(${dr.drill.name}) ×6 — from solved, white top, green front` : '';
     $('#btnDrill').disabled = !dr.drill;
   };
+  $('#drillCustom').addEventListener('input', () => { if (dr.custom && !dr.rec) select('custom'); });
   document.querySelectorAll('#drillList .drill').forEach((b) => { b.onclick = () => { if (!dr.rec) select(b.dataset.id); }; });
   select(DRILLS[0].id);
   initModelChoice(st);
@@ -76,7 +89,7 @@ export function initDrills(st) {
     const d = dr.drill, cal = dr.cal;
     const when = new Date().toISOString();
     const json = {
-      kind: 'camera-cube-drill', v: 2, when, drill: d.id, alg: d.alg, scramble: '', truth: d.moves,
+      kind: 'camera-cube-drill', v: 2, when, drill: d.id, alg: d.alg, scramble: '', truth: d.moves, note: $('#drillNote').value.trim(),
       frames: clip ? clip.frames : 0, dropped: clip ? clip.dropped : 0,
       fps: st.cap.fps(), size: [st.cap.aw, st.cap.ah], src: st.cap.settings(), flip: st.flip, placement: cal.placement,
       pose: { Rwc: cal.Rwc, z0: cal.z0 }, fovY: cal.fovY, colour: colourModelToJSON(cal.colour),

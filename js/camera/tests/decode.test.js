@@ -1,6 +1,6 @@
 import { test, assert, eq, near, rng } from './harness.js';
 import * as C from '../cube/cube.js';
-import { BeamDecoder, logTable, scaleForMisread, ADAPT_DEFAULT } from '../decode/beam.js';
+import { BeamDecoder, logTable, scaleForMisread, ADAPT_DEFAULT, hashState } from '../decode/beam.js';
 
 test('decode: evidence weight follows the misread rate (clean → 1, noisy → 0.15, linear between)', () => {
   eq(scaleForMisread(0), 1);
@@ -61,3 +61,34 @@ for (const [name, startRate] of [['clean', 0], ['noisy (~20% misread, 5-frame ru
     assert(rate === 0 || rate > 0.12, `test stream should be noisy, got ${rate}`);
   });
 }
+
+// The fast step (incremental keys, one score per distinct state) must give exactly what the plain
+// reference step gives: same hypotheses, same scores, same order, same paths — with the plan prior,
+// the multi-move bridge and an offline-style rank function.
+function sameBeams(a, b, label) {
+  eq(a.hyps.length, b.hyps.length, label + ' beam size');
+  for (let i = 0; i < a.hyps.length; i++) {
+    const x = a.hyps[i], y = b.hyps[i];
+    if (x.key !== y.key || x.score !== y.score || x.start !== y.start) throw new Error(`${label}: hypothesis ${i} differs (${x.score} vs ${y.score})`);
+    const px = BeamDecoder.path(x.hist).map((n) => C.formatMove(n.face, n.amount) + '@' + n.t).join(' ');
+    const py = BeamDecoder.path(y.hist).map((n) => C.formatMove(n.face, n.amount) + '@' + n.t).join(' ');
+    if (px !== py) throw new Error(`${label}: path ${i} differs: ${px} | ${py}`);
+  }
+}
+test('decode: fast step = reference step (noisy stream, plan prior, bridge, rank)', () => {
+  const alg = "R U R' U' F R F' U2 R' D R D' L' B2";
+  for (const variant of ['plain', 'plan', 'rank', 'holes']) {
+    let { obs } = stream(alg, { startRate: 0.05, seed: 11 });
+    if (variant === 'holes') obs = obs.filter((o, i) => i % 23 > 15 || i < 120);   // frame holes: the bridge has work
+    const mk = () => new BeamDecoder({ start: C.allOrientations ? C.solved() : C.solved(), beam: 120, adapt: true });
+    const a = mk(), b = mk();
+    if (variant === 'plan') {
+      const keys = new Set(); let s = C.solved();
+      for (const m of C.parseAlg(alg)) { s = C.apply(s, m.face, m.amount); keys.add(hashState(s)); }
+      a.setPlan(keys); b.setPlan(keys);
+    }
+    const rank = variant === 'rank' ? (h) => h.score + ((h.key % 7) - 3) * 0.5 : null;
+    for (const o of obs) { a.step(o, rank); b._stepRef(o, rank); }
+    sameBeams(a, b, variant);
+  }
+});

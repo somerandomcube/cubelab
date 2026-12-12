@@ -32,6 +32,11 @@ const verdict = (el, items) => { el.innerHTML = items.map(([cls, html]) => `<div
 export function initLive(st) {
   const lv = { tracker: null, guide: null, phase: 'off', player: null, lastUi: 0, lastCube: '', solvedChk: [], t0: null };
   st.live = lv;
+  // One canvas hook feeds both recorders (the bug report's and the solve's replay clip). They used to
+  // replace each other's hook, so a bug report lost its video from the moment a solve started (5 of the
+  // 6 reports of 12 Dec 2026 have no video of the solve).
+  const sink = (canvas, t) => { if (lv.dbg && lv.dbg.rec) lv.dbg.rec.add(canvas, t); if (lv.rec) lv.rec.add(canvas, t); };
+  const hook = () => { st.cap.onCanvas = lv.rec || (lv.dbg && lv.dbg.rec) ? sink : null; };
   // one clock for key events, camera frames and the display (all on the performance.now() timeline);
   // replaceable so tests can run the timer on rendered frames' time
   lv.now = () => performance.now();
@@ -116,7 +121,7 @@ export function initLive(st) {
   }
 
   async function frame(img, t) {
-    const tr = lv.tracker;
+    const tr = lv.tracker, fStart = performance.now();
     // camera frames during the solve: rate and the longest stall (a phone app over Wi-Fi can stop
     // sending for over a second; turns inside a stall are only filled in from the frames around it)
     if (lv.phase === 'solving' && lv.cam) {
@@ -126,6 +131,7 @@ export function initLive(st) {
       c.last = t; c.n++;
     }
     const { obs, ok, nCorr, rms } = await tr.frame(img, t);
+    lv.trMs = performance.now() - fStart;
     if (lv.dbg) logDebugFrame(t, obs, ok, nCorr, rms);
     // is the cube well placed in the picture? (a warning on the video when it isn't)
     if (lv.framing) {
@@ -172,6 +178,7 @@ export function initLive(st) {
       }
     }
     if (t - lv.lastUi > 120) { lv.lastUi = t; render(t); }
+    lv.frameMs = performance.now() - fStart;   // this frame's whole time in the page (logged with the next one)
   }
 
   function render(t) {
@@ -310,7 +317,7 @@ export function initLive(st) {
     if (!lv.attempt || lv.phase === 'solving' || lv.phase === 'done') return;
     const restore = lv.attempt.tracking;   // cancelled during inspection: tracking already restarted
     lv.tracker.recording = false;
-    if (lv.rec) { lv.rec.cancel(); lv.rec = null; st.cap.onCanvas = null; }
+    if (lv.rec) { lv.rec.cancel(); lv.rec = null; hook(); }
     lv.attempt = null;
     setPhase(lv.guide ? (restore ? 'ready' : lv.phase === 'inspection' ? 'ready' : lv.phase) : 'free');
   }
@@ -364,9 +371,9 @@ export function initLive(st) {
     }
     if (!recordingSupported()) { verdict($('#liveMsg'), [['bad', 'This browser can’t record video (no WebCodecs encoder).']]); return; }
     const rec = new ClipRecorder({ width: st.cap.aw, height: st.cap.ah });
-    lv.dbg = { rec, frames: [], t0: lv.now(), when: new Date().toISOString() };
-    st.cap.onCanvas = (canvas, t) => { if (lv.dbg && lv.dbg.rec === rec) rec.add(canvas, t); };
-    rec.start().catch((e) => { verdict($('#liveMsg'), [['bad', 'Recording failed: ' + e.message]]); lv.dbg = null; st.cap.onCanvas = null; });
+    lv.dbg = { rec, frames: [], t0: lv.now(), when: new Date().toISOString(), cam0: st.cap.camFrames || 0, del0: st.cap.delivered, drop0: st.cap.dropped };
+    hook();
+    rec.start().catch((e) => { verdict($('#liveMsg'), [['bad', 'Recording failed: ' + e.message]]); lv.dbg = null; hook(); });
     $('#btnLiveDebug').textContent = '■ Stop and save';
     verdict($('#liveMsg'), [['ok', 'Recording (up to 60 s): do what goes wrong, then press Stop and save.']]);
   }
@@ -378,12 +385,14 @@ export function initLive(st) {
       Rw: r3(o.Rw), S: o.S || null, rotated: !!o.rotated, suspect: !!o.suspect, nVis: o.nVis || 0,
       v: Array.from(o.vis || []), P: Array.from(o.vis || []).map((j) => Array.from(o.P ? o.P.slice(j * 6, j * 6 + 6) : [], (x) => +x.toFixed(3))),
       e: +(o.pEvent || 0).toFixed(3), a: o.axisP ? r3(o.axisP) : null, rP: +(o.rotP || 0).toFixed(3),
-      moves: tr.movesText(), state: C.toFaceletString(tr.state()), shown: v ? C.toFaceletString(v.final || v.shown) : null });
+      moves: tr.movesText(), state: C.toFaceletString(tr.state()), shown: v ? C.toFaceletString(v.final || v.shown) : null,
+      // ms: grabbing the camera frame, the tracker, the previous frame's whole time in the page (tracker + UI)
+      ms: [+(st.cap.lastGrabMs || 0).toFixed(1), +(lv.trMs || 0).toFixed(1), +(lv.frameMs || 0).toFixed(1)] });
     if (t - d.t0 > 60000) finishDebug();
   }
   async function finishDebug() {
     const d = lv.dbg; if (!d) return;
-    lv.dbg = null; st.cap.onCanvas = null;
+    lv.dbg = null; hook();
     $('#btnLiveDebug').textContent = '● Record for a bug report';
     let clip = null;
     try { clip = await d.rec.stop(); } catch { clip = null; }
@@ -392,6 +401,9 @@ export function initLive(st) {
       src: st.cap.settings(), flip: st.flip, model: st.fe && st.fe.o.modelUrl, view: lv.view3d ? { stats: lv.view3d.stats, view: lv.view3d.view } : null,
       calibration: cal && { placement: cal.placement, Rwc: cal.Rwc, z0: cal.z0, fovY: cal.fovY, width: cal.width, height: cal.height, srcWidth: cal.srcWidth, srcHeight: cal.srcHeight },
       colour: cal && cal.colour ? colourModelToJSON(cal.colour) : null, misread: lv.tracker.misread().eps,
+      // where the time goes on this computer and browser: camera frames vs analysed ones, tracker stages
+      perf: { ua: navigator.userAgent, ep: st.ep || null, camFrames: st.cap.camFrames - d.cam0, analysed: st.cap.delivered - d.del0, dropped: st.cap.dropped - d.drop0,
+        tracker: { ...lv.tracker.prof }, frontEnd: st.fe && st.fe.prof ? { ...st.fe.prof } : null },
       clipT0: clip ? clip.t0 : null, frames: d.frames };
     const stamp = d.when.slice(0, 19).replace(/[:T]/g, '-');
     const dl = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
@@ -404,12 +416,12 @@ export function initLive(st) {
     if (!recordingSupported()) { lv.clipNote = 'no replay clip: this browser has no WebCodecs video encoder'; return; }
     const rec = new ClipRecorder({ width: st.cap.aw, height: st.cap.ah });
     lv.rec = rec;
-    st.cap.onCanvas = (canvas, t) => { if (lv.rec === rec) rec.add(canvas, t); };
-    rec.start().catch((e) => { lv.clipNote = 'no replay clip: ' + e.message; if (lv.rec === rec) lv.rec = null; });
+    hook();
+    rec.start().catch((e) => { lv.clipNote = 'no replay clip: ' + e.message; if (lv.rec === rec) lv.rec = null; hook(); });
   }
   async function saveClip(ls) {
     const rec = lv.rec;
-    lv.rec = null; st.cap.onCanvas = null;
+    lv.rec = null; hook();
     if (!rec || !ls.id) return;
     try {
       const clip = await rec.stop();

@@ -127,6 +127,12 @@ export function apply(state, name, amount = 1) {
   return out;
 }
 
+/** The gather table of `amount` quarter turns of a move (out[j] = state[g[j]]), or null for no change. */
+export function gather(name, amount = 1) {
+  const q = ((amount % 4) + 4) % 4;
+  return q ? GATHER[name][q] : null;
+}
+
 /** In-place variant used by hot loops: writes into `out` (must not alias `state`). */
 export function applyInto(out, state, name, amount = 1) {
   const q = ((amount % 4) + 4) % 4;

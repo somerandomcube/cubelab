@@ -77,7 +77,7 @@ export class FrontEndB {
   constructor(cam, colour, opts = {}) {
     this.cam = cam; this.colour = colour;
     // boxScale: crop = cube bbox × boxScale (training crops have the cube filling 30–75%)
-    this.o = { modelUrl: new URL('../../../models/camera/b_seg.onnx', import.meta.url).href, minPix: 6, ep: 'auto', boxScale: 1.6, ...opts };
+    this.o = { modelUrl: new URL('../../../models/camera/b_seg_fast.onnx', import.meta.url).href, minPix: 6, ep: 'auto', boxScale: 1.6, ...opts };
     this.box = null;      // { cx, cy, size } in image pixels
     this.prevPose = null;
     this.moving = null;   // { layer: [axis, l], frames, t0 }
@@ -181,12 +181,12 @@ export class FrontEndB {
     const map = this._crop(img);
     this.box = saved;
     const out = await this.session.run({ image: new this.ort.Tensor('float32', this.input, [1, 3, IN, IN]) });
-    const probs = out.probs.data;
+    const pk = out.packed ? out.packed.data : null, probs = pk ? null : out.probs.data;
     let stick = 0, minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
     const slots = new Set();
     for (let p = 0; p < N; p++) {
-      let c = 0, bp = probs[p];
-      for (let k = 1; k < NCLS; k++) { const v = probs[k * N + p]; if (v > bp) { bp = v; c = k; } }
+      let c = 0, bp;
+      if (pk) { c = pk[p]; bp = pk[N + p]; } else { bp = probs[p]; for (let k = 1; k < NCLS; k++) { const v = probs[k * N + p]; if (v > bp) { bp = v; c = k; } } }
       if (c < 3 || bp < 0.5) continue;      // sticker pixels only: they define the cube's extent
       const x = map.x0 + ((p % OUT) + 0.5) * map.k, y = map.y0 + (((p / OUT) | 0) + 0.5) * map.k;
       minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y);
@@ -237,13 +237,27 @@ export class FrontEndB {
 
   async process(img, t) {
     if (!this.box) return { ok: false, t };
+    const P = (this.prof ||= { n: 0, crop: 0, net: 0, post: 0, resolve: 0, pnp: 0, reads: 0 }), now = () => performance.now();
+    let a = now();
     const map = this._crop(img);
+    P.crop += now() - a; a = now();
     const feeds = { image: new this.ort.Tensor('float32', this.input, [1, 3, IN, IN]) };
     const out = await this.session.run(feeds);
-    const probs = out.probs.data, mov = out.moving.data;
-    // networks with a colour head (tools/camera/train_b.py): P(colour) per pixel, 6 × N
-    const colP = out.colour ? out.colour.data : null;
+    P.net += now() - a; P.n++;
+    const aPost = now();
+    try { return this._post(img, t, map, out, P); } finally { P.post += now() - aPost; }
+  }
+
+  _post(img, t, map, out, P) {
+    const now = () => performance.now();
+    let a;
     const N = OUT * OUT;
+    // a 'fast' model (tools/camera/fast_model.py) reads back one packed tensor: winning class, its
+    // probability, P(moving), the 6 colour probabilities; the original reads back all 57 class probabilities
+    const pk = out.packed ? out.packed.data : null;
+    const probs = pk ? null : out.probs.data, mov = pk ? pk.subarray(2 * N, 3 * N) : out.moving.data;
+    // networks with a colour head (tools/camera/train_b.py): P(colour) per pixel, 6 × N
+    const colP = pk ? pk.subarray(3 * N, 9 * N) : out.colour ? out.colour.data : null;
     // per slot accumulation (after the patches below have been checked against one rigid cube)
     const cnt = new Float32Array(54), sx = new Float32Array(54), sy = new Float32Array(54), mv = new Float32Array(54);
     const colSum = colP ? new Float32Array(54 * 6) : null;
@@ -258,8 +272,8 @@ export class FrontEndB {
     this.lastMap = { x0: map.x0, y0: map.y0, k: map.k, box: { ...this.box } };
     this.lastArgmax = argmax; this.lastConf = conf;
     for (let p = 0; p < N; p++) {
-      let best = 0, bp = probs[p];
-      for (let c = 1; c < NCLS; c++) { const v = probs[c * N + p]; if (v > bp) { bp = v; best = c; } }
+      let best = 0, bp;
+      if (pk) { best = pk[p]; bp = pk[N + p]; } else { bp = probs[p]; for (let c = 1; c < NCLS; c++) { const v = probs[c * N + p]; if (v > bp) { bp = v; best = c; } } }
       argmax[p] = best; conf[p] = Math.round(bp * 255);
       if (best === 1 && (p % 7) === 0 && this.handLabs.length < 3000) { // skin samples for calibration
         const hx = map.x0 + ((p % OUT) + 0.5) * map.k, hy = map.y0 + (((p / OUT) | 0) + 0.5) * map.k;
@@ -297,7 +311,9 @@ export class FrontEndB {
     }
     // one rigid cube: keep the labels if most patches agree with a fit on all of them, else find the
     // fit most patches agree with when each may be read in any of the 7 nearby labellings (ALT)
+    a = now();
     const fixed = this._resolveLabels(blobs, Math.max(maxx - minx, maxy - miny), t);
+    P.resolve += now() - a;
     this.lastRelabelled = fixed.relabelled;
     for (const b of blobs) {
       const sl = b.fix;
@@ -334,7 +350,9 @@ export class FrontEndB {
     const size = Math.min(this.box.size * 1.2, Math.max(this.box.size / 1.2, want));
     this.box = { cx: 0.6 * (minx + maxx) / 2 + 0.4 * this.box.cx, cy: 0.6 * (miny + maxy) / 2 + 0.4 * this.box.cy, size: 0.6 * size + 0.4 * this.box.size };
     this.idle = 0;
+    a = now();
     const pose = this._pnp(corr, (minx + maxx) / 2, (miny + maxy) / 2, Math.max(maxx - minx, maxy - miny));
+    P.pnp += now() - a;
     // moving layer → events
     const events = this._motion(mv, cnt, t);
     // colour reads per slot (and the raw mean Lab per slot, for self-calibration)

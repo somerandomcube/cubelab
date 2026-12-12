@@ -5,7 +5,7 @@
 // re-acquires the cube in a "different" but equivalent orientation can't corrupt the reads.
 
 import * as C from '../cube/cube.js';
-import { snap, mul, transpose, angleBetween } from './orient.js';
+import { snap, mul, transpose, angleBetween, ORIENTATIONS } from './orient.js';
 import { logTable } from '../decode/beam.js';
 import { ColourAdapter } from './colouradapt.js';
 import { frameDt, hazard, Hold, REF_DT } from './timebase.js';
@@ -33,7 +33,7 @@ export class Observer {
    *  network has a colour head, else gauss */
   constructor(cam, { idleP = 0.04, hystDeg = 12, maxEventP = 0.6, maxW = 0.97, obsScale = 1, colour = null, adapt = true, rotConfirm = null,
     rotConfirmMs = 50, rotMotion = 0, rotTurnContrast = null, rotWindowMs = 500, rotGapMs = 150, rotLongMs = 700, rotIdleP = 0.04, evidenceGamma = 0, evidenceMax = 3,
-    colourSource = 'auto', lWeight = 1, traceAngles = false } = {}) {
+    colourSource = 'auto', lWeight = 1, traceAngles = false, rotNeedFaces = 0, rotNeedCorr = 0, unreliableTurned = 'keep', relabel = null } = {}) {
     this.cam = cam; this.traceAngles = traceAngles;
     this.adapter = colour && adapt ? new ColourAdapter(colour, { lWeight }) : null;
     this.RwcT = transpose(cam.Rwc);
@@ -43,13 +43,63 @@ export class Observer {
     // rotConfirm (frames, older callers) → a time at ~25 fps
     this.rotHold = new Hold(rotConfirm != null ? rotConfirm * 40 : rotConfirmMs, rotConfirm != null ? Math.min(2, rotConfirm) : 2);
     Object.assign(this, { rotMotion, rotTurnContrast, rotWindowMs, rotGapMs, rotLongMs, rotIdleP, evidenceGamma, evidenceMax });
+    // One-face gate (off with 0). With one face in view the pose is poorly fixed: on the 12 Dec 2026 bug
+    // reports the deviation from the snapped orientation was 13–22° (median) on frames with ≥ 2 faces but
+    // 22–33° with one, and past 45° on 9–22% of one-face frames — and nearly every confirmed rotation
+    // (111 of 114) came with one face or less in view (tools/camera/analyse_reports.py). rotNeedFaces: a frame only takes part in a rotation
+    // decision (starts, confirms or resets the hold) when its reads cover at least this many faces with
+    // ≥ 3 stickers each (and rotNeedCorr pose correspondences); unreliableTurned: what an unreliable frame
+    // that looks turned does with its reads — 'keep' maps them in the kept orientation, 'drop' drops them.
+    Object.assign(this, { rotNeedFaces, rotNeedCorr, unreliableTurned });
+    // Colour relabel (off with null). The slot labels are carried from frame to frame through the
+    // front-end's body frame; on a frame whose pose can't tell (fewer than relabel.faces faces with ≥ 3
+    // reads) a pose error past 45° relabels every slot by 90° (on the 12 Dec drills, seen from the
+    // shoulder, the lone front face was labelled U or R on 8–62% of frames; centres, which never move in
+    // a drill, read wrong under the observer's labels 8–75% of the time). Centres move with the body, so
+    // colours can't see a real rotation, but they do see a wrong label: on such a frame, if another of
+    // the 24 labellings explains the visible CENTRES (by the decoder's current best state) better by
+    // relabel.margin nats, the one of those closest to the measured pose is used. No rotation is
+    // reported: the cube didn't turn, its labels were wrong. Only centres vote by default (otherW 0):
+    // with the other stickers voting too, a decoder that has missed some moves pulls the labels toward
+    // its stale state (12 Dec drill sexy: the evidence for the true moves fell from 137 to 16 nats).
+    // Only after relabel.afterMs of tracked time (the decoder's orientation must have settled first).
+    this.relabel = relabel ? { faces: 2, margin: 1.5, otherW: 0, afterMs: 500, maxW: 0.55, ...relabel } : null;
     this.prevT = null; this.lastOkT = null; this.candGap = 0; this.motionLog = [];
-    this.stats = { rotations: 0, glitches: 0 };
+    this.stats = { rotations: 0, glitches: 0, unreliableTurned: 0, relabels: 0 };
+    this.firstOkT = null;
+  }
+
+  /** The labelling (body → world: one of the 24 relabels of SR) that explains this frame's centre reads
+   *  by the decoder's state clearly better than SR, nearest the measured pose Rw, when the pose can't
+   *  tell; else null. */
+  _relabel(fe, SR, state, Rw) {
+    const o = this.relabel, perFace = [0, 0, 0, 0, 0, 0];
+    for (let k = 0; k < 54; k++) if (fe.reads[k]) perFace[(k / 9) | 0]++;
+    if (perFace.filter((n) => n >= 3).length >= o.faces) return null;
+    const fit = (R) => {
+      const slot = C.slotMap(R);
+      let ll = 0;
+      for (let j = 0; j < 54; j++) {
+        const r = fe.reads[slot[j]];
+        if (!r) continue;
+        const p = r.pNet || r.p, w = Math.min(o.maxW, r.w);
+        const k = j % 9 === 4 ? 1 : o.otherW;
+        if (k) ll += k * Math.log(w * p[state[j]] + (1 - w) / 6);
+      }
+      return ll;
+    };
+    const cand = ORIENTATIONS.map((O) => { const R = mul(O.R, SR); return { R, ll: fit(R), ang: angleBetween(R, Rw) }; });
+    const top = Math.max(...cand.map((c) => c.ll));
+    if (top < cand[0].ll + o.margin) return null;          // ORIENTATIONS[0] is the identity
+    let best = null;
+    for (const c of cand) if (c.ll >= top - 0.5 && (!best || c.ang < best.ang)) best = c;
+    return best.R;
   }
 
   /** fe: output of FrontEndA.process (or any front-end with the same shape); centreColour[f]: the
-   *  tracked colour of the centre on world face f (for colour adaptation) */
-  toObs(fe, t, { centreColour = null } = {}) {
+   *  tracked colour of the centre on world face f (for colour adaptation); state: the decoder's best
+   *  state (for the colour relabel) */
+  toObs(fe, t, { centreColour = null, state = null } = {}) {
     const dt = frameDt(t, this.prevT);
     this.prevT = t;
     const idle = hazard(this.idleP, dt);
@@ -80,8 +130,21 @@ export class Observer {
       (this.angleLog ||= []).push([t, a]);
       if (this.traceAngles) { const tr = (this.stats.angleTrace ||= []); if (tr.length < 5000) tr.push([Math.round(t), Math.round(a), Math.round(S.angle ?? -1)]); }
       while (this.angleLog.length && this.angleLog[0][0] < t - 2000) this.angleLog.shift();
+      let reliable = true;
+      // the relabel leaves labels 90° from a pose that can't tell on purpose, so it brings the gate along
+      const needFaces = Math.max(this.rotNeedFaces, this.relabel ? this.relabel.faces : 0);
+      if (needFaces || this.rotNeedCorr) {
+        const perFace = [0, 0, 0, 0, 0, 0];
+        for (let k = 0; k < 54; k++) if (fe.reads[k]) perFace[(k / 9) | 0]++;
+        reliable = perFace.filter((n) => n >= 3).length >= needFaces && (fe.nCorr ?? 99) >= this.rotNeedCorr;
+      }
       if (a < 45 + this.hystDeg) { S = { R: keep, angle: a }; this.rotHold.reset(); }
-      else {
+      else if (!reliable) {
+        // looks turned, but from a pose that can't tell: no part in the decision either way
+        this.stats.unreliableTurned++;
+        if (this.unreliableTurned === 'drop') return { ...none(), suspect: true };
+        S = { R: keep, angle: a };
+      } else {
         // Turned to another orientation — a rotation only if it STAYS turned for rotConfirmMs and the
         // cube really moved. On the user's clips the pose sometimes jumped 60°+ for a frame or two
         // (fingers over the stickers) and every jump became an invented x/y/z; a real rotation is a
@@ -104,6 +167,11 @@ export class Observer {
         (this.stats.rotLog ||= []).push({ t, gap: this.candGap, moved: +moved.toFixed(2), turn: +turn.toFixed(2), held: this.rotHold.heldMs, angle: +a.toFixed(0), trail: this.angleLog.filter(([tm]) => tm >= t - 800).map(([tm, x]) => [Math.round(tm), Math.round(x)]) });
         rotated = true; this.rotHold.reset(); this.stats.rotations++;
       }
+    }
+    if (this.firstOkT === null) this.firstOkT = t;
+    if (this.relabel && state && !rotated && t - this.firstOkT >= this.relabel.afterMs) {
+      const R2 = this._relabel(fe, S.R, state, Rw);
+      if (R2) { S = { R: R2, angle: angleBetween(R2, Rw) }; this.stats.relabels++; }
     }
     this.prevS = S.R; this.prevW = Rw;
     const slot = C.slotMap(S.R);

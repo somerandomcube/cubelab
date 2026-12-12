@@ -137,6 +137,11 @@
             15–20 recordings in total — then tell me which folder they're in. Nothing is uploaded.</li>
         </ol>
         <div class="drill-list" id="drillList"></div>
+        <div class="row hidden" id="drillCustomRow"><label class="lbl" for="drillCustom">Your moves</label>
+          <input id="drillCustom" class="mono" style="flex:1;min-width:16em" spellcheck="false" autocomplete="off"
+            placeholder="paste exactly what you'll do, e.g. R U R' U' R' F R2 U' R' U' R U R' F'" /></div>
+        <div class="row"><label class="lbl" for="drillNote">Note</label>
+          <input id="drillNote" style="flex:1;min-width:12em" autocomplete="off" placeholder="saved with the clip, e.g. position B · PLL attack" /></div>
         <div class="row"><b id="drillNow" class="mono"></b><div class="spacer"></div><span class="mono" id="drillTime"></span>
           <button id="btnDrill" class="btn primary">Start</button></div>
         <div class="hint-inline" id="drillMsg"></div>

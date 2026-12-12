@@ -23,7 +23,10 @@ const AMOUNTS = [1, -1, 2];
 const MOVES = [];
 AXIS_MOVES.forEach((names, axis) => names.forEach((face) => AMOUNTS.forEach((amount) => {
   const kind = C.isRotation(face) ? 'rot' : C.isSlice(face) ? 'slice' : C.isWide(face) ? 'wide' : 'face';
-  MOVES.push({ face, amount, axis, kind });
+  const g = C.gather(face, amount);
+  const changed = [];
+  for (let j = 0; j < 54; j++) if (g[j] !== j) changed.push(j);
+  MOVES.push({ face, amount, axis, kind, g, changed: Int16Array.from(changed) });
 })));
 export { MOVES };
 
@@ -45,14 +48,23 @@ export function logTable(P, w, scale = 1) {
   return { L, vis: Int16Array.from(vis) };
 }
 
-export function hashState(s) { // 53-bit numeric key (two 32-bit mixes)
-  let h1 = 0x811c9dc5 | 0, h2 = 0x9e3779b1 | 0;
-  for (let i = 0; i < 54; i++) {
-    h1 = Math.imul(h1 ^ s[i], 0x01000193);
-    h2 = Math.imul(h2 ^ (s[i] + i * 7), 0x85ebca6b);
-  }
-  return (h1 >>> 0) * 2097152 + ((h2 >>> 11) & 0x1fffff);
+// Zobrist keys: a state's key is the XOR over slots of a random word per (slot, colour), in two parts (32 +
+// 21 bits → one 53-bit number). A move changes only the slots it moves, so a candidate's key is its
+// parent's key with those slots re-hashed (no 54-byte copy and full re-hash per candidate).
+const ZA = new Int32Array(54 * 6), ZB = new Int32Array(54 * 6);
+{
+  let x = 0x2545f491;
+  const nx = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return x | 0; };
+  for (let i = 0; i < ZA.length; i++) { ZA[i] = nx(); ZB[i] = nx() & 0x1fffff; }
 }
+function hashA(s) { let a = 0; for (let j = 0; j < 54; j++) a ^= ZA[j * 6 + s[j]]; return a; }
+function hashB(s) { let b = 0; for (let j = 0; j < 54; j++) b ^= ZB[j * 6 + s[j]]; return b; }
+const keyOf = (a, b) => (a >>> 0) * 2097152 + b;
+export function hashState(s) { // 53-bit numeric key
+  return keyOf(hashA(s), hashB(s));
+}
+/** a hypothesis object with its key parts */
+const mkHyp = (s, score, hist, start) => { const ka = hashA(s), kb = hashB(s); return { s, key: keyOf(ka, kb), ka, kb, score, hist, start }; };
 
 /** The scrambled state in all 24 orientations (start hypotheses for an unknown grip). */
 export function allOrientations(state) {
@@ -84,6 +96,18 @@ export function scaleForMisread(eps, a = ADAPT_DEFAULT) {
   return a.hi + (a.lo - a.hi) * (eps - a.epsLo) / (a.epsHi - a.epsLo);
 }
 
+/** Indices of the K largest of v[0..n) in the order a stable descending sort would give (ties: lower index
+ *  first). Finds the K-th value with a native numeric sort of a copy, then sorts only what is kept. */
+function topK(v, n, K, B) {
+  let cut = -Infinity;
+  if (n > K) { const c = B.sorted.subarray(0, n); c.set(v.subarray(0, n)); c.sort(); cut = c[n - K]; }
+  const keep = [];
+  for (let u = 0; u < n; u++) if (v[u] > cut) keep.push(u);
+  for (let u = 0; u < n && keep.length < Math.min(n, K); u++) if (v[u] === cut) keep.push(u);
+  keep.sort((a, b) => (v[b] - v[a]) || (a - b));
+  return keep.length > K ? keep.slice(0, K) : keep;
+}
+
 export class BeamDecoder {
   /** scale: fixed evidence weight; adapt: true / options → weight follows the measured misread rate. */
   constructor({ start, beam = 400, allowDouble = true, moveCostFloor = 1e-4, scale = 1, adapt = null, bridge = BRIDGE_DEFAULT } = {}) {
@@ -93,7 +117,7 @@ export class BeamDecoder {
     // start: one state, or several (e.g. the scrambled state in all 24 orientations when
     // we don't know how the cube is being held yet) — the colours pick the right one.
     const starts = Array.isArray(start) ? start : [start];
-    this.hyps = starts.map((s0, i) => { const s = s0.slice(); return { s, key: hashState(s), score: 0, hist: null, start: i }; });
+    this.hyps = starts.map((s0, i) => mkHyp(s0.slice(), 0, null, i));
     this.frame = 0;
     this.lastT = null;
     this.adapt = adapt ? { ...ADAPT_DEFAULT, ...(adapt === true ? {} : adapt) } : null;
@@ -124,10 +148,10 @@ export class BeamDecoder {
     const have = new Set(this.hyps.map((h) => h.key));
     let n = 0;
     for (const s of states) {
-      const key = hashState(s);
-      if (have.has(key)) continue;
-      have.add(key);
-      this.hyps.push({ s: s.slice(), key, score: best.score - penalty, hist: best.hist, start: best.start });
+      const h = mkHyp(s.slice(), best.score - penalty, best.hist, best.start);
+      if (have.has(h.key)) continue;
+      have.add(h.key);
+      this.hyps.push(h);
       n++;
     }
     return n;
@@ -202,8 +226,137 @@ export class BeamDecoder {
   }
 
   /** Advance one frame. rank(h) (optional) decides which hypotheses survive the beam cut — the
-   *  offline pass uses score + look-ahead from the backward pass. */
+   *  offline pass uses score + look-ahead from the backward pass.
+   *  Same result as _stepRef (bit for bit: same scores summed in the same order, same tie-breaking), but
+   *  a candidate is only a (parent, move) pair with an incrementally updated key until it survives the
+   *  cut: no 54-byte state copy and full re-hash for each of the ~20,000 candidates per frame, and the
+   *  observation is scored once per distinct state. */
   step(obs, rank = null) {
+    if (this.allowDouble && obs.pDouble > 0.01) return this._stepRef(obs, rank);
+    if (this.t0 === undefined) this.t0 = obs.t;
+    if (this.adapt) {
+      const a = this.adapt;
+      this.reads[this.frame % a.ring] = { f: this.frame, t: obs.t, v: BeamDecoder._reads(obs) };
+      if (obs.t - this.t0 >= a.minMs && obs.t - this.lastMisreadT >= a.everyMs) { this.lastMisreadT = obs.t; this._updateMisread(obs.t); }
+    }
+    const prevHyps = this.hyps;
+    const { stay, moves } = this._moveCosts(obs);
+    const top = moves[0].lp;
+    const mv = moves.filter((x) => x.lp > top - 12);
+    let lpMax = -Infinity; for (const x of mv) lpMax = Math.max(lpMax, x.lp);
+    let sumP = 0; for (const x of mv) sumP += Math.exp(x.lp - lpMax);
+    const H = prevHyps.length, M = mv.length;
+    const Bf = this._buffers(H * (M + 1) + 64);
+    const { cA, cB, cPre, cPar, cMov, tab, uWin, uPre, uFin } = Bf;
+    const mask = tab.length - 1;
+    tab.fill(-1);
+    let nc = 0, nu = 0;
+    const find = (a, b) => {   // slot of key (a, b) in the open-addressing table
+      let slot = (a ^ (a >>> 13) ^ Math.imul(b, 0x9e3779b1)) & mask;
+      for (;;) {
+        const u = tab[slot];
+        if (u < 0) return slot;
+        const w = uWin[u];
+        if (w >= 0 ? cA[w] === a && cB[w] === b : this._extra[-w - 1].ka === a && this._extra[-w - 1].kb === b) return slot;
+        slot = (slot + 1) & mask;
+      }
+    };
+    const insert = (a, b, pre, par, mov) => {
+      const ci = nc++;
+      cA[ci] = a; cB[ci] = b; cPre[ci] = pre; cPar[ci] = par; cMov[ci] = mov;
+      const slot = find(a, b), u = tab[slot];
+      if (u < 0) { tab[slot] = nu; uWin[nu] = ci; uPre[nu] = pre; nu++; } else if (uPre[u] < pre) { uWin[u] = ci; uPre[u] = pre; }
+    };
+    this._extra = [];
+    const plan = this.plan, eb = plan ? Math.exp(this.planBonus) : 0;
+    const kA = new Int32Array(M), kB = new Int32Array(M);
+    for (let hi = 0; hi < H; hi++) {
+      const h = prevHyps[hi], s = h.s;
+      if (h.ka === undefined) { h.ka = hashA(s); h.kb = hashB(s); }
+      insert(h.ka, h.kb, h.score + stay, hi, -1);
+      for (let i = 0; i < M; i++) {
+        const m = mv[i].m, g = m.g, ch = m.changed;
+        let a = h.ka, b = h.kb;
+        for (let k = 0; k < ch.length; k++) { const j = ch[k], o = j * 6, c0 = s[j], c1 = s[g[j]]; a ^= ZA[o + c0] ^ ZA[o + c1]; b ^= ZB[o + c0] ^ ZB[o + c1]; }
+        kA[i] = a; kB[i] = b;
+      }
+      // plan prior: shifts WHICH move it probably was toward the planned ones, normalised so the
+      // chance that a move happened at all is unchanged (an un-normalised bonus made back-and-forth
+      // along the plan profitable — the decoder then "turned" 300 times during a 22-move scramble)
+      let Z = 0;
+      if (plan) {
+        let sumB = 0;
+        for (let i = 0; i < M; i++) sumB += Math.exp(mv[i].lp - lpMax) * (plan.has(keyOf(kA[i], kB[i])) ? eb : 1);
+        Z = Math.log(sumB / sumP);
+      }
+      for (let i = 0; i < M; i++) insert(kA[i], kB[i], h.score + mv[i].lp + (plan ? (plan.has(keyOf(kA[i], kB[i])) ? this.planBonus : 0) - Z : 0), hi, i);
+    }
+    // observation score of each distinct state (as _obsScore: same order of summation)
+    const { L, vis } = obs, nv = vis.length, dts = obs.dtScale ?? 1;
+    for (let u = 0; u < nu; u++) {
+      const w = uWin[u], s = prevHyps[cPar[w]].s, mo = cMov[w];
+      let ll = 0;
+      if (mo < 0) for (let k = 0; k < nv; k++) { const j = vis[k]; ll += L[j * 6 + s[j]]; }
+      else { const g = mv[mo].m.g; for (let k = 0; k < nv; k++) { const j = vis[k]; ll += L[j * 6 + s[g[j]]]; } }
+      uFin[u] = uPre[u] + this.scale * ll * dts;
+    }
+    const materialise = (u) => {
+      const w = uWin[u];
+      if (w < 0) { const e = this._extra[-w - 1]; e.score = uFin[u]; return e; }
+      const par = prevHyps[cPar[w]], mo = cMov[w], key = keyOf(cA[w], cB[w]);
+      if (mo < 0) return { s: par.s, key, ka: cA[w], kb: cB[w], score: uFin[u], hist: par.hist, start: par.start };
+      const m = mv[mo].m, g = m.g, ps = par.s, s2 = new Uint8Array(54);
+      for (let j = 0; j < 54; j++) s2[j] = ps[g[j]];
+      return { s: s2, key, ka: cA[w], kb: cB[w], score: uFin[u], hist: { face: m.face, amount: m.amount, frame: this.frame, t: obs.t, t0: obs.t0 ?? null, parent: par.hist }, start: par.start };
+    };
+    // multi-move bridge: the best candidate, and a store over the candidate table
+    if (nu) {
+      let tu = 0;
+      for (let u = 1; u < nu; u++) if (uFin[u] > uFin[tu]) tu = u;
+      const store = {
+        get: (key) => { const hp = { ka: Math.floor(key / 2097152) | 0, kb: key % 2097152 }; const u = tab[find(hp.ka, hp.kb)]; return u < 0 ? null : { score: uFin[u] }; },
+        put: (hyp) => {
+          this._extra.push(hyp);
+          const slot = find(hyp.ka, hyp.kb), u = tab[slot], w = -this._extra.length;
+          if (u < 0) { tab[slot] = nu; uWin[nu] = w; uFin[nu] = hyp.score; nu++; } else { uWin[u] = w; uFin[u] = hyp.score; }
+        },
+      };
+      this._bridge(obs, prevHyps, materialise(tu), store);
+    }
+    // keep the best `beam` (stable: ties keep the order the states were first generated in)
+    let order;
+    if (rank) {
+      const r = new Float64Array(nu);
+      for (let u = 0; u < nu; u++) {
+        const w = uWin[u];
+        r[u] = rank(w < 0 ? this._extra[-w - 1] : { key: keyOf(cA[w], cB[w]), score: uFin[u] });
+      }
+      order = topK(r, nu, this.beamWidth, Bf);
+    } else order = topK(uFin, nu, this.beamWidth, Bf);
+    this.hyps = Array.from(order, materialise);
+    if (rank) this.hyps.sort((a, b) => b.score - a.score);  // keep hyps[0] = best forward score
+    this._extra = null;
+    // renormalise to keep numbers small
+    const best = this.hyps[0].score;
+    for (const h of this.hyps) h.score -= best;
+    this.frame++;
+    this.lastT = obs.t;
+  }
+
+  /** scratch arrays for step(), grown as needed */
+  _buffers(n) {
+    const B = this._B;
+    if (B && B.n >= n) return B;
+    let size = 1; while (size < 2 * n) size <<= 1;
+    this._B = { n, cA: new Int32Array(n), cB: new Int32Array(n), cPre: new Float64Array(n), cPar: new Int32Array(n), cMov: new Int16Array(n),
+      tab: new Int32Array(size), uWin: new Int32Array(n), uPre: new Float64Array(n), uFin: new Float64Array(n), sorted: new Float64Array(n) };
+    return this._B;
+  }
+
+  /** The straightforward version of step() (one new state per candidate, full re-hash and re-score):
+   *  the reference the fast step is tested against (js/camera/tests/decode.test.js), and the path taken
+   *  when a frame cues two moves at once (obs.pDouble). */
+  _stepRef(obs, rank = null) {
     if (this.t0 === undefined) this.t0 = obs.t;
     if (this.adapt) {
       const a = this.adapt;
@@ -216,7 +369,7 @@ export class BeamDecoder {
     let curStart = 0;
     const push = (s, key, score, hist) => {
       const prev = cand.get(key);
-      if (!prev || prev.score < score) cand.set(key, { s, key, score, hist, start: curStart });
+      if (!prev || prev.score < score) cand.set(key, { s, key, ka: undefined, kb: undefined, score, hist, start: curStart });
     };
     // prune move list: keep moves within 12 nats of the most likely
     const top = moves[0].lp;
@@ -257,7 +410,12 @@ export class BeamDecoder {
     // observation scores, then keep the best `beam`
     const arr = [...cand.values()];
     for (const h of arr) h.score += this._obsScore(h.s, obs);
-    this._bridge(obs, prevHyps, arr, cand);
+    if (arr.length) {
+      let top = arr[0];
+      for (const h of arr) if (h.score > top.score) top = h;
+      this._bridge(obs, prevHyps, top, { get: (key) => cand.get(key) || null,
+        put: (hyp) => { const prev = cand.get(hyp.key); if (prev) Object.assign(prev, hyp); else { cand.set(hyp.key, hyp); arr.push(hyp); } } });
+    }
     if (rank) {
       for (const h of arr) h._r = rank(h);
       arr.sort((a, b) => b._r - a._r);
@@ -277,11 +435,9 @@ export class BeamDecoder {
    * Their moves are spread over the time since the path last fitted a frame (when they happened, as
    * far as the frames can tell) and flagged `bridged`.
    */
-  _bridge(obs, prevHyps, arr, cand) {
+  _bridge(obs, prevHyps, top, store) {
     const b = this.bridge;
     if (!b || !b.on || !obs.vis || obs.vis.length < (b.fitMinReads ?? b.minReads)) return;
-    let top = arr[0];
-    for (const h of arr) if (h.score > top.score) top = h;
     const dis = disagreement(top.s, obs);
     // a fit needs fewer reads than a surprise: a few sharp stickers that all agree still mark the
     // path as good up to here (else a clip that opens on a sliver of the cube never sets lastFitT)
@@ -304,17 +460,16 @@ export class BeamDecoder {
       const base = h.score + this._obsScore(h.s, obs);
       if (this.debug) this.debug[this.debug.length - 1].src = [...(this.debug[this.debug.length - 1].src || []), { from: BeamDecoder.path(h.hist).map((m) => C.formatMove(m.face, m.amount)).join(' '), depth, base: +base.toFixed(1), topScore: +top.score.toFixed(1), res: res.slice(0, 4).map((r) => [r.moves.map((m) => C.formatMove(m.face, m.amount)).join(' '), +r.gain.toFixed(1)]) }];
       for (const r of res) {
-        const key = hashState(r.s);
-        const score = base + r.gain;
-        const prev = cand.get(key);
+        const hyp = mkHyp(r.s, base + r.gain, null, h.start), key = hyp.key, score = hyp.score;
+        const prev = store.get(key);
         if (prev && prev.score >= score) continue;
         let node = h.hist;
         r.moves.forEach((m, i) => {
           const t = tFrom + ((i + 1) / (r.moves.length + 1)) * (obs.t - tFrom);
           node = { face: m.face, amount: m.amount, frame: this.frame, t, t0: null, parent: node, bridged: true };
         });
-        const hyp = { s: r.s, key, score, hist: node, start: h.start };
-        if (prev) Object.assign(prev, hyp); else { cand.set(key, hyp); arr.push(hyp); }
+        hyp.hist = node;
+        store.put(hyp);
         added++;
       }
     }

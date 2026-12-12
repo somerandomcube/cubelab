@@ -14,7 +14,9 @@ const KEY = 'cubelab.camera.model';
 // Resolved from this file, not the site root: online the site lives under /cubelab/, where
 // '/models/…' is a 404 (the tracker failed to load there with "failed to load external data file").
 const M = (f) => new URL(`../../../models/camera/${f}`, import.meta.url).href;
-export const MODELS = { general: M('b_seg.onnx'), yours: M('b_seg_user.onnx') };
+// b_seg_fast.onnx = b_seg.onnx with the per-pixel class probabilities reduced on the GPU (tools/camera/fast_model.py):
+// identical reads, ~4 ms less per frame (measured 2026-12-12, docs/camera-cube-scoreboard.md)
+export const MODELS = { general: M('b_seg_fast.onnx'), yours: M('b_seg_user.onnx') };
 
 let existsP = null;
 /** Is a model trained on this setup installed? */
