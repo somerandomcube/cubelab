@@ -18,7 +18,11 @@ import { emaAlpha } from './timebase.js';
 // 0.35–0.5: 14%, 0.5–0.65: 6%, above: 3–4%; by frame motion (per 40 ms) < 0.8: 1–2%, 0.8–1.2: 7%,
 // ≥ 1.2: 14%. A read's weight ramps from ×floor at lo to ×1 at hi, none below drop; a frame's reads
 // from ×1 at motionLo down to ×motionFloor at motionHi.
-export const BLUR_GATE = { on: true, lo: 0.3, hi: 0.7, floor: 0.3, drop: 0.2, motionLo: 0.8, motionHi: 2.0, motionFloor: 0.35 };
+// OFF by default: weighting reads this way did not pay in the stress benchmark — on, Cubed Core with a
+// turned camera dropped to 3/6 exact live (off 5/6) and the combined condition to 0.32 move accuracy
+// (off 0.56); the user's dim clips lost a clip. The decoder's adaptive evidence weight already
+// discounts runs of bad reads. Kept as an option ({ blurGate: { ...BLUR_GATE, on: true } }).
+export const BLUR_GATE = { on: false, lo: 0.3, hi: 0.7, floor: 0.3, drop: 0.2, motionLo: 0.8, motionHi: 2.0, motionFloor: 0.35 };
 
 const ORT_VER = '1.20.1';
 const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VER}/dist/`;

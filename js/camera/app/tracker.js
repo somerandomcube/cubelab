@@ -9,6 +9,9 @@ import { toNotation } from '../track/frames.js';
 import { CENTRE_SLOTS } from '../track/colouradapt.js';
 import { emaAlpha } from '../track/timebase.js';
 
+// OFF by default (normInput): it feeds on itself — a wrong tracked state picks the wrong "white" stickers,
+// the gain shifts every colour, and the reads get worse. Measured: no gain on the user's clips (±1 clip
+// per condition), Cubed Core with a turned camera 4/6 → 0/6 exact with it on.
 // White balance + exposure for the network input, from the stickers the tracked state says are white
 // (colour 0, the U colour of the solved cube = white in the standard scheme). A white sticker is a
 // neutral reflector, so its mean colour IS the light's colour: dividing it out (per channel, in linear
@@ -30,7 +33,7 @@ export class LiveTracker {
   /** fe: initialised FrontEndB (its colour model = the calibrated one); cam: CameraModel with calibrated Rwc/z0 */
   /** normInput: white balance + exposure for the network input from the tracked white stickers;
    *  bridge: the decoder's multi-move bridge settings (decode/beam.js BRIDGE_DEFAULT; false = off) */
-  constructor(fe, cam, { observer = REAL_OBSERVER, beam = 400, holdMs = 220, normInput = true, bridge = undefined, debugBridge = false } = {}) {
+  constructor(fe, cam, { observer = REAL_OBSERVER, beam = 400, holdMs = 220, normInput = false, bridge = undefined, debugBridge = false } = {}) {
     this.debugBridge = debugBridge;
     this.fe = fe; this.cam = cam; this.beam = beam; this.holdMs = holdMs; this.normInput = normInput; this.bridgeOpts = bridge;
     this.obsOpts = observer;

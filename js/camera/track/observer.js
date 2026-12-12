@@ -13,7 +13,13 @@ import { frameDt, hazard, Hold, REF_DT } from './timebase.js';
 export class Observer {
   /** colour: the calibrated ColourModel — when given (and adapt isn't false), colours are re-read
    *  under lighting adapted from the visible centres (track/colouradapt.js) */
-  /** rotConfirmMs: camera time the cube must look turned to another 90° orientation before that
+  /** Defaults = the old frame-based behaviour in camera time (3 frames at 60 fps = 50 ms, ≥ 2 frames),
+   *  colours may still propose a rotation (rotIdleP 0.04). The stricter gate (120 ms + motion ≥ 1.5,
+   *  a lost gap or a 700 ms hold; rotIdleP 0.002) did not reduce invented rotations or flips on the
+   *  user's clips (stress benchmark, docs/camera-cube-invariance.md §3), drops reads for up to 700 ms
+   *  while a rotation is pending, and together with the blur gate took Cubed Core with a turned camera
+   *  from 5/6 to 0/6 exact. Kept as options.
+   *  rotConfirmMs: camera time the cube must look turned to another 90° orientation before that
    *  counts as a rotation (was 3 frames: 50 ms at 60 fps but 150 ms at 20 fps). A rotation also needs
    *  the whole cube to have MOVED (rotMotion, the front-end's frame motion score, within rotWindowMs),
    *  or the cube to have been lost for ≥ rotGapMs just before (a fast rotation blurs it away), or the
@@ -26,7 +32,7 @@ export class Observer {
    *  calibrated colours (adapted from the centres), 'fuse' = both multiplied, 'auto' = net when the
    *  network has a colour head, else gauss */
   constructor(cam, { idleP = 0.04, hystDeg = 12, maxEventP = 0.6, maxW = 0.97, obsScale = 1, colour = null, adapt = true, rotConfirm = null,
-    rotConfirmMs = 120, rotMotion = 1.5, rotTurnContrast = null, rotWindowMs = 500, rotGapMs = 150, rotLongMs = 700, rotIdleP = 0.002, evidenceGamma = 0, evidenceMax = 3,
+    rotConfirmMs = 50, rotMotion = 0, rotTurnContrast = null, rotWindowMs = 500, rotGapMs = 150, rotLongMs = 700, rotIdleP = 0.04, evidenceGamma = 0, evidenceMax = 3,
     colourSource = 'auto', lWeight = 1, traceAngles = false } = {}) {
     this.cam = cam; this.traceAngles = traceAngles;
     this.adapter = colour && adapt ? new ColourAdapter(colour, { lWeight }) : null;
