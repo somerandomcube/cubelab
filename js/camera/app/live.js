@@ -472,18 +472,23 @@ export function initLive(st) {
   lv.timer.inspection = $('#inspToggle').checked;
   $('#inspToggle').onchange = (e) => { lv.timer.inspection = e.target.checked; try { localStorage.setItem('cubelab.camera.inspection', e.target.checked ? '1' : '0'); } catch { /* ignore */ } };
   const live = () => st.viewMode === 'live' && lv.tracker && st.mode === frame;
+  // Space on the Live tab is the timer, never the page's: it must not scroll (held Space sends repeated
+  // keydowns, and those used to get through), nor press a button that still has focus (Start tracking).
+  // Text fields keep their Space; checkboxes don't (Space there starts the timer, not a toggle).
+  const typing = (e) => e.target.closest && e.target.closest('textarea, select, input:not([type=checkbox]):not([type=radio]):not([type=button])');
   window.addEventListener('keydown', (e) => {
-    if (!live() || e.target.closest('input, select, textarea')) return;
+    if (st.viewMode !== 'live' || typing(e)) return;
+    if (e.code === 'Space') e.preventDefault();
+    if (!live()) return;
     if (e.code === 'Escape') { lv.timer.cancel(e.timeStamp); return; }
     if (lv.timer.phase === 'solving') { e.preventDefault(); lv.timer.down(e.timeStamp); return; }   // any key stops
     if (e.code !== 'Space' || e.repeat) return;
-    e.preventDefault();
     lv.timer.down(e.timeStamp);
   });
   window.addEventListener('keyup', (e) => {
-    if (!live() || e.code !== 'Space') return;
+    if (st.viewMode !== 'live' || e.code !== 'Space' || typing(e)) return;
     e.preventDefault();
-    lv.timer.up(e.timeStamp);
+    if (live()) lv.timer.up(e.timeStamp);
   });
   const tz = $('#camTimer');
   tz.addEventListener('pointerdown', (e) => { if (live()) { e.preventDefault(); lv.timer.down(e.timeStamp); } });
