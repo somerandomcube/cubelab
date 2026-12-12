@@ -92,3 +92,38 @@
 .sync-steps b { color: var(--text); }
 #syncForm .text-input { flex: 1 1 220px; width: auto; min-width: 0; }
 .sync-err { color: var(--warn); }
+
+/* word check (js/pairs/lint.js) */
+.lint-card summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; user-select: none; }
+.lint-card summary .card-title { margin-bottom: 0; }
+.lint-card[open] summary { margin-bottom: 10px; }
+.lint-sum { color: var(--muted); font-size: 12.8px; font-weight: 600; }
+.lint-sum .bad { color: var(--warn); }
+.lint-sum .ok { color: var(--good); }
+.lint-card .hint { margin: 0; }
+.lint-list { max-height: 440px; overflow: auto; margin-top: 10px; }
+.lint-list:empty { display: none; }
+.lint-list h3 { margin: 12px 0 6px; font-size: 13px; font-weight: 700; color: var(--warn); }
+.lint-list h3.hint { color: var(--muted); }
+.lint-list h3 span { color: var(--faint); font-weight: 600; margin-left: 4px; }
+.lint-list ul { list-style: none; margin: 0; padding: 0; }
+.lint-list li { display: grid; grid-template-columns: 34px minmax(90px, 160px) 1fr auto; gap: 10px; align-items: center; padding: 4px 6px; border-radius: 8px; font-size: 13px; }
+.lint-list li:hover { background: var(--hover); }
+.lint-list .lp { font: 700 13px var(--mono); color: var(--accent2, var(--accent)); }
+.lint-list .lw { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lint-list .lm { color: var(--muted); }
+.lint-list .btn.small { padding: 3px 10px; font-size: 12px; }
+#lintKept { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#lintKept.hidden { display: none; }
+@media (max-width: 560px) {
+  .lint-list li { grid-template-columns: 34px 1fr auto; }
+  .lint-list .lm { grid-column: 2 / 4; grid-row: 2; }
+  .lint-list li .btn { grid-column: 3; grid-row: 1; }
+}
+
+.cell .why { display: none; margin: 2px 0 0 34px; font-size: 11.5px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell.lint-problem .why { display: block; color: var(--warn); }
+.cell.lint-hint .why { display: block; }
+.cell.lint-problem input { box-shadow: inset 0 -2px 0 var(--warn); }
+.cell.lint-hint input { box-shadow: inset 0 -2px 0 var(--faint); }
+.cells .cell .back { top: 17px; }

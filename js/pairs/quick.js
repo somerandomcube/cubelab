@@ -1,10 +1,18 @@
 // "Pair" button in the top bar of every page: add or change a letter-pair word from anywhere
 // on the site. Saves through store.js, so it lands in the cloud copy too when sync is on.
-import { getWord, setWord, keyFor, isDouble, defaultWord } from './store.js';
+import { getWord, setWord, keyFor, isDouble, defaultWord, letters, allPairs } from './store.js';
+import { lintWords, keptWords } from './lint.js';
 import { onStatus, connected } from './sync.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const onPairsPage = /(^|\/)pairs\.html$/.test(location.pathname);
+
+// the word check's problems for one pair (hints stay on the Letter pairs page)
+function problemsOf(k) {
+  const abc = letters();
+  const keys = [...new Set([...allPairs(abc), ...abc, k])];
+  return (lintWords(Object.fromEntries(keys.map((x) => [x, getWord(x)])), keptWords()).get(k) || []).filter((i) => i.level === 'problem');
+}
 
 function syncText(s) {
   if (!connected()) return '<a href="pairs.html#sync">Saved on this device only · set up sync</a>';
@@ -53,7 +61,8 @@ export function initQuickPair() {
     const k = key();
     if (!k || isDouble(k)) { keyIn.focus(); showKey(); return; }
     setWord(k, wordIn.value);
-    now.innerHTML = `Saved: <b>${esc(k)}</b> = ${getWord(k) ? `“${esc(getWord(k))}”` : 'no word'}`;
+    const warn = problemsOf(k).map((i) => `<div class="qp-warn">⚠ ${esc(i.msg)} · <a href="pairs.html#${esc(k)}">change</a></div>`).join('');
+    now.innerHTML = `Saved: <b>${esc(k)}</b> = ${getWord(k) ? `“${esc(getWord(k))}”` : 'no word'}${warn}`;
     keyIn.value = '';
     wordIn.value = '';
     keyIn.focus();

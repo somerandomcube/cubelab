@@ -32,6 +32,7 @@
         <option value="none">No word yet</option>
         <option value="mine">Changed by me</option>
         <option value="starter">Still the starter word</option>
+        <option value="flag">Flagged by the word check</option>
       </select>
       <div class="seg" role="group" aria-label="View">
         <button id="viewList" type="button">List</button>
@@ -40,6 +41,16 @@
       <span id="count" class="count"></span>
       <button id="btnUndo" class="btn ghost small hidden" type="button">Undo</button>
     </section>
+
+    <details id="lintCard" class="card lint-card">
+      <summary><span class="card-title">Word check</span><span id="lintSum" class="lint-sum"></span></summary>
+      <p class="hint">Flags words that are easy to mix up: one picture used for two pairs (worst when it is a pair and
+        its reverse), and letters you don't hear or that sound like another letter. It can't judge meaning, so look out
+        yourself for abstract words, things you can't picture, and different words for the same picture (fridge / freezer).</p>
+      <label class="chk"><input type="checkbox" id="lintHints" /> Also show hints: the second letter comes late in the word, or the word doesn't start with the first letter</label>
+      <div id="lintList" class="lint-list"></div>
+      <p id="lintKept" class="hint hidden"><span></span> <button id="lintUnkeep" class="btn ghost small" type="button">Show them again</button></p>
+    </details>
 
     <nav id="jump" class="jump" aria-label="Jump to a first letter"></nav>
     <div id="words"></div>

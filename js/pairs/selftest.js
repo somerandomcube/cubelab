@@ -2,6 +2,7 @@
 import { DEFAULT_WORDS, ROW_LENGTHS, AZ } from './words.js';
 import { parseImport, allPairs, getWord, isDouble, mergeWords, defaultWord } from './store.js';
 import { grade, pickNext } from './train.js';
+import { lintWords } from './lint.js';
 
 export function check() {
   const errors = [];
@@ -64,5 +65,33 @@ export function check() {
   let n0 = 0;
   for (let i = 0; i < 2000; i++) if (pickNext(['AB', 'AC'], st) === 'AB') n0++;
   if (n0 < 1800) errors.push(`missed pair not favoured: ${n0}/2000`);
+
+  // word check: level:kind of every issue, per pair
+  const lk = (words, kept) => JSON.stringify([...lintWords(words, kept)].map(([k, is]) => [k, is.map((i) => `${i.level[0]}:${i.kind}`)]));
+  const lints = [
+    // a pair and its reverse with one picture
+    [[{ BX: 'box', XB: 'Xbox' }], '[["BX",["p:reverse"]],["XB",["p:reverse"]]]'],
+    // letters you don't hear; gecko keeps a hard G; lighthouse has a heard H, but late
+    [[{ CE: 'celery', GI: 'giraffe', GE: 'gecko', KN: 'knight', PH: 'phone', FH: 'fish', FC: 'face', NH: 'nightmare', TB: 'thumb', LH: 'lighthouse' }],
+      '[["CE",["p:sound"]],["GI",["p:sound"]],["KN",["p:sound"]],["PH",["p:sound"]],["FH",["p:sound"]],["FC",["p:sound"]],["NH",["p:sound"]],["TB",["p:sound"]],["LH",["h:late"]]]'],
+    // shared word; a kept word goes quiet only while it is unchanged
+    [[{ IC: 'ice', IS: 'ice skates' }], '[["IC",["p:same"]],["IS",["p:same"]]]'],
+    [[{ IC: 'ice', IS: 'ice skates' }, { IC: 'ice' }], '[["IS",["p:same"]]]'],
+    [[{ IC: 'ice', IS: 'ice skates' }, { IC: 'ice cube' }], '[["IC",["p:same"]],["IS",["p:same"]]]'],
+    // the start is read by sound too: a soft C is an S (ice skates = IS), but ibex stays IB
+    [[{ IS: 'ice skates', IX: 'ibex' }], '[["IX",["h:late"]]]'],
+    // fine: spelled starts, QU = Q, EX = X, plurals of different words
+    [[{ BA: 'banana', QA: 'quack', XA: 'exam', SH: 'shark', AB: 'abs', DG: 'dog', CT: 'cat' }], '[]'],
+    // hints
+    [[{ IX: 'ibex', AZ: 'apple', FO: 'phone', XY: 'xylophone' }], '[["IX",["h:late"]],["AZ",["h:missing"]],["FO",["h:start"]],["XY",["h:sound"]]]'],
+    // plural and capital letters still match
+    [[{ EG: 'egg', DZ: 'Dozen Eggs' }], '[["EG",["p:same"]],["DZ",["p:same"]]]'],
+    // silent letters are skipped when reading the start; X said as a letter name is fine
+    [[{ IL: 'island', WP: 'whip', XO: 'XO kisses', XJ: 'Xi Jinping' }], '[]'],
+  ];
+  for (const [args, want4] of lints) if (lk(...args) !== want4) errors.push(`lint ${JSON.stringify(args[0])}: ${lk(...args)} ≠ ${want4}`);
+  if (!(lintWords(DEFAULT_WORDS) instanceof Map)) errors.push('lint: starter words');
+  const jm = lintWords({ JB: 'James Bond', LJ: 'LeBron James' }).get('JB')?.[0]?.msg || '';
+  if (!jm.includes('“james”')) errors.push(`lint names the shared word: ${jm}`);
   return errors;
 }

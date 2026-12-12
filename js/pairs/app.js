@@ -6,10 +6,12 @@ import {
 import { storyCard } from './storycard.js';
 import { initPairHover } from './hover.js';
 import * as sync from './sync.js';
+import { lintWords, keptWords, keepWord, unkeepAll } from './lint.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const VIEW = 'cubelab.pairs.view';
+const LINT_UI = 'cubelab.pairs.lintui.v1'; // { open, hints } of the word check card
 
 function toast(msg) {
   const t = $('toast');
@@ -23,12 +25,24 @@ let view = 'list';
 try { if (localStorage.getItem(VIEW) === 'grid') view = 'grid'; } catch { /* ignore */ }
 let abc = letters();
 
+// ------------------------------------------------------------------ word check (lint.js)
+
+let lint = new Map();
+let lintUI = { open: true, hints: false };
+try { lintUI = { ...lintUI, ...JSON.parse(localStorage.getItem(LINT_UI) || '{}') }; } catch { /* ignore */ }
+const saveLintUI = () => { try { localStorage.setItem(LINT_UI, JSON.stringify(lintUI)); } catch { /* ignore */ } };
+function relint() {
+  const keys = [...allPairs(abc), ...abc];
+  lint = lintWords(Object.fromEntries(keys.map((k) => [k, getWord(k)])), keptWords());
+}
+const issuesOf = (key) => (lint.get(key) || []).filter((i) => lintUI.hints || i.level === 'problem');
+
 // ------------------------------------------------------------------ drawing
 
 const attrs = 'autocomplete="off" autocapitalize="off" spellcheck="false"';
 function listHTML() {
   const cell = (k) => `<div class="cell" data-key="${esc(k)}"><label><b>${esc(k)}</b><input ${attrs} aria-label="Word for ${esc(k)}" /></label>` +
-    `<button type="button" class="back" title="Back to the starter word" aria-label="Back to the starter word for ${esc(k)}">↺</button></div>`;
+    `<button type="button" class="back" title="Back to the starter word" aria-label="Back to the starter word for ${esc(k)}">↺</button><small class="why"></small></div>`;
   const group = (title, id, keys) => `<section class="card group" id="${id}"><h2>${esc(title)}</h2><div class="cells">${keys.map(cell).join('')}</div></section>`;
   return abc.map((a, i) => group(a, `g${i}`, allPairs(abc, a))).join('') + group('Single last letter', 'gs', abc);
 }
@@ -47,13 +61,58 @@ function syncCell(c) {
   if (inp !== document.activeElement && inp.value !== word) inp.value = word;
   c.classList.toggle('edited', isEdited(key));
   c.classList.toggle('blank', !word);
-  inp.title = view === 'grid' ? `${key}: ${word || 'no word yet'}` : '';
+  const issues = issuesOf(key);
+  const level = issues.some((i) => i.level === 'problem') ? 'problem' : issues.length ? 'hint' : '';
+  c.classList.toggle('lint-problem', level === 'problem');
+  c.classList.toggle('lint-hint', level === 'hint');
+  const why = issues.map((i) => `⚠ ${i.msg}`).join('\n');
+  const small = c.querySelector('.why');
+  if (small) { small.textContent = issues.length ? issues.map((i) => i.msg).join(' · ') : ''; small.title = why; }
+  inp.title = view === 'grid' ? `${key}: ${word || 'no word yet'}${why ? `\n${why}` : ''}` : why;
+}
+
+const LINT_GROUPS = [
+  ['reverse', 'problem', 'Same picture as its reverse pair'],
+  ['same', 'problem', 'Same picture as another pair'],
+  ['sound', 'problem', 'Letters you don\'t hear, or that sound like another letter'],
+  ['late', 'hint', 'Hint: the second letter comes late'],
+  ['start', 'hint', 'Hint: does not start with the first letter'],
+  ['missing', 'hint', 'Hint: the second letter is missing'],
+  ['sound', 'hint', 'Hint: an X that isn\'t said “ex”'],
+];
+let lintFrame = 0;
+function drawLint() {
+  cancelAnimationFrame(lintFrame);
+  lintFrame = requestAnimationFrame(() => {
+    const all = [...lint.entries()];
+    const problems = all.filter(([, is]) => is.some((i) => i.level === 'problem')).length;
+    const hints = all.filter(([, is]) => is.some((i) => i.level === 'hint')).length;
+    $('lintSum').innerHTML = (problems ? `<b class="bad">${problems} word${problems === 1 ? '' : 's'} with a problem</b>` : '<b class="ok">No problems found</b>') +
+      ` · ${hints} with a hint${lintUI.hints ? '' : ' (hidden)'}`;
+    $('lintHints').checked = lintUI.hints;
+    $('lintList').innerHTML = LINT_GROUPS.map(([kind, level, title]) => {
+      if (level === 'hint' && !lintUI.hints) return '';
+      const rows = [];
+      for (const [k, is] of all) {
+        for (const i of is) {
+          if (i.kind !== kind || i.level !== level) continue;
+          rows.push(`<li><a class="lp" href="#${esc(k)}" data-goto="${esc(k)}">${esc(k)}</a><span class="lw">${esc(getWord(k))}</span>` +
+            `<span class="lm">${esc(i.msg)}</span><button type="button" class="btn ghost small" data-keep="${esc(k)}" title="Fine as it is: stop flagging ${esc(k)} until its word changes">Keep</button></li>`);
+        }
+      }
+      return rows.length ? `<h3 class="${level}">${esc(title)} <span>${rows.length}</span></h3><ul>${rows.join('')}</ul>` : '';
+    }).join('');
+    const kept = Object.entries(keptWords()).filter(([k, w]) => getWord(k) === w).length;
+    $('lintKept').classList.toggle('hidden', !kept);
+    $('lintKept').querySelector('span').textContent = `${kept} word${kept === 1 ? '' : 's'} you kept ${kept === 1 ? 'is' : 'are'} not flagged (this device only).`;
+  });
 }
 function syncCount() {
   const keys = [...allPairs(abc), ...abc];
   $('count').textContent = `${keys.filter(getWord).length} of ${keys.length} have a word · ${editCount()} changed by you`;
 }
 function draw() {
+  relint();
   $('words').innerHTML = view === 'grid' ? gridHTML() : listHTML();
   $('viewList').setAttribute('aria-pressed', view === 'list');
   $('viewGrid').setAttribute('aria-pressed', view === 'grid');
@@ -62,6 +121,7 @@ function draw() {
   cells().forEach(syncCell);
   syncCount();
   applyFilter();
+  drawLint();
 }
 
 function applyFilter() {
@@ -72,6 +132,7 @@ function applyFilter() {
     if (f === 'none' && w) return false;
     if (f === 'mine' && !isEdited(key)) return false;
     if (f === 'starter' && (isEdited(key) || !w)) return false;
+    if (f === 'flag' && !issuesOf(key).length) return false;
     if (!q) return true;
     // one or two letters: the pair itself; more: part of a word
     return Q.length <= 2 ? key.startsWith(Q) : w.toLowerCase().includes(q);
@@ -145,8 +206,45 @@ words.addEventListener('keydown', (e) => {
 onChange(() => {
   const now = letters();
   if (now.join() !== abc.join() && !$('words').contains(document.activeElement)) { abc = now; draw(); return; }
+  relint();
   cells().forEach(syncCell);
   syncCount();
+  drawLint();
+});
+
+// word check card
+$('lintCard').open = lintUI.open;
+$('lintCard').addEventListener('toggle', () => { lintUI.open = $('lintCard').open; saveLintUI(); });
+$('lintHints').addEventListener('change', () => {
+  lintUI.hints = $('lintHints').checked;
+  saveLintUI();
+  cells().forEach(syncCell);
+  applyFilter();
+  drawLint();
+});
+$('lintList').addEventListener('click', (e) => {
+  const go = e.target.closest('[data-goto]')?.dataset.goto;
+  if (go) {
+    e.preventDefault();
+    history.replaceState(null, '', `#${go}`);
+    openKey(go);
+    return;
+  }
+  const k = e.target.closest('[data-keep]')?.dataset.keep;
+  if (!k) return;
+  keepWord(k, getWord(k));
+  relint();
+  cells().forEach(syncCell);
+  applyFilter();
+  drawLint();
+  toast(`${k} is no longer flagged (until you change its word)`);
+});
+$('lintUnkeep').addEventListener('click', () => {
+  unkeepAll();
+  relint();
+  cells().forEach(syncCell);
+  applyFilter();
+  drawLint();
 });
 
 // ------------------------------------------------------------------ bulk actions
@@ -285,9 +383,12 @@ $('btnUnsync').addEventListener('click', () => {
 function openHash() {
   let key = '';
   try { key = keyFor(decodeURIComponent(location.hash.slice(1))); } catch { /* bad hash */ }
+  openKey(key);
+}
+function openKey(key) {
   const c = key && cells().find((x) => x.dataset.key === key);
   if (!c) return;
-  showAll();
+  if (c.matches('.hidden, .dim')) showAll();
   c.scrollIntoView({ block: 'center', inline: 'center' });
   inputOf(c).focus({ preventScroll: true });
 }
