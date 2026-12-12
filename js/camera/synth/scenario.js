@@ -9,7 +9,7 @@ import { axisAngle, mul, transpose, rotationMatrix, I3 } from '../track/orient.j
 // ---------- sequences ----------
 
 let ALGS = null;
-export async function loadAlgs(base = '/js/camera/data/algs/') {
+export async function loadAlgs(base = new URL('../data/algs/', import.meta.url).href) {
   if (ALGS) return ALGS;
   const sets = {};
   for (const name of ['F2L', 'OLL', 'PLL', 'COLL']) {

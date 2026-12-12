@@ -11,7 +11,10 @@
 // when a b_seg_user.onnx exists.
 
 const KEY = 'cubelab.camera.model';
-export const MODELS = { general: '/models/camera/b_seg.onnx', yours: '/models/camera/b_seg_user.onnx' };
+// Resolved from this file, not the site root: online the site lives under /cubelab/, where
+// '/models/…' is a 404 (the tracker failed to load there with "failed to load external data file").
+const M = (f) => new URL(`../../../models/camera/${f}`, import.meta.url).href;
+export const MODELS = { general: M('b_seg.onnx'), yours: M('b_seg_user.onnx') };
 
 let existsP = null;
 /** Is a model trained on this setup installed? */

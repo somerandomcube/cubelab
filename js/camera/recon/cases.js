@@ -99,7 +99,7 @@ export const NAMED_ALGS = { "R U R' U R U2 R'": 'Sune', "R U2 R' U' R U' R'": 'A
 
 let TABLES = null;
 /** Build all tables (cached). */
-export async function loadCaseTables(base = '/js/camera/data/algs/') {
+export async function loadCaseTables(base = new URL('../data/algs/', import.meta.url).href) {
   if (TABLES) return TABLES;
   const get = async (n) => (await (await fetch(base + n + '.json')).json()).cases;
   const [oll, pll, coll, zbll] = await Promise.all(['OLL', 'PLL', 'COLL', 'ZBLL'].map(get));

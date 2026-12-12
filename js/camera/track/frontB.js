@@ -77,7 +77,7 @@ export class FrontEndB {
   constructor(cam, colour, opts = {}) {
     this.cam = cam; this.colour = colour;
     // boxScale: crop = cube bbox × boxScale (training crops have the cube filling 30–75%)
-    this.o = { modelUrl: '/models/camera/b_seg.onnx', minPix: 6, ep: 'auto', boxScale: 1.6, ...opts };
+    this.o = { modelUrl: new URL('../../../models/camera/b_seg.onnx', import.meta.url).href, minPix: 6, ep: 'auto', boxScale: 1.6, ...opts };
     this.box = null;      // { cx, cy, size } in image pixels
     this.prevPose = null;
     this.moving = null;   // { layer: [axis, l], frames, t0 }
