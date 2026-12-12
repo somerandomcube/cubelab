@@ -63,3 +63,41 @@ export class FramingMonitor {
 
   reset() { this.hist = []; this.last = 'ok'; this.shown = null; }
 }
+
+/** Faces of the cube with at least 3 stickers read this frame (from the observer's per-slot weights). */
+export function facesInView(w) {
+  if (!w) return 0;
+  let n = 0;
+  for (let f = 0; f < 6; f++) { let k = 0; for (let j = f * 9; j < f * 9 + 9; j++) if (w[j] > 0) k++; if (k >= 3) n++; }
+  return n;
+}
+
+const ONE_FACE = 'The camera mostly sees just one side of the cube. Turns are hard to read from one side: put the camera higher and more in front of you, so it sees the top and the front (and right) faces together.';
+
+/**
+ * Does the camera see enough of the cube? On the 12 Dec 2026 recordings (camera behind the left
+ * shoulder) 34–66% of tracked frames showed one face or less, nearly every invented rotation came on
+ * such a frame (111 of 114), and the full-speed drills recorded there carried too little evidence to
+ * decode (docs/camera-cube-scoreboard.md). Over the last ~8 s of tracked frames: a warning when ≥ on of
+ * them show one face or less, cleared below off. Frames without the cube don't count.
+ */
+export class CoverageMonitor {
+  constructor({ windowMs = 8000, on = 0.6, off = 0.4, minFrames = 40 } = {}) {
+    this.o = { windowMs, on, off, minFrames };
+    this.hist = []; this.shown = false;
+  }
+
+  /** Feed one frame (faces in view, or null when the cube wasn't found); returns the message or null. */
+  push(t, faces) {
+    if (faces !== null && faces !== undefined) this.hist.push([t, faces <= 1]);
+    while (this.hist.length && this.hist[0][0] < t - this.o.windowMs) this.hist.shift();
+    if (this.hist.length >= this.o.minFrames) {
+      const share = this.hist.filter((h) => h[1]).length / this.hist.length;
+      if (this.shown && share < this.o.off) this.shown = false;
+      else if (!this.shown && share >= this.o.on) this.shown = true;
+    }
+    return this.shown ? ONE_FACE : null;
+  }
+
+  reset() { this.hist = []; this.shown = false; }
+}

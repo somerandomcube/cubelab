@@ -21,7 +21,7 @@ import { LiveCubeView, webgl2Available } from './cube3d.js';
 import { reportStats, renderReport } from './livereport.js';
 import { modelUrl } from './model.js';
 import { colourModelToJSON } from '../track/colour.js';
-import { frameClass, FramingMonitor } from './framing.js';
+import { frameClass, FramingMonitor, CoverageMonitor, facesInView } from './framing.js';
 
 // written moves: quarter turns done in one motion become half turns (R R → R2; R R' stays)
 const written = (moves) => mergeQuarterTurns(moves.map((m) => ({ face: m.face, amount: m.amount, t0: m.t0 ?? m.t, t1: m.t })));
@@ -74,7 +74,7 @@ export function initLive(st) {
       if (!st.fe) { st.fe = new FrontEndB(cam, cal.colour, { modelUrl: await modelUrl() }); st.ep = await st.fe.init(); }
       st.fe.cam = cam; st.fe.colour = cal.colour;
       lv.tracker = new LiveTracker(st.fe, cam);
-      lv.framing = new FramingMonitor();
+      lv.framing = new FramingMonitor(); lv.coverage = new CoverageMonitor();
       reset();
       // the cube as you hold it, every frame (WebGL2); the plain player only where that isn't available
       if (!lv.view3d && !lv.player && webgl2Available()) {
@@ -135,7 +135,10 @@ export function initLive(st) {
     if (lv.dbg) logDebugFrame(t, obs, ok, nCorr, rms);
     // is the cube well placed in the picture? (a warning on the video when it isn't)
     if (lv.framing) {
-      const msg = lv.framing.push(t, ok ? frameClass(st.fe.prevPose, st.fe.cam, img.width, img.height) : null);
+      // framing problems first; else: does the camera see more than one face?
+      const fmsg = lv.framing.push(t, ok ? frameClass(st.fe.prevPose, st.fe.cam, img.width, img.height) : null);
+      const cmsg = lv.coverage ? lv.coverage.push(t, ok ? facesInView(obs.w) : null) : null;
+      const msg = fmsg || cmsg;
       if (msg !== lv.framingMsg) { lv.framingMsg = msg; $('#frameWarn').textContent = msg || ''; $('#frameWarn').classList.toggle('hidden', !msg); }
     }
     if (lv.view3d) { const b = tr.dec.best(); lv.view3d.update({ state: b.s, node: b.hist, S: obs.S, Rw: obs.Rw, ok, rotated: !!obs.rotated, nCorr, rms, size: st.fe.box ? st.fe.box.size : 0, t }); }

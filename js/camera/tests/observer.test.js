@@ -67,3 +67,25 @@ test('observer: colour relabel puts a lone face where its centre colour says, wi
   for (const t of [0, 300, 600, 640]) two.toObs(frame(I3, bad), t, { state: s });
   eq(two.stats.relabels, 0);
 });
+
+test('framing: one-face coverage warning (facesInView, CoverageMonitor)', async () => {
+  const { facesInView, CoverageMonitor } = await import('../app/framing.js');
+  const w = new Float32Array(54);
+  eq(facesInView(w), 0);
+  for (let j = 0; j < 9; j++) w[j] = 0.5;          // U fully read
+  w[18] = 0.5; w[19] = 0.5;                         // 2 F stickers: not a face in view
+  eq(facesInView(w), 1);
+  w[20] = 0.5;
+  eq(facesInView(w), 2);
+  const m = new CoverageMonitor();
+  let msg = null, t = 0;
+  for (let i = 0; i < 30; i++) msg = m.push(t += 33, 1);
+  eq(msg, null, 'needs 40 frames first');
+  for (let i = 0; i < 30; i++) msg = m.push(t += 33, 1);
+  assert(msg, 'one face on every frame → warning');
+  for (let i = 0; i < 100; i++) m.push(t += 33, null);   // cube lost: doesn't count, and old frames age out
+  for (let i = 0; i < 250; i++) msg = m.push(t += 33, 2);
+  eq(msg, null, 'two faces → cleared');
+  for (let i = 0; i < 250; i++) msg = m.push(t += 33, i % 2 ? 1 : 3);
+  eq(msg, null, 'half one-face (under 60%) → no warning');
+});
