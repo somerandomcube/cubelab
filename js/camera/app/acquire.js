@@ -89,7 +89,9 @@ function gridBoxes(W, H, prefer) {
  *      calibrated spot first);
  *   3. once the loss is no longer recent, FrontEndB.locate's whole-picture windows; a window that sees
  *      stickers puts boxes framing what it saw (×1.6, ×2.2, ×3 the stickers' extent) at the front.
- * The first candidate that frames the cube well (framesWell) is taken at once: the first design (log 11)
+ * The three boxes around the last box are judged together and the best one taken, as the all-at-once
+ * search does (scoreboard log 13). Otherwise the first candidate that frames the cube well (framesWell)
+ * is taken at once: the first design (log 11)
  * judged the whole queue before taking the best and rebuilt it every 600 ms, so it stayed lost far
  * longer. A candidate that sees the cube but cuts it off or frames it badly puts a box framing what it
  * saw at the front of the queue; if the whole queue is judged and nothing framed the cube well, the best
@@ -108,7 +110,7 @@ async function acquireSpread(fe, img, cam, state, t, maxRuns) {
   const isBad = (c) => state.bad.some((b) => Math.hypot(c.cx - b.cx, c.cy - b.cy) < 0.5 * Math.max(b.size, c.size) && c.size < 2 * b.size && b.size < 2 * c.size);
   if (!state.queue || !state.queue.length || t - state.queueT > QUEUE_MS || t < state.queueT || state.lastOkT > state.queueT) {
     const cands = [];
-    state.best = null;
+    state.best = null; state.bestLocal = null;
     if (state.lastBox) for (const f of [1, 0.7, 1.5]) cands.push({ ...state.lastBox, size: state.lastBox.size * f, kind: 'local' });
     const near = (c) => !recent || Math.hypot(c.cx - state.lastBox.cx, c.cy - state.lastBox.cy) < 1.5 * state.lastBox.size;
     if (!state.scanOnly) {
@@ -126,7 +128,7 @@ async function acquireSpread(fe, img, cam, state, t, maxRuns) {
   const take = (c) => {
     fe.setBox(c.cx, c.cy, c.size); fe.idle = 0;
     state.accepted = { cx: c.cx, cy: c.cy, size: c.size };
-    state.queue = null; state.best = null; state.gotOk = false;
+    state.queue = null; state.best = null; state.bestLocal = null; state.gotOk = false;
     state.last = c.kind === 'refine' || c.kind === 'grid' ? 'scan' : 'colour';
     return state.last;
   };
@@ -136,6 +138,13 @@ async function acquireSpread(fe, img, cam, state, t, maxRuns) {
     if (!(c.size > 16) || (c.kind !== 'local' && isBad(c))) continue;
     const r = await fe.scoreBox(img, c);
     runs++;
+    if (c.kind === 'local') {
+      // where the cube was last: all three boxes judged and the best taken, as the all-at-once search does
+      // (taking the first that framed the cube well often took a looser box that tracked worse, 13 Dec)
+      if (r && (!state.bestLocal || r.score > state.bestLocal.score)) state.bestLocal = { score: r.score, c };
+      if (state.bestLocal && !(state.queue.length && state.queue[0].kind === 'local')) return take(state.bestLocal.c);
+      continue;
+    }
     if (!r) continue;
     if (c.kind === 'grid') state.scans++;
     if (prefer) r.score *= prefer(r);
@@ -151,9 +160,11 @@ async function acquireSpread(fe, img, cam, state, t, maxRuns) {
   return best ? take(best.c) : null;
 }
 
-/** A box frames the cube well when the cube's stickers lie wholly inside it (not cut off by its edge),
- *  fill 30–75% of it (as in the network's training crops) and show at least a face's worth of slots. */
+/** A box frames the cube well when the cube's stickers lie wholly inside it (not cut off by its edge) and
+ *  fill 30–75% of it (as in the network's training crops). No more slots are asked for than scoreBox's
+ *  own 6: asking for 9 (a face's worth) skipped boxes the all-at-once search tracked from (13 Dec trace,
+ *  check 20-07-51: lost 9 frames instead of none). */
 function framesWell(r, c) {
   const fill = r.size / c.size, inner = 0.47 * c.size - r.size / 2;
-  return fill >= 0.3 && fill <= 0.75 && r.slots >= 9 && Math.abs(r.cx - c.cx) <= inner && Math.abs(r.cy - c.cy) <= inner;
+  return fill >= 0.3 && fill <= 0.75 && Math.abs(r.cx - c.cx) <= inner && Math.abs(r.cy - c.cy) <= inner;
 }
