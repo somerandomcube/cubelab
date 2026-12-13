@@ -74,7 +74,7 @@ export function initLive(st) {
       const cam = cameraFrom(cal);
       if (!st.fe) { st.fe = new FrontEndB(cam, cal.colour, { modelUrl: await modelUrl() }); st.ep = await st.fe.init(); }
       st.fe.cam = cam; st.fe.colour = cal.colour;
-      lv.tracker = new LiveTracker(st.fe, cam);
+      lv.tracker = new LiveTracker(st.fe, cam, { acquireRuns: acquireRuns() });
       lv.framing = new FramingMonitor(); lv.coverage = new CoverageMonitor();
       reset();
       // the cube as you hold it, every frame (WebGL2); the plain player only where that isn't available
@@ -405,6 +405,8 @@ export function initLive(st) {
       src: st.cap.settings(), flip: st.flip, model: st.fe && st.fe.o.modelUrl, view: lv.view3d ? { stats: lv.view3d.stats, view: lv.view3d.view } : null,
       calibration: cal && { placement: cal.placement, Rwc: cal.Rwc, z0: cal.z0, fovY: cal.fovY, width: cal.width, height: cal.height, srcWidth: cal.srcWidth, srcHeight: cal.srcHeight },
       colour: cal && cal.colour ? colourModelToJSON(cal.colour) : null, misread: lv.tracker.misread().eps,
+      // which lost-cube search was on: 'all' = all at once (default), a number = the spread search's runs per frame
+      acquireRuns: lv.tracker.acquireRuns === Infinity ? 'all' : lv.tracker.acquireRuns,
       // where the time goes on this computer and browser: camera frames vs analysed ones, tracker stages
       perf: { ua: navigator.userAgent, ep: st.ep || null, camFrames: st.cap.camFrames - d.cam0, analysed: st.cap.delivered - d.del0, dropped: st.cap.dropped - d.drop0,
         tracker: { ...lv.tracker.prof }, frontEnd: st.fe && st.fe.prof ? { ...st.fe.prof } : null },
@@ -482,6 +484,16 @@ export function initLive(st) {
     $('#reconAcn').href = 'https://alg.cubing.net/?' + q.toString().replaceAll('+', '%20');
   }
   $('#btnReconCopyCam').onclick = () => { if (lv.lastRecon) navigator.clipboard.writeText(lv.lastRecon.text).catch(() => {}); };
+
+  // test switch (13 Dec 2026, scoreboard log 13): the spread lost-cube search, ≤ ACQ_SPREAD_RUNS network runs a
+  // frame, against the all-at-once one (~0.4 s freezes in Opera GX on 12 Dec). The benchmark couldn't decide it.
+  const ACQ_SPREAD_RUNS = 3;
+  function acquireRuns() { return $('#acqSpreadToggle').checked ? ACQ_SPREAD_RUNS : Infinity; }
+  try { $('#acqSpreadToggle').checked = localStorage.getItem('cubelab.camera.acqSpread') === '1'; } catch { /* ignore */ }
+  $('#acqSpreadToggle').onchange = (e) => {
+    try { localStorage.setItem('cubelab.camera.acqSpread', e.target.checked ? '1' : '0'); } catch { /* ignore */ }
+    if (lv.tracker) lv.tracker.acquireRuns = acquireRuns();
+  };
 
   lv.timer = new SolveTimer({ inspection: false, onChange: timerChange });
   try { $('#inspToggle').checked = localStorage.getItem('cubelab.camera.inspection') === '1'; } catch { /* ignore */ }

@@ -49,6 +49,7 @@
           <div class="hint-inline" id="timerHint">Scramble, then hold space to start (any key stops)</div>
         </div>
         <label class="chk"><input type="checkbox" id="inspToggle" /> WCA inspection (15 s) <span class="hint-inline">— overtime and face turns are flagged, never penalised</span></label>
+        <label class="chk" title="Test switch: finds a lost cube a few network runs per frame instead of all at once (scoreboard log 13). Bug reports record which one was on."><input type="checkbox" id="acqSpreadToggle" /> New lost-cube search <span class="hint-inline">— test: fewer freezes when the cube is lost?</span></label>
         <div class="verdicts" id="liveMsg"></div>
         <div class="live-cube-wrap">
           <canvas class="live-cube3d hidden" id="liveCube3d" aria-label="Your cube as you hold it right now"></canvas>
