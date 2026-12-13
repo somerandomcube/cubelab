@@ -21,13 +21,13 @@ const PT_SET = 'cubelab.pairtrain.v1';
 
 const blank = () => ({
   v: 1, days: {}, setup: {}, locked: null, lockedOn: null, learnedOn: {},
-  memo: [], exec: [], flash: {}, comp: { bld3: [], bld4: [] }, pools: 'corners', track: 'standard', trackOn: null,
+  memo: [], exec: [], flash: {}, comp: { bld3: [], bld4: [], fto: [] }, pools: 'corners', track: 'standard', trackOn: null,
 });
 
 function load() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (v && v.v === 1) return { ...blank(), ...v, comp: { bld3: [], bld4: [], ...(v.comp || {}) } };
+    if (v && v.v === 1) return { ...blank(), ...v, comp: { bld3: [], bld4: [], fto: [], ...(v.comp || {}) } };
   } catch { /* fresh */ }
   return blank();
 }
@@ -53,7 +53,7 @@ export function day(k) {
 
 // ------------------------------------------------------------------ attempts (timer store)
 
-const EV_NAME = { '333bf': '3BLD', '444bf': '4BLD' };
+const EV_NAME = { '333bf': '3BLD', '444bf': '4BLD', fto: 'FTO' };
 export function sessionFor(event) {
   const id = store.order.find((x) => store.sessions[x].event === event);
   return id || createSession(EV_NAME[event], event);
@@ -261,6 +261,61 @@ export function gateStatus(id, k = today()) {
   return { state: k > COMP.date ? 'missed' : 'open', text: 'Sat 2 Jan' };
 }
 
+// ------------------------------------------------------------------ FTO
+
+// every solve of an FTO session (imported csTimer ones too), oldest first
+export function ftoSolves() {
+  const out = [];
+  for (const id of store.order) {
+    const s = store.sessions[id];
+    if (s.event === 'fto') for (const x of s.solves) out.push({ ...x, sid: id });
+  }
+  return out.sort((a, b) => a.ts - b.ts);
+}
+export const ftoOn = (k, block) => ftoSolves().filter((x) => x.fto && x.fto.day === k && (!block || x.fto.block === block));
+export function logFto({ ms, pen, scr, day: k, block }) {
+  const solve = { id: uid(), ms, pen, scr: scr || '', ts: Date.now(), fto: { day: k, block } };
+  addSolve(solve, sessionFor('fto'));
+  return solve;
+}
+const fteff = (x) => (x.pen === 'dnf' ? Infinity : x.ms + (x.pen === 2 ? 2000 : 0));
+// best rolling aoN (trimmed 5% each side, at least 1)
+export function bestAo(list, n) {
+  let best = null;
+  const eff = list.map(fteff);
+  for (let i = n; i <= eff.length; i++) {
+    const w = eff.slice(i - n, i).sort((a, b) => a - b);
+    const t = Math.max(1, Math.ceil(n * 0.05));
+    const mid = w.slice(t, n - t);
+    if (mid.some((v) => !Number.isFinite(v))) continue;
+    const a = mid.reduce((x, y) => x + y, 0) / mid.length;
+    if (best == null || a < best) best = a;
+  }
+  return best;
+}
+export function currentAo(list, n) {
+  if (list.length < n) return null;
+  const w = list.slice(-n).map(fteff).sort((a, b) => a - b);
+  const t = Math.max(1, Math.ceil(n * 0.05));
+  const mid = w.slice(t, n - t);
+  return mid.some((v) => !Number.isFinite(v)) ? Infinity : mid.reduce((x, y) => x + y, 0) / mid.length;
+}
+
+// FTO alg study progress, read from the FTO Algs page's own storage
+export function algCounts() {
+  let lbt = 0, l3t = 0;
+  try { lbt = (JSON.parse(localStorage.getItem('cubelab.lbt.v1') || '{}').learned || []).length; } catch { /* none */ }
+  try { l3t = Object.values(JSON.parse(localStorage.getItem('cubelab.l3t.times.v1') || '{}')).reduce((a, t) => a + (Array.isArray(t) ? t.length : 0), 0); } catch { /* none */ }
+  return { lbt, l3t };
+}
+// today's progress = now minus what it was when the day's first look happened
+export function algsToday(k = today()) {
+  const d = day(k);
+  const now = algCounts();
+  if (!d.algs0) { if (k !== today()) return { lbt: 0, l3t: 0, total: now }; d.algs0 = now; save(); }
+  return { lbt: now.lbt - d.algs0.lbt, l3t: now.l3t - d.algs0.l3t, total: now };
+}
+
 // ------------------------------------------------------------------ the Delusional track
 
 export function setTrack(t) { S.track = t; S.trackOn = today(); save(); }
@@ -303,7 +358,15 @@ export function goalStatus() {
   const ok4 = a4.filter(isOk);
   const c3 = S.comp.bld3.filter((x) => x && x.ok).map((x) => x.ms);
   const c4 = S.comp.bld4.filter(Boolean);
+  const fs = ftoSolves();
+  const ao50 = bestAo(fs, 50), ao12 = bestAo(fs, 12);
+  const cf = (S.comp.fto || []).map((x) => x && x.ms).filter(Boolean);
   return {
+    pf: {
+      hit: [ao50 != null && ao50 < 25000, ao50 != null && ao50 < 22000, ao12 != null && ao12 < 19000],
+      now: fs.length ? `best ao12 ${fmt(ao12)} · ao50 ${fmt(ao50)}` : 'No FTO solves yet',
+    },
+    cf: { hit: [cf.some((t) => t < 25000), cf.some((t) => t < 22000), cf.some((t) => t < 19000)], now: cf.length ? `Best ${fmt(Math.min(...cf))}` : 'On 2 Jan' },
     p3: {
       hit: [last20.length >= 20 && rate20 >= 0.5, median5 !== null && median5 < 90000, ok3.some((t) => t < 60000)],
       now: a3.length ? `${Math.round(rate20 * 100)}% of last ${last20.length} · best ${fmt(ok3.length ? Math.min(...ok3) : null)}` : 'No attempts yet',

@@ -3,13 +3,15 @@
 
 import {
   dayPlan, DAYS, START, END, COMP, WEEKS, GATES, GOALS, LEVELS, RULES, COMP_DAY, CAUSES, MEMO_METHODS,
-  fmtDay, weekOf, daysBetween, causeLabel, setsTargetBy, weekdayOf, CHECKPOINTS, TRACKS,
+  fmtDay, weekOf, daysBetween, causeLabel, setsTargetBy, weekdayOf, CHECKPOINTS, TRACKS, FTO_GOALS,
 } from './plan.js';
 import * as D from './data.js';
 import { mountPairs } from './w-pairs.js';
 import { mountMemo } from './w-memo.js';
 import { mountExec } from './w-exec.js';
 import { mountAttempts } from './w-attempts.js';
+import { mountSolves } from './w-solves.js';
+import { mountFtoAlgs, ftoAlgsMet } from './w-ftoalgs.js';
 import { mountSetup, mountGate, setupDone } from './w-misc.js';
 import { esc, btn, onAct, isTyping, secs, toast } from './ui.js';
 import { fmtRun } from './clock.js';
@@ -44,6 +46,8 @@ function met(b, k) {
     }
     case 'bld4': return D.attemptsOn('444bf', k, b.mode === 'sighted' ? ['sighted'] : ['attempt', 'comp']).length >= 1;
     case 'gate1': return !!D.S.locked;
+    case 'fto': return D.ftoOn(k, b.id).length >= b.n;
+    case 'ftoalgs': return ftoAlgsMet(b, k);
     default: return false;
   }
 }
@@ -60,7 +64,7 @@ function sweep(recheck = false) {
     if (m && !r.done) {
       r.done = true; r.at = Date.now();
       if (b.id === activeId) finishedActive = true;
-    } else if (recheck && !m && r.done && !r.manual && (b.type === 'bld3' || b.type === 'bld4')) r.done = false;
+    } else if (recheck && !m && r.done && !r.manual && (b.type === 'bld3' || b.type === 'bld4' || b.type === 'fto')) r.done = false;
   }
   D.save();
   return finishedActive;
@@ -140,8 +144,8 @@ function renderHero() {
   $('hero').innerHTML = `
     <div class="hero-top">
       <div>
-        <h1>3BLD + 4BLD sprint</h1>
-        <p class="dim">${esc(COMP.name)} · ${esc(fmtDay(COMP.date))} · 4BLD ${COMP.bld4.start} · 3BLD ${COMP.bld3.start}</p>
+        <h1>${D.S.track === 'fto' ? 'FTO + BLD sprint' : '3BLD + 4BLD sprint'}</h1>
+        <p class="dim">${esc(COMP.name)} · ${esc(fmtDay(COMP.date))} · 4BLD ${COMP.bld4.start} · FTO ${COMP.fto.r1} · 3BLD ${COMP.bld3.start}</p>
       </div>
       <div class="hero-count">${left > 0 ? `<b>${left}</b><span>day${left === 1 ? '' : 's'} to go</span>` : left === 0 ? '<b>Today</b><span>comp day</span>' : '<b>Done</b><span>comp over</span>'}</div>
     </div>
@@ -151,7 +155,7 @@ function renderHero() {
 
 // ------------------------------------------------------------------ session card
 
-const ICON = { setup: '⚙', pairs: '🔤', memo: '🧠', exec: '⚡', bld3: '3', bld4: '4', gate1: '◆' };
+const ICON = { setup: '⚙', pairs: '🔤', memo: '🧠', exec: '⚡', bld3: '3', bld4: '4', gate1: '◆', fto: '▲', ftoalgs: '📚' };
 
 function renderSteps() {
   const box = $('steps');
@@ -242,7 +246,7 @@ function renderSession() {
     steps: () => planFor(K).blocks.map((x) => ({ title: x.title, state: stateOf(K, x), on: x.id === activeId })),
     clock: () => ({ ms: rec(K, b.id).ms || 0, min: b.min }),
   };
-  const mount = { setup: mountSetup, pairs: mountPairs, memo: mountMemo, exec: mountExec, bld3: mountAttempts, bld4: mountAttempts, gate1: mountGate }[b.type];
+  const mount = { setup: mountSetup, pairs: mountPairs, memo: mountMemo, exec: mountExec, bld3: mountAttempts, bld4: mountAttempts, gate1: mountGate, fto: mountSolves, ftoalgs: mountFtoAlgs }[b.type];
   widget = mount(host, b, ctx);
   mountedFor = `${K}|${activeId}`;
   clockT = performance.now();
@@ -292,7 +296,8 @@ function compDayHtml() {
   return `<div class="sess-head"><div><div class="lbl">${esc(fmtDay(COMP.date))}</div><h2>Comp day · ${esc(COMP.short)}</h2>
     <p class="dim">Bank a success first, then chase speed.</p></div></div>
     <ol class="comp-plan">${COMP_DAY.map(([h, t]) => `<li><b>${esc(h)}</b><span>${esc(t)}</span></li>`).join('')}</ol>
-    <div class="comp-res"><div><h3>4BLD · ${COMP.bld4.start}</h3>${rows('bld4', 3)}</div><div><h3>3BLD · ${COMP.bld3.start}</h3>${rows('bld3', 5)}</div></div>
+    <div class="comp-res"><div><h3>4BLD · ${COMP.bld4.start}</h3>${rows('bld4', 3)}</div><div><h3>3BLD · ${COMP.bld3.start}</h3>${rows('bld3', 5)}</div>
+      <div><h3>FTO · ${COMP.fto.r1}</h3>${['Round 1', 'Round 2'].map((l, i) => `<div class="cr-row"><span class="lbl">${l} average</span><input class="text-input mono cr-f" data-i="${i}" placeholder="e.g. 23.41" value="${c.fto?.[i]?.ms ? esc(fmtRun(c.fto[i].ms)) : ''}" /></div>`).join('')}</div></div>
     <p class="hint">Fill these in as you go (or after). The goal ladder on the right ticks itself.</p>`;
 }
 function bindComp(card) {
@@ -300,6 +305,12 @@ function bindComp(card) {
     const m = String(s).trim().match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);
     return m ? Math.round(((Number(m[1]) || 0) * 60 + Number(m[2])) * 1000) : null;
   };
+  card.querySelectorAll('.cr-f').forEach((inp) => inp.addEventListener('change', () => {
+    D.S.comp.fto ||= [];
+    D.S.comp.fto[+inp.dataset.i] = { ms: parse(inp.value) };
+    D.save();
+    renderSide();
+  }));
   card.querySelectorAll('.cr-t, .cr-r').forEach((inp) => inp.addEventListener('change', () => {
     const { ev, i } = inp.dataset;
     const t = card.querySelector(`.cr-t[data-ev="${ev}"][data-i="${i}"]`).value;
@@ -330,8 +341,15 @@ function renderSide() {
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const pp = D.pairPlan(K);
   const mw = D.S.memo.filter((x) => x.ok).slice(-10);
+  const fs = D.ftoSolves();
+  const al = D.algCounts();
+  const ftoNums = D.S.track === 'fto' ? `
+      <div><b>${fs.length >= 12 ? fmtRun(D.currentAo(fs, 12)) : '—'}</b><span>FTO ao12 now</span></div>
+      <div><b>${fs.length >= 50 ? fmtRun(D.currentAo(fs, 50)) : '—'}</b><span>FTO ao50 now</span></div>
+      <div><b>${al.lbt}</b><span>LBT cases learned</span></div>
+      <div><b>${al.l3t}</b><span>1L3T trainer reps</span></div>` : '';
   $('numbers').innerHTML = `<div class="card-title">Where you are</div>
-    <div class="nums">
+    <div class="nums">${ftoNums}
       <div><b>${rate == null ? '—' : rate + '%'}</b><span>3BLD success, last ${last20.length || 20}</span></div>
       <div><b>${ok3.length ? fmtRun(Math.min(...ok3.map(D.effMs))) : '—'}</b><span>3BLD best</span></div>
       <div><b>${secs(avg(memos))}</b><span>memo avg</span></div>
@@ -354,8 +372,8 @@ function renderSide() {
   $('goals').innerHTML = `<div class="card-title">Goal ladder</div>
     <div class="track-row"><span class="lbl">Track</span>
       <div class="track-sw" role="radiogroup" aria-label="Track">${Object.entries(TRACKS).map(([id, l]) => `<button type="button" role="radio" aria-checked="${D.S.track === id}" class="${D.S.track === id ? 'on' : ''}${id === 'delusional' ? ' del' : ''}" data-act="track" data-v="${id}">${l}</button>`).join('')}</div></div>
-    <p class="hint">${del ? 'Delusional: 8–12 3BLD attempts a day, extra speed drills, all letter pairs by 24 Dec, and checkpoints that tell you honestly when a goal is off.' : 'Standard aims at Solid and Stretch. Switch to Delusional for more daily volume and hard checkpoints.'}</p><table class="ladder"><thead><tr><th></th>${LEVELS.map((l) => `<th>${l}</th>`).join('')}</tr></thead><tbody>
-    ${GOALS.map((g) => `<tr><th>${esc(g.label)}<small>${esc(gs[g.id].now)}</small></th>${g.levels.map((l, i) => `<td class="${gs[g.id].hit[i] ? 'hit' : ''}">${gs[g.id].hit[i] ? '✓ ' : ''}${esc(l)}</td>`).join('')}</tr>`).join('')}
+    <p class="hint">${D.S.track === 'fto' ? 'FTO first: FTO algs and solves every day, plus a small BLD slot aimed at one success in each. FTO goals are estimates from your ~25 s ao100 in November.' : del ? 'Delusional: 8–12 3BLD attempts a day, extra speed drills, all letter pairs by 24 Dec, and checkpoints that tell you honestly when a goal is off.' : 'BLD aims at Solid and Stretch. Delusional adds daily volume and hard checkpoints; FTO first makes FTO the main work.'}</p><table class="ladder"><thead><tr><th></th>${LEVELS.map((l) => `<th>${l}</th>`).join('')}</tr></thead><tbody>
+    ${(D.S.track === 'fto' ? [...FTO_GOALS, ...GOALS] : GOALS).map((g) => `<tr><th>${esc(g.label)}<small>${esc(gs[g.id].now)}</small></th>${g.levels.map((l, i) => `<td class="${gs[g.id].hit[i] ? 'hit' : ''}">${gs[g.id].hit[i] ? '✓ ' : ''}${esc(l)}</td>`).join('')}</tr>`).join('')}
   </tbody></table>`;
 
   renderLog();
@@ -421,12 +439,13 @@ onAct(document.body, {
     const v = b.dataset.v;
     if (v === D.S.track) return;
     if (widget?.busy?.()) { toast('Finish or cancel the current attempt first'); return; }
+    if (v === 'fto' && !confirm('FTO first?\n\n• Every day: FTO algs (LBT this week, then 1L3T) and 25 timed FTO solves\n• BLD shrinks to 3 3BLD attempts a day and a 4BLD attempt every third day, aimed at one success each\n• A letter-pair set every other day\n• Week 3: a cold FTO ao5 first thing, like round 1\n\nYou can switch back any time; nothing you logged is lost.')) return;
     if (v === 'delusional' && !confirm('Go Delusional?\n\n• 8 3BLD attempts a day (12 from 16 Dec) instead of 4–6\n• An extra speed-drill block\n• Two letter-pair sets most days, all 24 by 24 Dec\n• Checkpoints on 18, 20, 25 and 30 Dec\n\nYou can switch back any time; nothing you logged is lost.')) return;
     tickClock(true);
     D.setTrack(v);
     activeId = null;
     renderAll();
-    toast(v === 'delusional' ? 'Delusional track on. The extras come after the normal blocks.' : 'Back on the Standard track');
+    toast(v === 'fto' ? 'FTO first. Today starts with FTO.' : v === 'delusional' ? 'Delusional track on. The extras come after the normal blocks.' : 'Back on the BLD track');
   },
   light: () => { const d = D.day(K); d.light = !d.light; D.save(); activeId = null; renderAll(); },
   stop: () => { if (widget?.busy?.()) { toast('Finish or cancel the current attempt first'); return; } tickClock(true); D.day(K).stopped = true; D.save(); renderAll(); },

@@ -15,6 +15,8 @@ export const COMP = {
   checkIn: '08:30–09:00',
   bld3: { event: '333bf', format: 'Best of 5', attempts: 5, limitMs: 20 * 60000, start: '13:30', end: '14:10' },
   bld4: { event: '444bf', format: 'Best of 3', attempts: 3, limitMs: 45 * 60000, start: '08:00', end: '08:50' },
+  // FTO's first day as an official event. Cutoff: one of the first two solves under 3:30.
+  fto: { event: 'fto', format: 'Average of 5', r1: '11:20', r2: '15:50', cutoffMs: 210000, limitMs: 300000 },
 };
 
 // A session that runs past midnight still belongs to the day it started: days turn over at 04:00.
@@ -65,14 +67,19 @@ export const NEW_SETS_DELUSIONAL = {
   '2026-12-23': 2, '2026-12-24': 1,
 };
 export const LAST_NEW_SET_DAY = '2026-12-29';
-export const setsOn = (k, track) => ((track === 'delusional' ? NEW_SETS_DELUSIONAL : NEW_SETS)[k] || 0);
+// FTO-first track: one new set every other day, so BLD memo keeps moving on 10 minutes a day.
+export const NEW_SETS_FTO = {
+  '2026-12-11': 1, '2026-12-12': 1, '2026-12-13': 1, '2026-12-15': 1, '2026-12-17': 1, '2026-12-19': 1,
+  '2026-12-21': 1, '2026-12-23': 1, '2026-12-26': 1, '2026-12-28': 1,
+};
+const setTable = (track) => (track === 'delusional' ? NEW_SETS_DELUSIONAL : track === 'fto' ? NEW_SETS_FTO : NEW_SETS);
+export const setsOn = (k, track) => setTable(track)[k] || 0;
 // sets you should have learned by the end of day k
-export const setsTargetBy = (k, track) => Object.entries(track === 'delusional' ? NEW_SETS_DELUSIONAL : NEW_SETS)
-  .filter(([d]) => d <= k).reduce((a, [, n]) => a + n, 0);
+export const setsTargetBy = (k, track) => Object.entries(setTable(track)).filter(([d]) => d <= k).reduce((a, [, n]) => a + n, 0);
 
 // ------------------------------------------------------------------ the Delusional track
 
-export const TRACKS = { standard: 'Standard', delusional: 'Delusional' };
+export const TRACKS = { standard: 'BLD', delusional: 'BLD delusional', fto: 'FTO first' };
 // 3BLD attempts a day in total (all blocks together) on the Delusional track
 export const DELUSIONAL_VOLUME = (k) => (k < '2026-12-16' ? 8 : 12);
 // Checkpoints: miss one and that part of Delusional is off; go for Stretch instead.
@@ -169,6 +176,30 @@ const B = {
     what: 'More letter flash, mostly your slowest letters, plus a written-memo solve at full speed. Every pause between targets costs you the sub-1:00.',
     done: `${written} written-memo solves and ${flash} flash rounds today in total`,
   }),
+  // ---- FTO-first track
+  fto: (n, mode = 'normal') => ({
+    id: 'fto', type: 'fto', event: 'fto', n, mode, min: mode === 'base' ? 35 : 25,
+    title: mode === 'base' ? 'FTO baseline' : 'FTO solves',
+    what: mode === 'base'
+      ? 'Normal solves with WCA inspection, nothing special. This is your starting ao5/ao12/ao25, so the page can show you improving.'
+      : 'Timed solves with WCA inspection. Plan the first centre and the first triple in inspection every time, then solve without stopping to look.',
+    done: `${n} FTO solves logged here`,
+  }),
+  ftocomp: () => ({
+    id: 'ftocomp', type: 'fto', event: 'fto', n: 5, mode: 'comp', min: 5,
+    title: 'FTO cold ao5', what: 'Five solves first thing, no warm-up, like round 1 at the comp. Count this average, not the warmed-up ones.',
+    done: 'Five solves logged',
+  }),
+  ftoalgs: (phase, n) => ({
+    id: 'ftoalgs', type: 'ftoalgs', phase, n, min: 20,
+    title: phase === 'lbt' ? 'FTO algs: LBT' : phase === 'l3t' ? 'FTO algs: 1L3T' : 'FTO algs: recap',
+    what: phase === 'lbt'
+      ? 'Learn the next algorithmic LBT cases in the study order on the FTO Algs page (essentials first), and tick them as learned there.'
+      : phase === 'l3t'
+        ? 'Add the next few 1L3T cases in Canyon\'s order (T/TCP, then X & Y, O…) to your selection, then drill them in the built-in trainer.'
+        : 'No new algs before the comp. Recap your selected 1L3T cases in the trainer so they stay automatic.',
+    done: phase === 'lbt' ? `${n} more LBT cases ticked as learned today` : `${n} trainer reps today`,
+  }),
   gate1: () => ({
     id: 'gate1', type: 'gate1', title: 'Gate: lock your 3BLD memo', min: 5,
     what: 'Look at the story vs palace results and lock the method with the higher success rate (tie: the faster one).',
@@ -198,6 +229,7 @@ export function dayPlan(k, ctx = {}) {
 
   const light = ctx.light || k === '2026-12-24' || k === '2026-12-25';
   const track = ctx.track;
+  if (track === 'fto' && k >= '2026-12-13') return ftoDay(k, ctx, out, light);
   const del = track === 'delusional';
   // Delusional extras go after a normal day's session (not light days, kick-off, taper or comp day)
   const extras = (o) => {
@@ -274,12 +306,61 @@ export function dayPlan(k, ctx = {}) {
   return extras(out);
 }
 
+// The FTO-first track (chosen 13 Dec): FTO is the main work; BLD gets a small daily slot aimed at one
+// success each, and a 4BLD attempt every third day.
+function ftoDay(k, ctx, out, light) {
+  const week = weekOf(k);
+  const fourDay = ['2026-12-14', '2026-12-17', '2026-12-20', '2026-12-23', '2026-12-26', '2026-12-29'].includes(k);
+  const algs = k <= '2026-12-19' ? B.ftoalgs('lbt', 3) : k <= '2026-12-27' ? B.ftoalgs('l3t', 40) : B.ftoalgs('recap', 30);
+  const pairs = B.pairs(k, 'fto');
+  pairs.min = 10;
+  if (k >= '2026-12-31') {
+    out.kind = 'taper';
+    out.title = k === '2027-01-01' ? 'Taper · early night' : 'Taper';
+    out.note = k === '2027-01-01'
+      ? 'Short and easy. Pack your blindfold and go to bed early: 4BLD starts at 08:00 tomorrow, FTO round 1 at 11:20.'
+      : 'Short session. Confidence, not volume.';
+    out.blocks = [B.ftocomp(), B.fto(12), B.bld3('easy', 5)];
+    return out;
+  }
+  if (light) {
+    out.kind = 'light';
+    out.title = k === '2026-12-24' || k === '2026-12-25' ? 'Light day' : 'Light day (your choice)';
+    out.note = 'Solves and a letter-pair review. No new algs, no BLD attempts.';
+    out.blocks = [B.fto(12), pairs];
+    return out;
+  }
+  const bld3 = B.bld3('volume', 3);
+  bld3.min = 15;
+  bld3.what = 'Three full attempts at a calm pace. One success at the comp is the goal, so accuracy beats speed.';
+  if (week.n === 3) {
+    out.kind = 'compsim';
+    out.title = `Week 3 · comp simulation`;
+    out.note = 'Cold first: the comp gives you no warm-up.';
+    const cold3 = k === '2026-12-27' || k === '2026-12-30';
+    out.blocks = [...(fourDay ? [B.bld4('limit')] : []), B.ftocomp(), algs, B.fto(20), pairs, cold3 ? B.bld3('comp', 5) : bld3];
+    return out;
+  }
+  out.title = `Week ${week.n} · FTO first`;
+  const base = k === '2026-12-13';
+  out.note = base
+    ? 'Day 1 of FTO first: get your baseline today, then start on the LBT algs.'
+    : k <= '2026-12-19' ? 'LBT week: new algs every day, then solves to use them.' : '1L3T weeks: a few new cases a day, drilled until automatic.';
+  out.blocks = [algs, base ? B.fto(25, 'base') : B.fto(25), pairs, bld3, ...(fourDay ? [B.bld4('full')] : [])];
+  return out;
+}
+
 // The goal ladder from the plan doc.
 export const GOALS = [
   { id: 'p3', label: '3BLD in practice', levels: ['50% success over your last 20 attempts', 'Consistent sub-1:30 successes', 'Sub-1:00 single'] },
   { id: 'c3', label: '3BLD at the comp', levels: ['One success', 'Sub-1:30 success', 'Sub-1:15 success'] },
   { id: 'p4', label: '4BLD in practice', levels: ['First success by 23 Dec', 'Two successes', 'Sub-12:00 success'] },
   { id: 'c4', label: '4BLD at the comp', levels: ['A finished attempt inside 45:00', 'An official success', 'Sub-10:00 official success'] },
+];
+// FTO rows (estimates from your ~25 s ao100 in November)
+export const FTO_GOALS = [
+  { id: 'pf', label: 'FTO in practice', levels: ['Sub-25 ao50', 'Sub-22 ao50', 'Sub-19 ao12'] },
+  { id: 'cf', label: 'FTO at the comp', levels: ['Sub-25 official average', 'Sub-22 official average', 'Sub-19 official average'] },
 ];
 export const LEVELS = ['Solid', 'Stretch', 'Delusional'];
 
@@ -296,7 +377,9 @@ export const RULES = [
 export const COMP_DAY = [
   ['Before 08:00', 'Arrive early. 4BLD is the first event of the day (08:00–08:50), before check-in even closes. If you want to use your own blindfold, ask the Delegate before the event starts.'],
   ['4BLD (Best of 3, 45:00 in total)', 'One calm attempt at practice pace. Don\'t chase a time. All three attempts share 45:00, so if attempt 1 takes over 22:30 you won\'t get a third. Finishing an attempt already covers your side of the bet.'],
+  ['FTO round 1 (Average of 5), 11:20', 'FTO\'s first official results anywhere. Cutoff: one of your first two solves under 3:30, so just solve normally. Plan the first centre and first triple in inspection, as you do in practice. Time limit 5:00.'],
   ['3BLD (Best of 5, 20:00 in total), 13:30', 'Attempt 1 is your safe one: memo at a comfortable pace and run through the letters once before the blindfold goes on. If it succeeds, go at practice speed for the rest. If it DNFs, stay in safe mode until you bank one. Five attempts at ~2:30 is 12:30, well inside 20:00.'],
+  ['FTO round 2, 15:50', 'If you get through, same routine. A clean average beats chasing a single.'],
   ['Keep the palace clean', 'Use a different route for 4BLD than for 3BLD, so the morning\'s images don\'t bleed into the afternoon.'],
   ['Between attempts', 'Don\'t replay the last memo. Drink some water, reset, memo fresh.'],
 ];

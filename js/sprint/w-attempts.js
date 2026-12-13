@@ -16,18 +16,18 @@ const CAUSE_KEYS = { KeyM: 'memo', KeyE: 'exec', KeyT: 'trace', KeyP: 'parity', 
 // ------------------------------------------------------------------ csTimer-style numbers
 
 // mo3: any DNF → DNF. aoN: drop the best and worst (5% each side, at least 1); more DNFs than that → DNF.
-function avg(vals, mean) {
+export function avg(vals, mean) {
   if (mean) return vals.some((v) => !Number.isFinite(v)) ? Infinity : vals.reduce((a, b) => a + b, 0) / vals.length;
   const trim = Math.max(1, Math.ceil(vals.length * 0.05));
   const s = vals.slice().sort((a, b) => a - b).slice(trim, vals.length - trim);
   return s.some((v) => !Number.isFinite(v)) ? Infinity : s.reduce((a, b) => a + b, 0) / s.length;
 }
-function rolling(eff, n, mean) {
+export function rolling(eff, n, mean) {
   const out = new Array(eff.length).fill(null);
   for (let i = n - 1; i < eff.length; i++) out[i] = avg(eff.slice(i - n + 1, i + 1), mean);
   return out;
 }
-const bestOf = (arr) => { const v = arr.filter((x) => x != null); return v.length ? Math.min(...v) : null; };
+export const bestOf = (arr) => { const v = arr.filter((x) => x != null); return v.length ? Math.min(...v) : null; };
 const fmtStat = (v) => (v == null ? '–' : fmtRun(v));
 const fmtTime = (x) => (isOk(x) ? fmtRun(effMs(x)) + (x.pen === 2 ? '+' : '') : `DNF(${fmtRun(x.ms)})`);
 

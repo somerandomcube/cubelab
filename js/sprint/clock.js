@@ -79,6 +79,13 @@ const pending = {};
 
 function fallback(ev) {
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  if (ev === 'fto') {
+    const f = ['U', 'F', 'L', 'R', 'B', 'D', 'BL', 'BR'];
+    const out = [];
+    let last = '';
+    while (out.length < 30) { const x = pick(f); if (x === last) continue; last = x; out.push(x + pick(['', "'"])); }
+    return { alg: out.join(' '), official: false };
+  }
   const faces = ['U', 'D', 'R', 'L', 'F', 'B'];
   const out = [];
   let last = '';

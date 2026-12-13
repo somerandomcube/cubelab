@@ -321,3 +321,16 @@ body.timing .tv-top { opacity: 0; pointer-events: none; transition: opacity 0.15
 .cp-list { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12px; color: var(--muted); }
 .cp-list li.ok { color: var(--good); }
 .cp-off { margin: 8px 0 0; font-size: 12.5px; color: var(--amber); }
+
+/* ---------- FTO blocks ---------- */
+.tv-opt { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--muted); margin-right: 6px; cursor: pointer; }
+.timer-display.inspecting.holding { color: var(--warn); }
+.timer-display.inspecting.ready { color: var(--good); }
+.fa-stage { align-items: stretch; text-align: left; gap: 10px; }
+.fa-count { font-size: 15px; text-align: center; }
+.fa-count b { font: 700 26px var(--mono); }
+.fa-bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.fa-bar i { display: block; height: 100%; background: var(--good); }
+.fa-how { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13.5px; }
+.fa-how b { color: var(--text); }
+.comp-res { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
