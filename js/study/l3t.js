@@ -154,7 +154,10 @@ function algItems(id, c) {
   const fixed = (i) => (c.fixedAlgs?.[i]
     ? `<span class="alt fixed" title="${esc(`Corrected here, not in the trainer's source:\n${c.fixNote}`)}">fixed</span>`
     : '');
-  return c.a.map((a, i) => `<li><span class="alg-text">${i ? '<span class="alt">alt</span>' : ''}${fixed(i)}${esc(algText(a))}</span>${play(i)}</li>`).join('');
+  // The user's own algs come first; the tutorial doesn't show them, so they get no ▶.
+  const own = c.own || 0;
+  const tag = (i) => (i < own ? '<span class="alt">mine</span>' : i ? '<span class="alt">alt</span>' : '');
+  return c.a.map((a, i) => `<li><span class="alg-text">${tag(i)}${fixed(i)}${esc(algText(a))}</span>${i < own ? '' : play(i)}</li>`).join('');
 }
 
 function caseCard(id, c, svg) {
@@ -272,11 +275,25 @@ function closeAlgPanel() {
 // AUF assumes another angle than the main alg, and Setups that give the case a U off the main
 // alg's angle. Each applies only while the trainer still serves the data it was made against.
 // serve.py applies the same file to the embedded trainer.
-async function loadFixes() {
+const loadFixes = () => loadCases('./l3t-fixes.json');
+
+async function loadCases(file) {
   try {
-    const res = await fetch(new URL('./l3t-fixes.json', import.meta.url), { cache: 'no-cache' });
+    const res = await fetch(new URL(file, import.meta.url), { cache: 'no-cache' });
     return res.ok ? (await res.json()).cases || {} : {};
   } catch { return {}; }
+}
+
+// The user's own algs (my-algs.json, by case name) go in front of the listed ones.
+function applyOwn(info, own) {
+  for (const c of Object.values(info)) {
+    const algs = own[c.name];
+    if (!algs) continue;
+    c.a = [...algs, ...c.a];
+    c.fixedAlgs = c.fixedAlgs && [...algs.map(() => false), ...c.fixedAlgs];
+    c.own = algs.length;
+  }
+  return info;
 }
 
 function applyFixes(info, fixes) {
@@ -295,11 +312,12 @@ async function load() {
   $('l3tStatus').className = 'lbt-status';
   $('l3tStatus').textContent = 'Loading cases…';
   try {
-    const [info, svgs, fixes] = await Promise.all([
+    const [info, svgs, fixes, own] = await Promise.all([
       ...['algs_info.json', 'combined.json'].map((f) => fetchCached(new URL(f, DATA).href, 'cubelab-l3t')),
       loadFixes(),
+      loadCases('./my-algs.json'),
     ]);
-    const n = render(applyFixes(JSON.parse(info.text), fixes), JSON.parse(svgs.text));
+    const n = render(applyOwn(applyFixes(JSON.parse(info.text), fixes), own), JSON.parse(svgs.text));
     $('l3tStatus').textContent = '';
     const cachedAt = info.cachedAt || svgs.cachedAt;
     $('l3tInfo').textContent = `${n} cases`

@@ -1,0 +1,6 @@
+{
+ "about": "The user's own 1L3T algs, by case name. Shown first on the case card; the listed algs become alts. Each one is checked in the FTO simulator (fto_method/l3t_check: status(setup, expand(alg)) must be 'ok' from the corrected Setup in l3t-fixes.json) before it goes in here.",
+ "cases": {
+  "Tr0": ["[U] {L,U} R U' R2' D' R U R' D R"]
+ }
+}
