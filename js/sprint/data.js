@@ -303,17 +303,16 @@ export function currentAo(list, n) {
 
 // FTO alg study progress, read from the FTO Algs page's own storage
 export function algCounts() {
-  let lbt = 0, l3t = 0;
-  try { lbt = (JSON.parse(localStorage.getItem('cubelab.lbt.v1') || '{}').learned || []).length; } catch { /* none */ }
+  let l3t = 0;
   try { l3t = Object.values(JSON.parse(localStorage.getItem('cubelab.l3t.times.v1') || '{}')).reduce((a, t) => a + (Array.isArray(t) ? t.length : 0), 0); } catch { /* none */ }
-  return { lbt, l3t };
+  return { l3t };
 }
 // today's progress = now minus what it was when the day's first look happened
 export function algsToday(k = today()) {
   const d = day(k);
   const now = algCounts();
-  if (!d.algs0) { if (k !== today()) return { lbt: 0, l3t: 0, total: now }; d.algs0 = now; save(); }
-  return { lbt: now.lbt - d.algs0.lbt, l3t: now.l3t - d.algs0.l3t, total: now };
+  if (!d.algs0) { if (k !== today()) return { l3t: 0, total: now }; d.algs0 = now; save(); }
+  return { l3t: now.l3t - d.algs0.l3t, total: now };
 }
 
 // ------------------------------------------------------------------ the Delusional track

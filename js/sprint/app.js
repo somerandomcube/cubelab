@@ -346,7 +346,6 @@ function renderSide() {
   const ftoNums = D.S.track === 'fto' ? `
       <div><b>${fs.length >= 12 ? fmtRun(D.currentAo(fs, 12)) : '—'}</b><span>FTO ao12 now</span></div>
       <div><b>${fs.length >= 50 ? fmtRun(D.currentAo(fs, 50)) : '—'}</b><span>FTO ao50 now</span></div>
-      <div><b>${al.lbt}</b><span>LBT cases learned</span></div>
       <div><b>${al.l3t}</b><span>1L3T trainer reps</span></div>` : '';
   $('numbers').innerHTML = `<div class="card-title">Where you are</div>
     <div class="nums">${ftoNums}
@@ -439,7 +438,7 @@ onAct(document.body, {
     const v = b.dataset.v;
     if (v === D.S.track) return;
     if (widget?.busy?.()) { toast('Finish or cancel the current attempt first'); return; }
-    if (v === 'fto' && !confirm('FTO first?\n\n• Every day: FTO algs (LBT this week, then 1L3T) and 25 timed FTO solves\n• BLD shrinks to 3 3BLD attempts a day and a 4BLD attempt every third day, aimed at one success each\n• A letter-pair set every other day\n• Week 3: a cold FTO ao5 first thing, like round 1\n\nYou can switch back any time; nothing you logged is lost.')) return;
+    if (v === 'fto' && !confirm('FTO first?\n\n• Every day: 1L3T algs and 25 timed FTO solves\n• BLD shrinks to 3 3BLD attempts a day and a 4BLD attempt every third day, aimed at one success each\n• A letter-pair set every other day\n• Week 3: a cold FTO ao5 first thing, like round 1\n\nYou can switch back any time; nothing you logged is lost.')) return;
     if (v === 'delusional' && !confirm('Go Delusional?\n\n• 8 3BLD attempts a day (12 from 16 Dec) instead of 4–6\n• An extra speed-drill block\n• Two letter-pair sets most days, all 24 by 24 Dec\n• Checkpoints on 18, 20, 25 and 30 Dec\n\nYou can switch back any time; nothing you logged is lost.')) return;
     tickClock(true);
     D.setTrack(v);

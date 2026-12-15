@@ -3,6 +3,7 @@
 // "1 Look Last 3 Triples Tutorial" YouTube playlist. The trainer itself is ./trainer.js.
 
 import { $, esc, fetchCached, loadSettings, bindToggles, studyList, learnBtn, setupHtml, PROGRESS, chipsHtml } from './common.js';
+import { recogSvg } from './l3t-recog.js';
 
 const DATA = new URL('./data/', import.meta.url);
 // The case selection (a JSON array of case ids). The key is the one mihlefeld's trainer used,
@@ -135,9 +136,15 @@ export async function showTrainer(mode) {
   m.show(mode, api);
 }
 
-const diagramImg = (c, svg) => (svg
-  ? `<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}" alt="${esc(c.name)}" loading="lazy" />`
-  : '');
+// The case picture, with its recognition view (only the stickers to look at) stacked on top;
+// hovering swaps them (css/lbt.css, .case-pic).
+const svgUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+function diagramImg(c, svg) {
+  if (!svg) return '';
+  const full = `<img src="${svgUrl(svg)}" alt="${esc(c.name)}" loading="lazy" />`;
+  const recog = recogSvg(svg);
+  return recog ? `<span class="case-pic">${full}<img class="recog" src="${svgUrl(recog)}" alt="" loading="lazy" /></span>` : full;
+}
 
 function algItems(id, c) {
   const lesson = lessonOf(c.name);

@@ -160,6 +160,15 @@ html, body { min-width: 360px; }
 .diagram.small svg { width: 84px; height: 84px; }
 .diagram img { width: 190px; max-width: 100%; height: auto; display: block; }
 .compact .diagram img { width: 120px; }
+/* 1L3T picture: hovering the card (or tapping the picture) leaves only the recognition stickers */
+.case-pic { display: grid; max-width: 100%; }
+.case-pic img { grid-area: 1 / 1; transition: opacity 0.12s; }
+.case-pic .recog, .diagram:hover .case-pic img:not(.recog) { opacity: 0; }
+.diagram:hover .case-pic .recog { opacity: 1; }
+@media (hover: hover) {
+  .case:hover .case-pic img:not(.recog) { opacity: 0; }
+  .case:hover .case-pic .recog { opacity: 1; }
+}
 
 .case-src { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
 .case-notes { font-size: 12.5px; font-style: italic; color: #b9c1d3; margin: 0; }

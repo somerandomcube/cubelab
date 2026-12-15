@@ -192,13 +192,11 @@ const B = {
   }),
   ftoalgs: (phase, n) => ({
     id: 'ftoalgs', type: 'ftoalgs', phase, n, min: 20,
-    title: phase === 'lbt' ? 'FTO algs: LBT' : phase === 'l3t' ? 'FTO algs: 1L3T' : 'FTO algs: recap',
-    what: phase === 'lbt'
-      ? 'Learn the next algorithmic LBT cases in the study order on the FTO Algs page (essentials first), and tick them as learned there.'
-      : phase === 'l3t'
-        ? 'Add the next few 1L3T cases in Canyon\'s order (T/TCP, then X & Y, O…) to your selection, then drill them in the built-in trainer.'
-        : 'No new algs before the comp. Recap your selected 1L3T cases in the trainer so they stay automatic.',
-    done: phase === 'lbt' ? `${n} more LBT cases ticked as learned today` : `${n} trainer reps today`,
+    title: phase === 'l3t' ? 'FTO algs: 1L3T' : 'FTO algs: recap',
+    what: phase === 'l3t'
+      ? 'Add the next few 1L3T cases in Canyon\'s order (T/TCP, then X & Y, O…) to your selection, then drill them in the built-in trainer.'
+      : 'No new algs before the comp. Recap your selected 1L3T cases in the trainer so they stay automatic.',
+    done: `${n} trainer reps today`,
   }),
   gate1: () => ({
     id: 'gate1', type: 'gate1', title: 'Gate: lock your 3BLD memo', min: 5,
@@ -311,7 +309,7 @@ export function dayPlan(k, ctx = {}) {
 function ftoDay(k, ctx, out, light) {
   const week = weekOf(k);
   const fourDay = ['2026-12-14', '2026-12-17', '2026-12-20', '2026-12-23', '2026-12-26', '2026-12-29'].includes(k);
-  const algs = k <= '2026-12-19' ? B.ftoalgs('lbt', 3) : k <= '2026-12-27' ? B.ftoalgs('l3t', 40) : B.ftoalgs('recap', 30);
+  const algs = k <= '2026-12-27' ? B.ftoalgs('l3t', 40) : B.ftoalgs('recap', 30);
   const pairs = B.pairs(k, 'fto');
   pairs.min = 10;
   if (k >= '2026-12-31') {
@@ -344,8 +342,8 @@ function ftoDay(k, ctx, out, light) {
   out.title = `Week ${week.n} · FTO first`;
   const base = k === '2026-12-13';
   out.note = base
-    ? 'Day 1 of FTO first: get your baseline today, then start on the LBT algs.'
-    : k <= '2026-12-19' ? 'LBT week: new algs every day, then solves to use them.' : '1L3T weeks: a few new cases a day, drilled until automatic.';
+    ? 'Day 1 of FTO first: get your baseline today, then start on the 1L3T algs.'
+    : '1L3T weeks: a few new cases a day, drilled until automatic.';
   out.blocks = [algs, base ? B.fto(25, 'base') : B.fto(25), pairs, bld3, ...(fourDay ? [B.bld4('full')] : [])];
   return out;
 }
