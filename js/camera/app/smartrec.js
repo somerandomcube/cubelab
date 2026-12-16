@@ -75,7 +75,7 @@ export function initSmart(st) {
     } finally { $('#btnSmConnect').disabled = false; show(); }
   }
 
-  const newRecorder = () => new ClipRecorder({ width: st.cap.aw, height: st.cap.ah, bitrate: 5_000_000 }).start();
+  const newRecorder = () => new ClipRecorder({ width: st.cap.aw, height: st.cap.ah, ...st.cap.clipRate(5_000_000) }).start();
 
   async function start() {
     const cal = loadCalibration();
@@ -92,7 +92,7 @@ export function initSmart(st) {
         $('#camEmpty').classList.add('hidden');
       }
       st.flip = !!cal.flip;
-      st.cap.start(st.onFrame, { maxWidth: cal.width, flip: st.flip });
+      st.cap.start(st.onFrame, { maxWidth: cal.width, flip: st.flip, turned: !!cal.turned });
       st.cap.recordOnly = true;   // every camera frame, no live tracking (as in the drills)
       sm.cal = cal; sm.rec = await newRecorder(); sm.packets = [];
       sm.session = new SmartSession();

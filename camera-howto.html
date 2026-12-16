@@ -130,6 +130,24 @@
         <li>Lock focus/exposure if the app allows it; keep the phone awake and plugged in.</li>
         <li>Mirroring doesn't matter: setup detects a mirrored picture and un-mirrors it for tracking.</li>
       </ul>
+      <h3 id="usb">Phone over USB: 60 or 120 fps without an app</h3>
+      <p>Only when CubeLab runs from its folder on your own PC (<span class="mono">python serve.py</span>, then
+        <span class="mono">http://localhost:5173/camera.html</span>), not on the website: a website can't reach the phone. For Android phones.</p>
+      <ol>
+        <li>On the phone, once: switch on <b>USB debugging</b> (Settings → Developer options). Plug it in, and
+          press <b>Allow</b> when it asks whether to trust this computer.</li>
+        <li>Close Iriun, DroidCam and the phone's own camera app: only one can use the camera.</li>
+        <li>Mount the phone <b>on its side</b>. If the picture comes out upside down, tick "Picture is upside
+          down" in Setup.</li>
+        <li>In Setup, pick <b>Phone over USB · 60 fps</b> or <b>· 120 fps</b>, press Start camera, and go through
+          the whole setup. Live and Train then use it by themselves.</li>
+        <li><b>Lock the phone</b> (power button). It films on with its screen off. With the screen
+          on, Samsung's "Keep screen on while viewing" can take the camera for a few seconds.</li>
+      </ol>
+      <p><b>60 or 120?</b> Live tracking can't analyse 120 pictures a second, so use 60 for Live. 120 is for
+        recordings (Train), which keep every picture; it needs about twice the light, and the phone gets warm
+        after some minutes, so stop the camera between rounds. Each choice needs its own
+        setup, and the last one is remembered.</p>
     </section>
 
     <section id="setup" class="card">
@@ -252,6 +270,9 @@
         <dt>The move check fails</dt>
         <dd>Do it a bit slower, keep the cube in view, check the light. If it keeps failing, redo Colours — and if the
           camera faces you, try over the shoulder.</dd>
+        <dt>"Another app on the phone took the camera" or "The phone's video stopped"</dt>
+        <dd>It tries again every 2 seconds by itself. Lock the phone, close other camera apps on it, and check the
+          cable (an angled plug may only work one way up).</dd>
         <dt>Frame rate is low</dt>
         <dd>Raise it in the phone app, use USB instead of Wi-Fi, close other apps using the camera.</dd>
         <dt>"Tracking had lost the scramble and re-synced"</dt>

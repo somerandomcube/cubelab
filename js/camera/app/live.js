@@ -70,7 +70,7 @@ export function initLive(st) {
         return;
       }
       st.flip = !!cal.flip;
-      st.cap.start(st.onFrame, { maxWidth: cal.width, flip: st.flip });
+      st.cap.start(st.onFrame, { maxWidth: cal.width, flip: st.flip, turned: !!cal.turned });
       const cam = cameraFrom(cal);
       if (!st.fe) { st.fe = new FrontEndB(cam, cal.colour, { modelUrl: await modelUrl() }); st.ep = await st.fe.init(); }
       st.fe.cam = cam; st.fe.colour = cal.colour;
@@ -374,7 +374,7 @@ export function initLive(st) {
       verdict($('#liveMsg'), [['ok', 'Finish the solve first — then record.']]); return;
     }
     if (!recordingSupported()) { verdict($('#liveMsg'), [['bad', 'This browser can’t record video (no WebCodecs encoder).']]); return; }
-    const rec = new ClipRecorder({ width: st.cap.aw, height: st.cap.ah });
+    const rec = new ClipRecorder({ width: st.cap.aw, height: st.cap.ah, ...st.cap.clipRate() });
     lv.dbg = { rec, frames: [], t0: lv.now(), when: new Date().toISOString(), cam0: st.cap.camFrames || 0, del0: st.cap.delivered, drop0: st.cap.dropped };
     hook();
     rec.start().catch((e) => { verdict($('#liveMsg'), [['bad', 'Recording failed: ' + e.message]]); lv.dbg = null; hook(); });
@@ -420,7 +420,7 @@ export function initLive(st) {
 
   function startClip() {
     if (!recordingSupported()) { lv.clipNote = 'no replay clip: this browser has no WebCodecs video encoder'; return; }
-    const rec = new ClipRecorder({ width: st.cap.aw, height: st.cap.ah });
+    const rec = new ClipRecorder({ width: st.cap.aw, height: st.cap.ah, ...st.cap.clipRate() });
     lv.rec = rec;
     hook();
     rec.start().catch((e) => { lv.clipNote = 'no replay clip: ' + e.message; if (lv.rec === rec) lv.rec = null; hook(); });

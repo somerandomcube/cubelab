@@ -8,6 +8,7 @@ import { CameraModel } from '../track/camera.js';
 import { COLOUR_NAMES, colourModelToJSON } from '../track/colour.js';
 import { ClipRecorder, recordingSupported } from './recorder.js';
 import { Capture } from './capture.js';
+import { USB_PREFIX } from './phonecam.js';
 import { Calibrator, PLACEMENTS, expectedPose, defaultFovY, mirrorAlg } from './calib.js';
 import { LiveTracker } from './tracker.js';
 import { saveCalibration, loadCalibration, clearCalibration } from './store.js';
@@ -55,18 +56,26 @@ async function listDevices() {
     const pick = Capture.preferred(st.devices);
     $('#device').innerHTML = st.devices.map((d, i) => `<option value="${d.deviceId}" ${i === pick ? 'selected' : ''}>${d.label}</option>`).join('')
       || '<option value="">default camera</option>';
+    $('#usbHint').classList.toggle('hidden', !st.devices.some((d) => d.deviceId.startsWith(USB_PREFIX)));
   } catch { $('#device').innerHTML = '<option value="">default camera</option>'; }
 }
+// the phone over USB: say so on the picture when its cable is pulled, and when it is back
+st.cap.onLink = (up, message) => {
+  $('#camEmpty').classList.toggle('hidden', up); $('#camEmpty').classList.toggle('over', !up);
+  if (!up) $('#camEmpty').innerHTML = `<div>${message}<br>Trying again every 2 seconds…</div>`;
+};
+$('#turned').onchange = (e) => st.cap.setTurned(e.target.checked);
 $('#btnCam').onclick = async () => {
   $('#btnCam').disabled = true;
-  verdict($('#camVerdict'), [['ok', 'Opening the camera…']]);
+  const usb = $('#device').value.startsWith(USB_PREFIX);
+  verdict($('#camVerdict'), [['ok', usb ? 'Starting the phone’s camera… (2–5 seconds)' : 'Opening the camera…']]);
   // the browser may be waiting for you to allow the camera (a small prompt by the address bar)
-  const waiting = setTimeout(() => verdict($('#camVerdict'), [['ok', 'Waiting for the browser: look for a camera prompt next to the address bar and choose Allow.']]), 2000);
+  const waiting = setTimeout(() => usb || verdict($('#camVerdict'), [['ok', 'Waiting for the browser: look for a camera prompt next to the address bar and choose Allow.']]), 2000);
   try {
     const s = await st.cap.open($('#device').value || undefined);
     clearTimeout(waiting);
     await listDevices();
-    $('#camEmpty').classList.add('hidden');
+    $('#camEmpty').classList.add('hidden'); $('#camEmpty').classList.remove('over');
     $('#stage').style.aspectRatio = `${s.width} / ${s.height}`;
     $('#btnCam').textContent = 'Restart camera';
     setTimeout(cameraVerdict, 2500);
@@ -74,7 +83,7 @@ $('#btnCam').onclick = async () => {
     clearTimeout(waiting);
     const denied = e.name === 'NotAllowedError';
     const busy = e.name === 'NotReadableError';
-    verdict($('#camVerdict'), [['bad', denied
+    verdict($('#camVerdict'), [['bad', e.name === 'PhoneError' ? e.message : denied
       ? `The browser didn't allow the camera (${e.message}). Click the camera icon in the address bar, choose Allow, then press Start camera again.`
       : busy ? 'The camera is busy: another app or browser tab is using it (close that one — only one can use the phone camera at a time), or the phone app isn’t connected. Then press Start camera again.'
       : `Couldn't open the camera: ${e.name}: ${e.message}. Is the phone app running and connected?`]]);
@@ -91,6 +100,7 @@ function cameraVerdict() {
   const h = Math.min(s.width, s.height);
   items.push([h >= 720 ? 'good' : h >= 480 ? 'ok' : 'bad', `Resolution <span class="num">${s.width}×${s.height}</span>${h >= 720 ? '' : h >= 480 ? ' — OK; 720p or more is better' : ' — too low for reliable colours'}.`]);
   items.push(['ok', `Exposure control: ${st.cap.exposure}. Bright, even light keeps the picture sharp during fast turns.`]);
+  if (st.cap.usb && st.cap.usb.fps > 60) items.push(['ok', 'At 120 fps each picture gets at most half the light of 60 fps. If it looks dark or grainy, add light or pick 60 fps.']);
   verdict($('#camVerdict'), items);
   $('#toPlace').disabled = fps === null;   // a frozen picture only warns (a very still, heavily compressed scene could look frozen)
 }
@@ -247,7 +257,7 @@ $('#btnCheck').onclick = () => {
   // and a short clip of what the camera saw (same clock as the readings)
   st.checkRec = null;
   if (recordingSupported()) {
-    const rec = new ClipRecorder({ width: st.cap.aw, height: st.cap.ah });
+    const rec = new ClipRecorder({ width: st.cap.aw, height: st.cap.ah, ...st.cap.clipRate() });
     st.checkRec = rec;
     st.cap.onCanvas = (canvas, t) => { if (st.checkRec === rec) rec.add(canvas, t); };
     rec.start().catch(() => { if (st.checkRec === rec) st.checkRec = null; });
@@ -345,7 +355,7 @@ $('#toDone').onclick = () => {
   const s = st.cap.settings();
   const cal = {
     v: 1, device: s.label, width: st.cap.aw, height: st.cap.ah, srcWidth: s.width, srcHeight: s.height, fpsMeasured: st.cap.fps(),
-    flip: st.flip, placement: $('#placement').value,
+    flip: st.flip, turned: st.cap.turned, placement: $('#placement').value,
     fovY: st.cam.fy ? +((2 * Math.atan(st.cap.ah / 2 / st.cam.fy) * 180) / Math.PI).toFixed(1) : defaultFovY(st.cap.aw, st.cap.ah),
     Rwc: st.pose.Rwc, z0: st.pose.z0,
     colour: st.fit.model,
@@ -393,6 +403,7 @@ initLabels();
 initDrills(st);
 initSmart(st);
 const saved = loadCalibration();
+if (saved && saved.turned) { $('#turned').checked = true; st.cap.setTurned(true); }
 if (saved) { summary(saved); show('done'); } else show('camera');
 const hashReplay = (location.hash.match(/^#replay=(.+)$/) || [])[1];
 if (hashReplay) { setMode('replays'); st.replay.open(decodeURIComponent(hashReplay)); }

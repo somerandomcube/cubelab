@@ -192,10 +192,14 @@
           <h2>1 · Camera</h2>
           <p class="muted">Use your phone as a webcam (DroidCam, Iriun …) or any webcam. Set the phone app to its
             highest resolution and frame rate. Tracking runs on this PC; video is never uploaded.</p>
+          <p class="muted hidden" id="usbHint"><b>Phone over USB</b> in the list below needs no app: plug in an Android phone
+            with USB debugging on, lying on its side. It gives a true 60 or 120 fps.</p>
           <div class="row">
             <select id="device" class="select grow"></select>
             <button id="btnCam" class="btn primary">Start camera</button>
           </div>
+          <label class="chk"><input type="checkbox" id="turned" /> Picture is upside down
+            <span class="hint-inline">(turns it; then redo the setup)</span></label>
           <div class="verdicts" id="camVerdict"></div>
           <div class="row end"><button id="toPlace" class="btn primary" disabled>Next</button></div>
         </div>

@@ -65,12 +65,12 @@ export function initDrills(st) {
       $('#camEmpty').classList.add('hidden');
     }
     st.flip = !!cal.flip;
-    st.cap.start(st.onFrame, { maxWidth: cal.width, flip: st.flip });
+    st.cap.start(st.onFrame, { maxWidth: cal.width, flip: st.flip, turned: !!cal.turned });
     // record every camera frame and skip live tracking: the clip is analysed offline anyway, and
     // live tracking (with its searches when the cube is lost) cost frames — 6–17 per second instead
     // of the camera's full rate
     st.cap.recordOnly = true;
-    const rec = new ClipRecorder({ width: st.cap.aw, height: st.cap.ah });
+    const rec = new ClipRecorder({ width: st.cap.aw, height: st.cap.ah, ...st.cap.clipRate() });
     await rec.start();
     dr.rec = rec; dr.cal = cal; dr.t0 = null; dr.frames = 0;
     st.cap.onCanvas = (canvas, t) => {
