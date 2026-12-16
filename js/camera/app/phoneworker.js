@@ -1,17 +1,21 @@
-// Phone over USB, off the page's main thread: reads the camera stream that serve.py relays
-// (tools/phonecam/phonecam.py), splits it into packets, decodes them (WebCodecs) and posts the
-// pictures with the time each one was taken. The page keeps its thread for tracking, and a busy
-// page can't make pictures arrive late: their times come from the phone's camera, not from arrival.
+// Phone over USB, off the page's main thread: reads the camera stream, splits it into packets, decodes
+// them (WebCodecs) and posts the pictures with the time each one was taken. The page keeps its thread for
+// tracking, and a busy page can't make pictures arrive late: their times come from the phone's camera,
+// not from arrival. The stream comes straight from the phone (WebUSB, phoneusb.js), or from CubeLab's own
+// server when the page runs from its folder (url: serve.py + tools/phonecam/phonecam.py).
 //
-// in:  { type:'open', url }              out: { type:'open', width, height } | { type:'error', code, message }
-//      { type:'done' } (a picture used)       { type:'frame', frame, t } (t: ms, epoch) | { type:'ended' }
+// in:  { type:'open', fps, serial, url }  out: { type:'open', width, height } | { type:'error', code, message }
+//      { type:'done' } (a picture used)        { type:'frame', frame, t } (t: ms, epoch) | { type:'ended', message }
+//      { type:'close' }                        { type:'ask' } (the phone shows "Allow USB debugging?") | { type:'closed' }
+
+import { openPhoneCamera, whyEnded } from './phoneusb.js';
 
 // Pictures posted and not yet used. Beyond this they are dropped here: a page too busy for the frame rate
 // must see fewer pictures, not older ones. (Measured at 120 fps with a page taking 25 ms per picture:
 // 6 → 0.14 s behind, steady; 12 → the decoder ran out of pictures first and fell behind without limit.)
 const MAX_OUT = 6;
 
-let abort = null, decoder = null, out = 0, skipped = 0, codec = null, opened = false;
+let source = null, stopped = false, decoder = null, out = 0, skipped = 0, codec = null, opened = false;
 
 const fail = (code, message) => postMessage({ type: 'error', code, message });
 
@@ -45,7 +49,7 @@ function newDecoder() {
       if (!opened) { opened = true; postMessage({ type: 'open', width: frame.displayWidth, height: frame.displayHeight }); }
       postMessage({ type: 'frame', frame, t: clock.time(frame.timestamp), skipped }, [frame]);
     },
-    error: (e) => { fail('decode', `This browser couldn’t decode the phone’s video (${e.message}).`); if (abort) abort.abort(); },
+    error: (e) => { fail('decode', `This browser couldn’t decode the phone’s video (${e.message}).`); stop(); },
   });
 }
 
@@ -57,23 +61,42 @@ function codecOf(config) {
   return null;
 }
 
-async function open(url) {
-  abort = new AbortController(); opened = false; out = 0; codec = null;
-  let res;
-  try { res = await fetch(url, { headers: { 'X-CubeLab': 'phone' }, signal: abort.signal, cache: 'no-store' }); } catch {
-    fail('server', 'CubeLab’s own server isn’t answering (serve.py). Is it still running?'); return;
-  }
+/** The stream from CubeLab's own server, in the same form as openPhoneCamera's. */
+async function openServer(url) {
+  const abort = new AbortController();
+  const no = (code, message) => Object.assign(new Error(message), { code });
+  const res = await fetch(url, { headers: { 'X-CubeLab': 'phone' }, signal: abort.signal, cache: 'no-store' })
+    .catch(() => { throw no('server', 'CubeLab’s own server isn’t answering (serve.py). Is it still running?'); });
   if (!res.ok) {
     const e = await res.json().catch(() => ({ error: 'server', message: `The phone link answered ${res.status}.` }));
-    fail(e.error, e.message); return;
+    throw no(e.error, e.message);
   }
-  if (typeof VideoDecoder === 'undefined') { abort.abort(); fail('decode', 'This browser can’t decode the phone’s video (no WebCodecs). Use Edge, Chrome or Opera.'); return; }
   const reader = res.body.getReader();
+  return { log: [], read: async () => { const { value, done } = await reader.read(); return done ? null : value; }, close: async () => abort.abort() };
+}
+
+/** Let go of the phone's camera (safe to call at any time, also while it is still starting). */
+async function stop() {
+  stopped = true;
+  const s = source; source = null;
+  if (s) await s.close().catch(() => { /* already gone */ });
+}
+
+async function open({ fps, serial, url }) {
+  stopped = false; opened = false; out = 0; codec = null;
+  if (typeof VideoDecoder === 'undefined') { fail('decode', 'This browser can’t decode the phone’s video (no WebCodecs). Use Edge, Chrome or Opera.'); return; }
+  let from;
+  try { from = url ? await openServer(url) : await openPhoneCamera(navigator.usb, { fps, serial, onAsk: () => postMessage({ type: 'ask' }) }); } catch (e) {
+    if (!stopped) fail(e.code || 'camera', e.message);
+    return;
+  }
+  if (stopped) { await from.close(); return; }
+  source = from;
   let buf = new Uint8Array(1 << 20), have = 0, config = null;
   const need = async (n) => {
     while (have < n) {
-      const { value, done } = await reader.read();
-      if (done) return false;
+      const value = await from.read();
+      if (!value || stopped) return false;
       if (have + value.length > buf.length) { const b = new Uint8Array(Math.max(buf.length * 2, have + value.length)); b.set(buf.subarray(0, have)); buf = b; }
       buf.set(value, have); have += value.length;
     }
@@ -115,16 +138,17 @@ async function open(url) {
       if (isKey && config) { chunk = new Uint8Array(config.length + data.length); chunk.set(config); chunk.set(data, config.length); }
       decoder.decode(new EncodedVideoChunk({ type: isKey ? 'key' : 'delta', timestamp: us, data: chunk }));
     }
-    if (!abort.signal.aborted) postMessage({ type: 'ended' });
+    if (!stopped) postMessage({ type: 'ended', message: whyEnded(from.log) });
   } catch (e) {
-    if (!abort.signal.aborted) { if (opened) postMessage({ type: 'ended' }); else fail('stream', `The phone’s video couldn’t be read (${e.message}).`); }
+    if (!stopped) { if (opened) postMessage({ type: 'ended', message: whyEnded(from.log) }); else fail('stream', `The phone’s video couldn’t be read (${e.message}).`); }
   } finally {
     if (decoder && decoder.state !== 'closed') decoder.close();
-    decoder = null; abort.abort();
+    decoder = null; await stop();
   }
 }
 
 onmessage = ({ data }) => {
-  if (data.type === 'open') open(data.url);
+  if (data.type === 'open') open(data);
+  else if (data.type === 'close') stop().then(() => postMessage({ type: 'closed' }));
   else if (data.type === 'done') out = Math.max(0, out - 1);
 };

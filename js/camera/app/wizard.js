@@ -59,10 +59,10 @@ async function listDevices() {
     $('#usbHint').classList.toggle('hidden', !st.devices.some((d) => d.deviceId.startsWith(USB_PREFIX)));
   } catch { $('#device').innerHTML = '<option value="">default camera</option>'; }
 }
-// the phone over USB: say so on the picture when its cable is pulled, and when it is back
-st.cap.onLink = (up, message) => {
+// the phone over USB: say so on the picture when it wants an answer or its cable is pulled, and when it is back
+st.cap.onLink = (up, message, retrying) => {
   $('#camEmpty').classList.toggle('hidden', up); $('#camEmpty').classList.toggle('over', !up);
-  if (!up) $('#camEmpty').innerHTML = `<div>${message}<br>Trying again every 2 seconds…</div>`;
+  if (!up) $('#camEmpty').innerHTML = `<div>${message}${retrying ? '<br>Trying again every 2 seconds…' : ''}</div>`;
 };
 $('#turned').onchange = (e) => st.cap.setTurned(e.target.checked);
 $('#btnCam').onclick = async () => {

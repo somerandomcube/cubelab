@@ -55,7 +55,7 @@ export function initLive(st) {
     $('#btnLiveStart').disabled = true;
     try {
       if (!st.cap.stream) {
-        const waiting = setTimeout(() => verdict($('#liveMsg'), [['ok', 'Waiting for the browser: look for a camera prompt next to the address bar and choose Allow.']]), 2000);
+        const waiting = setTimeout(() => st.cap.usb || verdict($('#liveMsg'), [['ok', 'Waiting for the browser: look for a camera prompt next to the address bar and choose Allow.']]), 2000);
         lv.camWait = waiting;
         const devs = await st.cap.devices();
         const d = devs.find((x) => x.label === cal.device) || devs[Capture.preferred(devs)];

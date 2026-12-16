@@ -15,7 +15,7 @@ export class Capture {
     this.exposure = 'unknown';
     this.usb = null;          // the phone over USB, while that is the camera
     this.turned = false;      // the camera hangs upside down: turn its picture by 180°
-    this.onLink = null;       // (up, message): the phone's cable was pulled / it is back
+    this.onLink = null;       // (up, message, retrying): the phone's picture is there / isn't, and why
   }
 
   async devices() {
@@ -63,7 +63,7 @@ export class Capture {
     }
     const usb = this.usb = new PhoneCam(deviceId, {
       onFrame: (frame, t) => this._usbFrame(frame, t),
-      onLink: (up, message) => { if (this.onLink) this.onLink(up, message); },
+      onLink: (up, message, retrying) => { if (this.onLink) this.onLink(up, message, retrying); },
     });
     this.track = new MediaStreamTrackGenerator({ kind: 'video' });
     this.preview = this.track.writable.getWriter();

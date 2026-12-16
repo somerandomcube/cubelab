@@ -131,16 +131,18 @@
         <li>Mirroring doesn't matter: setup detects a mirrored picture and un-mirrors it for tracking.</li>
       </ul>
       <h3 id="usb">Phone over USB: 60 or 120 fps without an app</h3>
-      <p>Only when CubeLab runs from its folder on your own PC (<span class="mono">python serve.py</span>, then
-        <span class="mono">http://localhost:5173/camera.html</span>), not on the website: a website can't reach the phone. For Android phones.</p>
+      <p>For Android phones, in Opera, Chrome or Edge on a computer. The page talks to the phone itself, so there is
+        nothing to install or run. (New on the website since 16 December 2026, so far only tested with a simulated phone.)</p>
       <ol>
-        <li>On the phone, once: switch on <b>USB debugging</b> (Settings → Developer options). Plug it in, and
-          press <b>Allow</b> when it asks whether to trust this computer.</li>
-        <li>Close Iriun, DroidCam and the phone's own camera app: only one can use the camera.</li>
+        <li>On the phone, once: switch on <b>USB debugging</b> (Settings → Developer options). Plug it in.</li>
+        <li>Close Iriun, DroidCam and the phone's own camera app, and any program that uses adb: only one can use
+          the camera, and only one the cable's debugging connection.</li>
         <li>Mount the phone <b>on its side</b>. If the picture comes out upside down, tick "Picture is upside
           down" in Setup.</li>
-        <li>In Setup, pick <b>Phone over USB · 60 fps</b> or <b>· 120 fps</b>, press Start camera, and go through
-          the whole setup. Live and Train then use it by themselves.</li>
+        <li>In Setup, pick <b>Phone over USB · 60 fps</b> or <b>· 120 fps</b>, press Start camera. The first
+          time, the browser lists the phones it found: pick yours. Then unlock the phone, tick <b>Always allow from
+          this computer</b> and press <b>Allow</b>. Go through the whole setup; Live and Train then use the phone by
+          themselves.</li>
         <li><b>Lock the phone</b> (power button). It films on with its screen off. With the screen
           on, Samsung's "Keep screen on while viewing" can take the camera for a few seconds.</li>
       </ol>
@@ -148,6 +150,15 @@
         recordings (Train), which keep every picture; it needs about twice the light, and the phone gets warm
         after some minutes, so stop the camera between rounds. Each choice needs its own
         setup, and the last one is remembered.</p>
+      <p><b>What you are allowing:</b> USB debugging gives a program or page full access to the phone while it is
+        plugged in, so only allow it for ones you trust. CubeLab only starts the camera, and the pictures stay on
+        this computer. To take it back: remove the phone in the browser's site settings (the icon left of the
+        address), and on the phone use Developer options → Revoke USB debugging authorisations, or switch USB
+        debugging off.</p>
+      <p class="small">When CubeLab runs from its folder on your own PC (<span class="mono">python serve.py</span>, then
+        <span class="mono">http://localhost:5173/camera.html</span>) with the tools in
+        <span class="mono">tools/phonecam/bin</span>, its server talks to the phone instead, and the browser asks
+        nothing. Close that one to use the website: it lets go of the phone about 20 seconds after the camera stops.</p>
     </section>
 
     <section id="setup" class="card">
@@ -306,6 +317,7 @@
         <li><a href="https://js.cubing.net/cubing/" target="_blank" rel="noopener">cubing.js</a> — 3D cube player and WCA scrambles.</li>
         <li><a href="https://onnxruntime.ai/" target="_blank" rel="noopener">ONNX Runtime Web</a> 1.20.1 (MIT) — runs the model on WebGPU.</li>
         <li><a href="https://github.com/Vanilagy/webm-muxer" target="_blank" rel="noopener">webm-muxer</a> 5.1.4 (MIT) — writes the replay clips.</li>
+        <li><a href="https://github.com/Genymobile/scrcpy" target="_blank" rel="noopener">scrcpy</a> 5.1 server by Genymobile and Romain Vimont (Apache 2.0) — runs the phone's camera for Phone over USB.</li>
         <li>OLL / PLL / COLL / ZBLL algorithm lists from <a href="https://github.com/spencerchubb/cubingapp" target="_blank" rel="noopener">spencerchubb/cubingapp</a> (MIT).</li>
       </ul>
     </section>
