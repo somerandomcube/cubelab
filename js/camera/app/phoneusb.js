@@ -10,18 +10,34 @@ const REMOTE = '/data/local/tmp/cubelab-scrcpy-server.jar';
 const MODES = { 60: 'camera_fps=60 video_bit_rate=24000000', 120: 'camera_fps=120 video_bit_rate=40000000 camera_high_speed=true' };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const sha256 = async (bytes) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/** One download can stall without an error (2 of 10 did on one PC), so a second and third start after 3 and 8 s. */
+async function download() {
+  let done = false;
+  const get = async (after) => {
+    await wait(after);
+    if (done) return null;
+    const r = await fetch(SCRCPY.url, { signal: AbortSignal.timeout(40000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.arrayBuffer();
+  };
+  try { return await Promise.any([get(0), get(3000), get(8000)]); } catch {
+    throw new PhoneError('tools', 'The camera program for the phone didn’t load. Check the internet connection and try again.');
+  } finally { done = true; }
+}
+
 let program = null;
-/** The program for the phone, checked: exactly the published file is run there, or nothing. */
+/** The program for the phone, kept by the browser after the first time. Checked: exactly the published file is run, or nothing. */
 async function loadProgram() {
   if (program) return program;
-  const get = () => fetch(SCRCPY.url, { signal: AbortSignal.timeout(12000) }).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
-  const body = (await get()) || (await get());
-  if (!body) throw new PhoneError('tools', 'The camera program for the phone didn’t load. Check the internet connection and try again.');
-  const bytes = new Uint8Array(body);
-  const sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  if (sum !== SCRCPY.sha256) throw new PhoneError('tools', 'The camera program for the phone arrived damaged. Reload the page and try again.');
-  program = bytes;
-  return program;
+  const store = await caches.open('cubelab-phone').catch(() => null);
+  const kept = store && await store.match(SCRCPY.url).then((r) => r && r.arrayBuffer()).catch(() => null);
+  if (kept && await sha256(kept) === SCRCPY.sha256) return (program = new Uint8Array(kept));
+  const bytes = new Uint8Array(await download());
+  if (await sha256(bytes) !== SCRCPY.sha256) throw new PhoneError('tools', 'The camera program for the phone arrived damaged. Reload the page and try again.');
+  if (store) await store.put(SCRCPY.url, new Response(bytes)).catch(() => { /* full: load it again next time */ });
+  return (program = bytes);
 }
 
 /** The phone program's own log → what to do about it. */
@@ -36,12 +52,25 @@ function explain(log) {
 export const whyEnded = (log) => (log.some((l) => l.includes('Camera disconnected'))
   ? 'Another app on the phone took the camera. On a Samsung phone that is usually “Keep screen on while viewing”: lock the phone, it goes on filming with its screen off.' : '');
 
-/** Start the camera. Returns { read() → bytes or null at the end, close(), log }. */
-export async function openPhoneCamera(usb, { fps, serial, onAsk }) {
+/** Start the camera. Returns { read() → bytes or null at the end, close(), log }. `stopped()`: nobody wants it any more. */
+export async function openPhoneCamera(usb, { stopped = () => false, ...options }) {
+  const bytes = await loadProgram();
+  // When a page vanished in the middle of the video (a reload), the phone restarts its side of the cable as soon
+  // as the next one says hello: it is gone for about a second, and the old page may hold it a moment longer.
+  let dropped = false;
+  for (const t0 = performance.now(); ; await wait(250)) {
+    try { return await start(usb, options, bytes); } catch (e) {
+      dropped ||= e.code === 'unplugged';
+      const passing = e.code === 'unplugged' || e.code === 'in-use' || (dropped && e.code === 'no-phone');
+      if (!passing || stopped() || performance.now() - t0 > (dropped ? 8000 : 2500)) throw e;
+    }
+  }
+}
+
+async function start(usb, { fps, serial, onAsk }, bytes) {
   const devices = (await usb.getDevices()).filter((d) => !serial || d.serialNumber === serial);
   const device = devices.find(adbInterface) || devices[0];
   if (!device) throw new PhoneError('no-phone', 'No phone found on USB. Check the cable (an angled plug may only work one way up) and that USB debugging is on.');
-  const bytes = await loadProgram();
   const adb = await new Adb(device, { onAsk }).connect();
   const log = [];
   try {

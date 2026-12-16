@@ -86,7 +86,7 @@ async function open({ fps, serial, url }) {
   stopped = false; opened = false; out = 0; codec = null;
   if (typeof VideoDecoder === 'undefined') { fail('decode', 'This browser can’t decode the phone’s video (no WebCodecs). Use Edge, Chrome or Opera.'); return; }
   let from;
-  try { from = url ? await openServer(url) : await openPhoneCamera(navigator.usb, { fps, serial, onAsk: () => postMessage({ type: 'ask' }) }); } catch (e) {
+  try { from = url ? await openServer(url) : await openPhoneCamera(navigator.usb, { fps, serial, stopped: () => stopped, onAsk: () => postMessage({ type: 'ask' }) }); } catch (e) {
     if (!stopped) fail(e.code || 'camera', e.message);
     return;
   }

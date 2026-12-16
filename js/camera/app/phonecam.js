@@ -7,6 +7,7 @@ import { adbInterface, ADB_FILTER, PhoneError } from './adb.js';
 
 const LOCAL = ['127.0.0.1', 'localhost', '[::1]'];
 export const USB_PREFIX = 'phone-usb:';
+const PICKED = 'cubelab.camera.phonepicked';   // a phone was picked in the browser's list before
 
 const askStatus = () => fetch('/__phone/status', { headers: { 'X-CubeLab': 'phone' }, cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 let status = null;
@@ -22,9 +23,16 @@ export async function usbDevices() {
 
 /** The phone this page may use (its serial number). The first time, the browser's own list asks which one. */
 async function pickPhone() {
-  const known = (await navigator.usb.getDevices()).find(adbInterface);
+  const find = async () => (await navigator.usb.getDevices()).find(adbInterface);
+  let known = await find();
+  // (right after a reload the phone may be gone for a second: don't ask for it again because of that)
+  for (let i = 0; !known && i < 8 && localStorage.getItem(PICKED); i++) { await new Promise((r) => setTimeout(r, 200)); known = await find(); }
   if (known) return known.serialNumber;
-  try { return (await navigator.usb.requestDevice({ filters: [ADB_FILTER] })).serialNumber; } catch (e) {
+  try {
+    const phone = await navigator.usb.requestDevice({ filters: [ADB_FILTER] });
+    localStorage.setItem(PICKED, '1');
+    return phone.serialNumber;
+  } catch (e) {
     throw e.name === 'SecurityError' ? new PhoneError('click', 'The browser only lets you pick the phone right after a click. Press the button once more.')
       : new PhoneError('no-phone', 'No phone picked. If it isn’t in the browser’s list: check the cable (an angled plug may only work one way up), and switch on USB debugging on the phone (Settings → Developer options).');
   }
