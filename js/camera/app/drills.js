@@ -93,7 +93,7 @@ export function initDrills(st) {
     const json = {
       kind: 'camera-cube-drill', v: 2, when, drill: d.id, alg: d.alg, scramble: '', truth: d.moves, ...readLabels(), note: $('#drillNote').value.trim(),
       frames: clip ? clip.frames : 0, dropped: clip ? clip.dropped : 0,
-      fps: st.cap.fps(), size: [st.cap.aw, st.cap.ah], src: st.cap.settings(), flip: st.flip, placement: cal.placement,
+      fps: st.cap.fps(), load: st.cap.load(), ua: navigator.userAgent, size: [st.cap.aw, st.cap.ah], src: st.cap.settings(), flip: st.flip, placement: cal.placement,
       pose: { Rwc: cal.Rwc, z0: cal.z0 }, fovY: cal.fovY, colour: colourModelToJSON(cal.colour),
       clipT0: clip ? clip.t0 : null, obs: [],   // readings are made offline from the clip (tools/camera/align_drills.py)
     };

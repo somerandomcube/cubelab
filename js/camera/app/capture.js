@@ -141,6 +141,7 @@ export class Capture {
 
   /** One picture from the phone: the same steps as _tick, with the camera's own time. */
   _usbFrame(frame, t) {
+    const a = performance.now(), l = this.usbLoad;
     this.times.push(t); if (this.times.length > 120) this.times.shift();
     this.camFrames++;
     this.usbPic = frame;
@@ -148,6 +149,12 @@ export class Capture {
     this.usbPic = null;
     if (this.preview && this.preview.desiredSize > 0) this.preview.write(frame).catch(() => frame.close());   // (closes it)
     else frame.close();
+    if (l) { l.n++; l.work += performance.now() - a; l.late = Math.max(l.late, a - t); }
+  }
+  /** How this browser kept up with the phone since start(): pictures used and left out, ms of work for each, the oldest one. */
+  load() {
+    const l = this.usbLoad;
+    return this.usb && l && l.n ? { pictures: l.n, skipped: this.usb.skipped - l.skipped0, workMs: +(l.work / l.n).toFixed(2), lateMaxMs: Math.round(l.late) } : null;
   }
 
   /** Analysis frames → onFrame(img, t) (awaited; frames arriving meanwhile are dropped, counted). */
@@ -161,6 +168,7 @@ export class Capture {
     // small one back); a canvas in main memory reads the whole 1080p picture back first, 13 ms each
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: !this.usb });
     this.running = true; this.busy = false;
+    this.usbLoad = { n: 0, work: 0, late: 0, skipped0: this.usb ? this.usb.skipped : 0 };
   }
   stop() { this.running = false; }
   setFlip(flip) { this.flip = flip; }
