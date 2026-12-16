@@ -141,12 +141,33 @@
         <div class="row hidden" id="drillCustomRow"><label class="lbl" for="drillCustom">Your moves</label>
           <input id="drillCustom" class="mono" style="flex:1;min-width:16em" spellcheck="false" autocomplete="off"
             placeholder="paste exactly what you'll do, e.g. R U R' U' R' F R2 U' R' U' R U R' F'" /></div>
+        <div class="row"><label class="lbl" for="trCube">Cube</label>
+          <input id="trCube" list="trCubes" style="flex:1;min-width:9em" autocomplete="off" placeholder="e.g. MoYu WRM V10" />
+          <datalist id="trCubes"><option value="MoYu WRM V10"></option><option value="GAN i4"></option></datalist>
+          <label class="lbl" for="trCamera">Camera</label>
+          <input id="trCamera" list="trCameras" style="flex:1;min-width:9em" autocomplete="off" placeholder="e.g. S24 Ultra back" />
+          <datalist id="trCameras"><option value="S24 Ultra back"></option><option value="S24 Ultra selfie"></option><option value="Laptop webcam"></option></datalist></div>
         <div class="row"><label class="lbl" for="drillNote">Note</label>
           <input id="drillNote" style="flex:1;min-width:12em" autocomplete="off" placeholder="saved with the clip, e.g. position B · PLL attack" /></div>
         <div class="row"><b id="drillNow" class="mono"></b><div class="spacer"></div><span class="mono" id="drillTime"></span>
           <button id="btnDrill" class="btn primary">Start</button></div>
         <div class="hint-inline" id="drillMsg"></div>
         <div class="hint-inline" id="drillCount"></div>
+        <div class="smart-cube" id="smartPanel">
+          <h3>Smart cube session</h3>
+          <p class="muted">Got a Bluetooth cube (GAN i4 or 16 ui)? It writes down every turn while the camera films you, so real
+            solves become test and training clips with their true moves. Run Setup with that cube first. Camera Cube itself
+            never needs one.</p>
+          <div class="row"><b class="mono" id="smState">Not connected</b><div class="spacer"></div>
+            <button id="btnSmReset" class="btn ghost hidden" title="The cube in your hands is solved but it says otherwise: start its state over">It is solved</button>
+            <button id="btnSmConnect" class="btn">Connect cube</button>
+            <button id="btnSmGo" class="btn primary" disabled>Start session</button></div>
+          <div class="row hidden" id="smMacRow"><label class="lbl" for="smMac">Bluetooth address</label>
+            <input id="smMac" class="mono" style="flex:1;min-width:12em" spellcheck="false" autocomplete="off" placeholder="AA:BB:CC:DD:EE:FF" /></div>
+          <div class="mono" id="smMoves" aria-label="Last turns"></div>
+          <div class="row"><span class="mono" id="smTime"></span><div class="spacer"></div><span class="hint-inline" id="smCount"></span></div>
+          <div class="hint-inline" id="smMsg" role="status"></div>
+        </div>
         <div class="model-choice hidden" id="modelChoice">
           <div class="row"><span class="lbl">Tracking model</span></div>
           <label class="chk"><input type="radio" name="camModel" value="yours" /> Trained on your clips

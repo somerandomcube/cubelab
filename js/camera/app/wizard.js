@@ -14,6 +14,7 @@ import { saveCalibration, loadCalibration, clearCalibration } from './store.js';
 import { initLive } from './live.js';
 import { initReplay } from './replay.js';
 import { initDrills } from './drills.js';
+import { initLabels, initSmart } from './smartrec.js';
 
 const $ = (s) => document.querySelector(s);
 const STEPS = ['camera', 'place', 'hold', 'faces', 'check', 'done'];
@@ -374,6 +375,7 @@ function setMode(mode) {
   $('#replayPanel').classList.toggle('hidden', mode !== 'replays');
   $('#trainPanel').classList.toggle('hidden', mode !== 'train');
   if (mode !== 'train' && st.drills && st.drills.rec) $('#btnDrill').click();   // leaving mid-recording saves it
+  if (mode !== 'train' && st.smart && st.smart.session && !st.smart.busy) $('#btnSmGo').click();
   $('#setupPanel').classList.toggle('hidden', mode !== 'setup');
   if (mode !== 'replays') { $('#stage').classList.remove('replaying'); $('#rpVideo').pause(); }
   else { st.replay.refreshList(); if (st.replay.cur && st.replay.cur.clip) $('#stage').classList.add('replaying'); }
@@ -387,7 +389,9 @@ document.querySelectorAll('#modeTabs .tab-btn[data-mode]').forEach((b) => { b.on
 listDevices();
 initLive(st);
 initReplay(st);
+initLabels();
 initDrills(st);
+initSmart(st);
 const saved = loadCalibration();
 if (saved) { summary(saved); show('done'); } else show('camera');
 const hashReplay = (location.hash.match(/^#replay=(.+)$/) || [])[1];

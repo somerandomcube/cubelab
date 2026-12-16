@@ -158,6 +158,9 @@
 .mode-tabs .howto-link { margin-left: auto; text-decoration: none; }
 
 .drill-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.smart-cube { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--panel-border); }
+.smart-cube h3 { margin: 0 0 4px; }
+#smMoves { min-height: 1.5em; margin: 6px 0; overflow-wrap: anywhere; }
 .drill-list .drill.active { border-color: var(--accent); background: var(--accent-soft); }
 .adv { margin-top: 10px; } .adv summary { cursor: pointer; }
 

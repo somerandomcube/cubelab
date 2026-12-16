@@ -10,6 +10,7 @@ import { colourModelToJSON } from '../track/colour.js';
 import { Capture } from './capture.js';
 import { ClipRecorder, recordingSupported } from './recorder.js';
 import { loadCalibration, cameraFrom } from './store.js';
+import { readLabels } from './smartrec.js';
 
 // two-face triggers of adjacent faces: each has order 6, so ×6 returns to solved; together they turn every face
 export const DRILLS = [
@@ -54,6 +55,7 @@ export function initDrills(st) {
   async function start() {
     const cal = loadCalibration();
     if (!cal) { $('#drillMsg').textContent = 'Run Setup first: the drills use its colours and camera position.'; return; }
+    if (st.smart && st.smart.session) { $('#drillMsg').textContent = 'Stop the smart cube session first.'; return; }
     if (!recordingSupported()) { $('#drillMsg').textContent = 'This browser can’t record clips (no WebCodecs). Use Edge, Chrome or Opera.'; return; }
     $('#btnDrill').disabled = true;
     if (!st.cap.stream) {
@@ -89,7 +91,7 @@ export function initDrills(st) {
     const d = dr.drill, cal = dr.cal;
     const when = new Date().toISOString();
     const json = {
-      kind: 'camera-cube-drill', v: 2, when, drill: d.id, alg: d.alg, scramble: '', truth: d.moves, note: $('#drillNote').value.trim(),
+      kind: 'camera-cube-drill', v: 2, when, drill: d.id, alg: d.alg, scramble: '', truth: d.moves, ...readLabels(), note: $('#drillNote').value.trim(),
       frames: clip ? clip.frames : 0, dropped: clip ? clip.dropped : 0,
       fps: st.cap.fps(), size: [st.cap.aw, st.cap.ah], src: st.cap.settings(), flip: st.flip, placement: cal.placement,
       pose: { Rwc: cal.Rwc, z0: cal.z0 }, fovY: cal.fovY, colour: colourModelToJSON(cal.colour),
