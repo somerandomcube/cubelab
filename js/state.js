@@ -25,6 +25,10 @@ export const EVENTS = [
   { id: 'fto',   name: 'FTO',        puzzle: 'fto',      cs: 'ftoso' },
 ];
 
+// case scrambles (js/smart/sets.js) and csTimer's names for them
+export const SUBS = { ll: 'll', pll: 'pll', oll: 'oll', zbll: 'zbll', lsll: 'lsll2', f2l: 'f2l', edges: 'edges', corners: 'corners' };
+const subFromCs = (t) => Object.keys(SUBS).find((k) => SUBS[k] === t);
+
 export const eventById = (id) => EVENTS.find((e) => e.id === id) || EVENTS[0];
 
 const KEY = 'cubelab.v1';
@@ -96,9 +100,10 @@ export function session(id = store.current) {
 export const sessionEvent = (id = store.current) => eventById(session(id).event);
 export const sessionList = () => store.order.map((id) => ({ id, ...store.sessions[id] }));
 
-export function createSession(name, event) {
+export function createSession(name, event, sub = null) {
   const id = 's' + uid();
   store.sessions[id] = { name: name || eventById(event).name, event, solves: [] };
+  if (sub) store.sessions[id].sub = sub;
   store.order.push(id);
   save();
   emit('sessions-changed');
@@ -111,8 +116,9 @@ export function renameSession(id, name) {
   emit('sessions-changed');
 }
 
-export function setSessionEvent(id, event) {
+export function setSessionEvent(id, event, sub = null) {
   session(id).event = event;
+  if (sub) session(id).sub = sub; else delete session(id).sub;
   save();
   emit('sessions-changed');
 }
@@ -265,7 +271,8 @@ export function eventFromCs(scrType) {
   if (!scrType) return '333';
   const hit = EVENTS.find((e) => e.cs === scrType);
   if (hit) return hit.id;
-  const t = String(scrType);
+  const t = String(scrType), sub = subFromCs(t);
+  if (sub) return sub === 'edges' || sub === 'corners' ? '333bf' : '333';
   for (const [re, ev] of [[/^333oh/, '333oh'], [/^333ni|^333bld/, '333bf'], [/^333fm/, '333fm'], [/^444bld/, '444bf'], [/^555bld/, '555bf'],
     [/^222/, '222'], [/^333/, '333'], [/^444/, '444'], [/^555/, '555'], [/^666/, '666'], [/^777/, '777'], [/^clk/, 'clock'],
     [/^mgm|^minx/, 'minx'], [/^pyr/, 'pyram'], [/^skb/, 'skewb'], [/^sq/, 'sq1'], [/^fto/, 'fto']]) {
@@ -284,7 +291,7 @@ export function exportCsTimer() {
     const ok = s.solves.filter((x) => x.pen !== 'dnf');
     sessionData[n] = {
       name: s.name,
-      opt: { scrType: eventById(s.event).cs },
+      opt: { scrType: SUBS[s.sub] || eventById(s.event).cs },
       rank: n,
       stat: [s.solves.length, s.solves.length - ok.length, ok.length ? Math.round(ok.reduce((a, x) => a + effMs(x), 0) / ok.length) : -1],
       date: s.solves.length ? [csStart(s.solves[0]), csStart(s.solves.at(-1))] : [null, null],
@@ -332,7 +339,7 @@ export function parseImportData(data) {
       if (r[0].length > 2) s.splits = r[0].slice(2).map(Number).reverse();
       return s;
     });
-    return { name: String(m.name ?? `Session ${n}`), event, solves };
+    return { name: String(m.name ?? `Session ${n}`), event, sub: subFromCs(m.opt?.scrType), solves };
   });
 }
 
@@ -345,7 +352,7 @@ export function mergeImport(sessions) {
       // an empty session of the same event (e.g. the default 3×3) takes the import over
       id = store.order.find((x) => store.sessions[x].event === imp.event && !store.sessions[x].solves.length && store.sessions[x].name === eventById(imp.event).name);
       if (id) store.sessions[id].name = imp.name;
-      else { id = 's' + uid(); store.sessions[id] = { name: imp.name, event: imp.event, solves: [] }; store.order.push(id); created++; }
+      else { id = 's' + uid(); store.sessions[id] = { name: imp.name, event: imp.event, solves: [] }; if (imp.sub) store.sessions[id].sub = imp.sub; store.order.push(id); created++; }
     }
     const list = store.sessions[id].solves;
     const seen = new Set(list.map(dupKey));

@@ -1,5 +1,6 @@
-// Timer tab, laid out like csTimer: session + stats + times on the left, scramble, timer and
-// scramble image on the right. Named sessions, WCA inspection, typing mode, csTimer import/export.
+// Timer tab, laid out like csTimer: button block with the logo, scramble bar, session panel with
+// current / best / target, LCD time, tool panels bottom right. Named sessions, WCA inspection,
+// typing mode, case scrambles, csTimer import/export, and a live Bluetooth cube (timer-smart.js).
 
 import {
   EVENTS, eventById, store, save, session, sessionEvent, sessionList, createSession, renameSession,
@@ -7,10 +8,13 @@ import {
   fmtClock, fmtSolve, effMs, avgMs, uid, toast, exportCsTimer, parseImport, mergeImport,
 } from './state.js';
 import { newScramble, preload } from './scramble.js';
-import { createPlayer } from './vendor.js';
 import { activeTab } from './main.js';
-import { archivedOn } from './nav.js';
+import { archivedOn, openSettings } from './nav.js';
 import { initCstimer } from './timer-cstimer.js';
+import { setDigits } from './timer-digits.js';
+import { SETS, setById, setScramble } from './smart/sets.js';
+import { initTools, updateTools, graphSvg } from './timer-tools.js';
+import { initSmart, smart } from './timer-smart.js';
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -18,21 +22,33 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // ------------------------------------------------------------------ options
 
 const OPT_KEY = 'cubelab.timer.opts.v1';
+const TABS = [['timer', 'Timer'], ['look', 'Display'], ['scr', 'Scramble'], ['cube', 'Bluetooth cube']];
+const touch = matchMedia('(pointer: coarse)').matches;
 const OPTS = [
-  { id: 'inspection', label: 'WCA inspection', note: '15 s; +2 after 15 s, DNF after 17 s', type: 'bool', def: false },
-  { id: 'voice', label: 'Inspection alerts', note: 'Beep at 8 s and 12 s', type: 'bool', def: true },
-  { id: 'hold', label: 'Hold to start', note: 'How long space must be held', type: 'choice', def: 300, choices: [[0, 'none'], [300, '0.3 s'], [550, '0.55 s'], [1000, '1 s']] },
-  { id: 'update', label: 'Timer display', note: 'While the timer runs', type: 'choice', def: 'full', choices: [['full', '0.01'], ['tenths', '0.1'], ['seconds', '1 s'], ['none', 'hidden']] },
-  { id: 'input', label: 'Enter times by', note: 'Typing mode takes times like 1234 = 12.34', type: 'choice', def: 'timer', choices: [['timer', 'timer'], ['typing', 'typing']] },
-  { id: 'image', label: 'Scramble image', note: '', type: 'choice', def: '2D', choices: [['2D', '2D'], ['3D', '3D'], ['off', 'off']] },
-  { id: 'phases', label: 'Phases', note: 'Split a solve, e.g. 2 for BLD memo / execution: each key press ends a phase', type: 'choice', def: 1, choices: [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']] },
-  { id: 'focus', label: 'Hide everything while timing', note: '', type: 'bool', def: true },
-  { id: 'digits', label: 'Show milliseconds', note: 'Three decimals in the times list', type: 'bool', def: false },
+  { tab: 'timer', id: 'inspection', label: 'WCA inspection', note: '15 s; +2 after 15 s, DNF after 17 s', type: 'bool', def: false },
+  { tab: 'timer', id: 'voice', label: 'Inspection alerts', note: 'At 8 s and 12 s', type: 'choice', def: 'voice', choices: [['voice', 'voice'], ['beep', 'beep'], ['off', 'off']] },
+  { tab: 'timer', id: 'hold', label: 'Hold to start', note: 'How long space must be held', type: 'choice', def: 300, choices: [[0, 'none'], [300, '0.3 s'], [550, '0.55 s'], [1000, '1 s']] },
+  { tab: 'timer', id: 'input', label: 'Enter times by', note: 'Typing mode takes times like 1234 = 12.34', type: 'choice', def: 'timer', choices: [['timer', 'timer'], ['typing', 'typing']] },
+  { tab: 'timer', id: 'update', label: 'While the timer runs, show', note: '', type: 'choice', def: 'full', choices: [['full', '0.01'], ['tenths', '0.1'], ['seconds', '1 s'], ['none', 'nothing']] },
+  { tab: 'timer', id: 'phases', label: 'Phases', note: 'Split a solve, e.g. 2 for BLD memo / execution: each key press ends a phase', type: 'choice', def: 1, choices: [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']] },
+  { tab: 'timer', id: 'focus', label: 'Hide everything while timing', note: '', type: 'bool', def: true },
+  { tab: 'look', id: 'font', label: 'Digits', note: '', type: 'choice', def: 'lcd', choices: [['lcd', 'LCD'], ['plain', 'plain']] },
+  { tab: 'look', id: 'size', label: 'Time size', note: '', type: 'choice', def: 'm', choices: [['s', 'small'], ['m', 'medium'], ['l', 'large']] },
+  { tab: 'look', id: 'diff', label: 'Difference from the last solve', note: 'Like (+1.78) next to the time', type: 'bool', def: true },
+  { tab: 'look', id: 'digits', label: 'Show milliseconds', note: 'Three decimals in the times list', type: 'bool', def: false },
+  { tab: 'look', id: 'quick', label: 'OK / +2 / DNF buttons under the time', note: 'Clicking a time in the list does the same', type: 'bool', def: touch },
+  { tab: 'scr', id: 'image', label: 'Scramble image', note: 'In the draw scramble tool', type: 'choice', def: '2D', choices: [['2D', 'flat'], ['3D', '3D']] },
+  { tab: 'scr', id: 'cross', label: 'Your cross colour', note: 'PLL, OLL and last-slot scrambles put the cross here', type: 'choice', def: 'W', choices: [['W', 'white'], ['Y', 'yellow'], ['G', 'green'], ['B', 'blue'], ['R', 'red'], ['O', 'orange']] },
+  { tab: 'cube', id: 'startBy', label: 'Time with a Bluetooth cube', note: 'By turning: starts on your first turn after the scramble and stops when the cube is solved. By keys: the spacebar times, the cube records.', type: 'choice', def: 'turn', choices: [['turn', 'turning'], ['keys', 'keys']] },
+  { tab: 'cube', id: 'showCube', label: 'Show the live cube while solving', note: '', type: 'bool', def: true },
 ];
 
 function loadOpts() {
   const o = Object.fromEntries(OPTS.map((x) => [x.id, x.def]));
+  Object.assign(o, { panels: { scr: true, list: innerWidth > 760, tools: true }, tools: ['image'] });
   try { Object.assign(o, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch { /* ignore */ }
+  if (typeof o.voice === 'boolean') o.voice = o.voice ? 'beep' : 'off';
+  if (o.image === 'off') { o.image = '2D'; o.panels.tools = false; }
   return o;
 }
 const opts = loadOpts();
@@ -49,31 +65,38 @@ let scrambleToken = 0;
 
 export const getCurrentScramble = () => (sessionEvent().id === '333' ? currentScramble : null);
 
-function generate(ev) {
-  const p = newScramble(eventById(ev).scr || ev).then((r) => { if (!r.official) toast('Offline: using a random-move scramble'); return r.alg; });
+const subNow = () => session().sub || '';
+const scrKey = () => `${sessionEvent().id}|${subNow()}|${subNow() ? opts.cross : ''}`;
+let own = []; // scrambles you pasted in, used first
+
+function generate(ev, sub) {
+  const p = sub ? setScramble(sub, opts.cross)
+    : newScramble(eventById(ev).scr || ev).then((r) => { if (!r.official) toast('Offline: using a random-move scramble'); return r.alg; });
   p.catch(() => {});
   return p;
 }
 
-function takeScramble(ev) {
-  const p = pending.get(ev) || generate(ev);
-  pending.delete(ev);
+function takeScramble(key) {
+  if (own.length) return Promise.resolve(own.shift());
+  const p = pending.get(key) || generate(sessionEvent().id, subNow());
+  pending.delete(key);
   return p;
 }
 
 async function loadScramble() {
-  const ev = sessionEvent().id;
+  const key = scrKey();
   const token = ++scrambleToken;
-  if (currentScramble) history.push({ ev: currentScrambleEv, alg: currentScramble });
+  if (currentScramble) history.push({ key: currentScrambleEv, alg: currentScramble });
   if (history.length > 50) history.shift();
   currentScramble = null;
+  smart.unload();
   els.scramble.textContent = 'generating scramble…';
   els.scramble.classList.add('pending');
   try {
-    const alg = await takeScramble(ev);
+    const alg = await takeScramble(key);
     if (token !== scrambleToken) return;
     applyScramble(alg);
-    pending.set(ev, generate(ev)); // get the next one ready while this one is solved
+    if (!pending.has(key)) pending.set(key, generate(sessionEvent().id, subNow())); // get the next one ready while this one is solved
   } catch (err) {
     if (token !== scrambleToken) return;
     els.scramble.textContent = '⚠ ' + err.message;
@@ -83,18 +106,19 @@ async function loadScramble() {
 
 function applyScramble(alg) {
   currentScramble = alg;
-  currentScrambleEv = sessionEvent().id;
+  currentScrambleEv = scrKey();
   els.scramble.textContent = alg;
   els.scramble.classList.remove('pending');
   els.scramble.classList.toggle('long', alg.length > 220);
-  els.preview?.setAttribute('alg', alg);
+  els.scramble.classList.toggle('mid', alg.length > 90 && alg.length <= 220);
+  smart.load(alg);
+  updateTools('scramble');
 }
 
 function nextScramble() { loadScramble(); }
 
 function prevScramble() {
-  const ev = sessionEvent().id;
-  const i = history.map((h) => h.ev).lastIndexOf(ev);
+  const i = history.map((h) => h.key).lastIndexOf(scrKey());
   if (i < 0) return toast('No earlier scramble');
   const [h] = history.splice(i, 1);
   scrambleToken++;
@@ -108,16 +132,28 @@ let holdTimeout = null;
 let t0 = 0, raf = null, inspStart = 0, inspTimer = null, inspPen = 0, alerted = 0;
 let holdFromInspection = false;
 
+let shown = '0.00';
 function setDisplay(text, cls = '') {
-  els.time.textContent = text;
-  els.time.className = 'timer-display' + (cls ? ' ' + cls : '');
+  shown = text;
+  setDigits(els.time, text, { plain: opts.font === 'plain' });
+  const want = 'timer-display' + (els.time._cells ? ' lcd' : '') + (cls ? ' ' + cls : '');
+  if (els.time.className !== want) els.time.className = want;
+  if (cls !== 'running') els.time.setAttribute('aria-label', text);
+}
+
+// next to a finished time: how much slower or faster than the one before
+function setDiff(on) {
+  const s = session().solves, a = s.at(-1), b = s.at(-2);
+  const ok = on && opts.diff && a && b && a.pen !== 'dnf' && b.pen !== 'dnf', d = ok ? effMs(a) - effMs(b) : 0;
+  els.diff.textContent = ok ? `(${d < 0 ? '−' : '+'}${fmtClock(Math.abs(d))})` : '';
+  els.diff.className = 't-diff ' + (d > 0 ? 'slow' : 'fast');
 }
 
 function runningText(ms) {
   switch (opts.update) {
     case 'tenths': return fmtClock(Math.floor(ms / 100) * 100).slice(0, -1);
     case 'seconds': return String(Math.floor(ms / 1000));
-    case 'none': return 'solving';
+    case 'none': return 'solve';
     default: return fmtClock(ms);
   }
 }
@@ -127,9 +163,10 @@ function tick() {
   raf = requestAnimationFrame(tick);
 }
 
-function beep(freq) {
-  if (!opts.voice) return;
+function beep(freq, words) {
+  if (opts.voice === 'off') return;
   try {
+    if (opts.voice === 'voice' && globalThis.speechSynthesis) { const u = new SpeechSynthesisUtterance(words); u.lang = 'en'; u.rate = 1.15; speechSynthesis.speak(u); return; }
     const ctx = beep.ctx || (beep.ctx = new AudioContext());
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.frequency.value = freq; g.gain.value = 0.08;
@@ -140,8 +177,8 @@ function beep(freq) {
 
 function inspTick() {
   const s = (performance.now() - inspStart) / 1000;
-  if (s >= 8 && alerted < 1) { alerted = 1; beep(660); }
-  if (s >= 12 && alerted < 2) { alerted = 2; beep(880); }
+  if (s >= 8 && alerted < 1) { alerted = 1; beep(660, '8 seconds'); }
+  if (s >= 12 && alerted < 2) { alerted = 2; beep(880, '12 seconds'); }
   if (tState === 'inspecting') {
     const left = 15 - Math.floor(s);
     setDisplay(left > 0 ? String(left) : s < 17 ? '+2' : 'DNF', 'inspecting' + (s >= 12 ? ' late' : s >= 8 ? ' warn' : ''));
@@ -159,25 +196,32 @@ function startInspection() {
   inspStart = performance.now();
   alerted = 0;
   if (opts.focus) document.body.classList.add('timing');
-  els.hint.textContent = 'inspecting · hold space to start';
+  setDiff(false);
+  els.last.textContent = '';
+  els.hint.textContent = smart.turnStarts() ? 'inspecting · starts on your first turn' : 'inspecting · hold space to start';
   inspTick();
   inspTimer = setInterval(inspTick, 100);
 }
 
 function armDown() {
   if (tState === 'running') return splitOrStop();
+  if (smart.turnStarts()) { // the cube starts the timer; space only starts a blind memo
+    if (smart.blind) startMemo();
+    if (!smart.ready) els.hint.textContent = 'scramble your cube first';
+    return;
+  }
   if (tState !== 'idle' && tState !== 'inspecting' && tState !== 'stopped') return;
   if (tState === 'stopped') tState = 'idle';
   holdFromInspection = tState === 'inspecting';
   if (tState === 'idle' && opts.inspection) { tState = 'pre-inspect'; return; }
   tState = 'holding';
-  setDisplay(holdFromInspection ? els.time.textContent : '0.00', 'holding');
-  els.hint.textContent = 'keep holding…';
+  setDisplay(holdFromInspection ? shown : '0.00', 'holding');
+  setDiff(false);
+  els.hint.textContent = '';
   const ready = () => {
     if (tState !== 'holding') return;
     tState = 'ready';
-    setDisplay(opts.inspection ? els.time.textContent : '0.00', 'ready');
-    els.hint.textContent = 'release to start';
+    setDisplay(opts.inspection ? shown : '0.00', 'ready');
   };
   if (opts.hold) holdTimeout = setTimeout(ready, opts.hold); else ready();
 }
@@ -186,48 +230,76 @@ function armUp() {
   clearTimeout(holdTimeout);
   if (tState === 'pre-inspect') return startInspection();
   if (tState === 'ready') {
-    inspPen = inspectionPenalty();
-    clearInterval(inspTimer);
-    tState = 'running';
-    t0 = performance.now();
-    splits = [];
-    setDisplay(runningText(0), 'running');
-    if (opts.focus) document.body.classList.add('timing');
-    els.hint.textContent = '';
-    els.last.textContent = '';
-    raf = requestAnimationFrame(tick);
+    startRun(performance.now());
   } else if (tState === 'holding') {
     if (holdFromInspection) { tState = 'inspecting'; inspTick(); els.hint.textContent = 'inspecting · hold space to start'; }
-    else { tState = 'idle'; setDisplay(lastDisplay()); els.hint.textContent = hintIdle(); }
+    else { tState = 'idle'; showLast(); }
   }
 }
 
 let splits = [];
 
+function startRun(at) {
+  inspPen = inspectionPenalty();
+  clearInterval(inspTimer);
+  tState = 'running';
+  t0 = at;
+  splits = [];
+  setDisplay(runningText(0), 'running');
+  setDiff(false);
+  if (opts.focus) document.body.classList.add('timing');
+  els.hint.textContent = '';
+  els.last.textContent = '';
+  smart.started(at);
+  raf = requestAnimationFrame(tick);
+}
+const startMemo = () => { if (smart.ready && (tState === 'idle' || tState === 'stopped')) startRun(performance.now()); };
+
+// what the Bluetooth cube asks for (timer-smart.js decides when)
+const fromCube = {
+  running: () => tState === 'running',
+  t0: () => t0,
+  scrambled() { // the scramble is on the cube
+    if ((tState !== 'idle' && tState !== 'stopped') || opts.input === 'typing' || !smart.turnStarts()) return;
+    if (opts.inspection && !smart.blind) { startInspection(); return; }
+    tState = 'idle';
+    setDisplay('0.00', 'ready'); setDiff(false); els.last.textContent = '';
+    els.hint.textContent = smart.blind ? 'scrambled · space starts memo, your first turn ends it' : 'scrambled · starts on your first turn';
+  },
+  unscrambled() { if (tState === 'inspecting') cancelTimer(); else if (tState === 'idle' || tState === 'stopped') { showLast(); renderStats(); } },
+  canStart: () => tState === 'idle' || tState === 'stopped' || tState === 'inspecting',
+  start: startRun,
+  split(at) { if (!splits.length) { splits.push(Math.round(at - t0)); showSplits(); } },
+  stop: (at, extra) => stopTimer(at, extra),
+};
+function showSplits() {
+  els.hint.textContent = splits.map((s, i) => `${i + 1}: ${fmtClock(s - (splits[i - 1] || 0))}`).join('   ');
+  els.hint.classList.add('splits');
+}
+
 // Multi-phase: every press but the last ends a phase (cumulative ms, like csTimer).
 function splitOrStop() {
-  if (splits.length < (opts.phases || 1) - 1) {
+  if (!smart.turnStarts() && splits.length < (opts.phases || 1) - 1) {
     splits.push(Math.round(performance.now() - t0));
-    els.hint.textContent = splits.map((s, i) => `${i + 1}: ${fmtClock(s - (splits[i - 1] || 0))}`).join('   ');
-    els.hint.classList.add('splits');
+    showSplits();
     return;
   }
   stopTimer();
 }
 
-function stopTimer() {
+function stopTimer(at = performance.now(), extra = {}) {
   cancelAnimationFrame(raf);
-  const ms = Math.round(performance.now() - t0);
+  const ms = Math.round(at - t0);
   tState = 'stopped';
   document.body.classList.remove('timing');
   inspStart = 0;
   els.hint.classList.remove('splits');
-  const solve = { id: uid(), ms, pen: inspPen, scr: currentScramble || '', ts: Date.now() };
+  const solve = { id: uid(), ms, pen: inspPen, scr: currentScramble || '', ts: Date.now(), ...extra };
   if (splits.length) solve.splits = splits;
   splits = [];
+  smart.finish(solve);
   addSolve(solve);
-  setDisplay(lastDisplay());
-  els.hint.textContent = hintIdle();
+  showLast();
   nextScramble();
 }
 
@@ -238,14 +310,19 @@ function cancelTimer() {
   document.body.classList.remove('timing');
   inspStart = 0;
   splits = [];
+  els.hint.classList.remove('splits');
   if (tState !== 'idle' && tState !== 'stopped') {
+    const was = tState;
     tState = 'idle';
-    setDisplay(lastDisplay());
-    els.hint.textContent = hintIdle();
+    showLast();
+    renderStats();
+    if (was === 'running') smart.cancelled();
   }
 }
 
-const hintIdle = () => (opts.inspection ? 'space to inspect' : opts.hold ? 'hold space' : 'press space');
+// a hint only until there are times to look at (the Bluetooth cube says its own)
+const hintIdle = () => smart.hint() ?? (session().solves.length ? '' : opts.inspection ? 'space to inspect' : touch ? 'hold the screen, let go to start' : opts.hold ? 'hold space, let go to start' : 'press space');
+function showLast() { setDisplay(lastDisplay()); setDiff(true); els.hint.textContent = opts.input === 'typing' ? 'type a time, Enter saves' : hintIdle(); }
 
 function lastDisplay() {
   const solves = session().solves;
@@ -256,7 +333,7 @@ const isTyping = (e) => e.target.matches?.('input, textarea, select, [contentedi
 
 function onKeyDown(e) {
   if (activeTab() !== 'timer') return;
-  if (tState === 'running') { e.preventDefault(); if (!e.repeat) splitOrStop(); return; }
+  if (tState === 'running') { if (document.querySelector('dialog[open]')) return; e.preventDefault(); if (e.repeat) return; if (e.code === 'Escape' && smart.turnStarts()) cancelTimer(); else splitOrStop(); return; }
   if (isTyping(e)) return;
   if (e.ctrlKey || e.metaKey) {
     const last = session().solves.at(-1);
@@ -305,30 +382,41 @@ export function parseTyped(raw) {
 // ------------------------------------------------------------------ stats
 
 const STAT_ROWS = [
-  { n: 1, label: 'time' }, { n: 3, label: 'mo3', mean: true }, { n: 5, label: 'ao5' },
-  { n: 12, label: 'ao12' }, { n: 50, label: 'ao50' }, { n: 100, label: 'ao100' }, { n: 1000, label: 'ao1000' },
+  { n: 1, label: 'time' }, { n: 3, label: 'mo3', mean: true },
+  ...[5, 12, 25, 50, 100, 200, 500, 1000, 2000].map((n) => ({ n, label: `ao${n}` })),
 ];
 
 let rolling = { eff: [], ao5: [], ao12: [] };
 
-// Average of every window of n solves, one pass with a sorted sliding window, so a 10 000-solve
-// imported session still updates instantly. out[i] = average of the n solves ending at i.
-function rollingAvgs(eff, n, trimmed = true) {
-  const out = new Array(eff.length).fill(null);
+// Average of every window of n solves, one pass with a sorted sliding window. prev = the same series
+// for an earlier, shorter version of the list: then only the new solves are worked out, so a 10 000-solve
+// session still updates instantly. out[i] = average of the n solves ending at i.
+function rollingAvgs(eff, n, trimmed = true, prev = []) {
+  const from = prev.length, out = prev.concat(new Array(eff.length - from).fill(null));
   if (eff.length < n) return out;
   const cut = trimmed ? Math.max(1, Math.ceil(n * 0.05)) : 0;
   const win = [];
   const at = (v) => { let lo = 0, hi = win.length; while (lo < hi) { const m = (lo + hi) >> 1; if (win[m] < v) lo = m + 1; else hi = m; } return lo; };
-  for (let i = 0; i < eff.length; i++) {
+  for (let i = Math.max(0, from - n); i < eff.length; i++) {
     win.splice(at(eff[i]), 0, eff[i]);
-    if (i >= n) win.splice(at(eff[i - n]), 1);
-    if (i < n - 1) continue;
+    if (win.length > n) win.splice(at(eff[i - n]), 1);
+    if (win.length < n || i < from) continue;
     if (win[n - 1 - cut] === Infinity) { out[i] = Infinity; continue; } // more DNFs than are trimmed
     let s = 0;
     for (let k = cut; k < n - cut; k++) s += win[k];
     out[i] = s / (n - 2 * cut);
   }
   return out;
+}
+
+// The next time that would make the newest average of n a new best: 'any', null (can't be done), or ms.
+export function targetFor(eff, n, mean, best) {
+  if (n === 1 || eff.length < n - 1 || best == null || best === Infinity) return null;
+  const cut = mean ? 0 : Math.max(1, Math.ceil(n * 0.05)), w = eff.slice(eff.length - n + 1).sort((a, b) => a - b);
+  let s = 0; for (let k = cut; k < n - 1 - cut; k++) s += w[k];
+  const x = best * (n - 2 * cut) - s;
+  if (!(x > 0) || (cut && x <= w[cut - 1] + 1e-6)) return null;
+  return cut && x > w[n - 1 - cut] + 1e-6 ? 'any' : x;
 }
 
 const rollCache = new Map(); // `${n}|${mean}` -> array, for the current rolling.eff
@@ -342,10 +430,20 @@ function series(n, mean) {
   return rollCache.get(k);
 }
 
+let rollKey = '';
 function computeRolling(solves) {
-  const eff = solves.map(effMs);
+  const eff = solves.map(effMs), old = rolling.eff;
+  const grew = rollKey === store.current && old.length <= eff.length && old.every((v, i) => v === eff[i]);
+  const next = new Map();
+  for (const r of STAT_ROWS) {
+    if (r.n === 1 || (r.n > 12 && eff.length < r.n)) continue;
+    const k = `${r.n}|${r.mean ? 1 : 0}`;
+    next.set(k, rollingAvgs(eff, r.n, !r.mean, grew ? rollCache.get(k) : []));
+  }
   rollCache.clear();
-  rolling = { eff, ao5: rollingAvgs(eff, 5), ao12: rollingAvgs(eff, 12) };
+  for (const [k, v] of next) rollCache.set(k, v);
+  rollKey = store.current;
+  rolling = { eff, ao5: rollCache.get('5|0'), ao12: rollCache.get('12|0') };
 }
 
 function bestWindow(eff, n, mean) {
@@ -356,7 +454,12 @@ function bestWindow(eff, n, mean) {
   return best;
 }
 
-const fmtStat = (v) => (v == null ? '–' : v === Infinity ? 'DNF' : fmtClock(v, opts.digits ? 3 : 2));
+const fmtStat = (v) => (v == null ? '-' : v === Infinity ? 'DNF' : fmtClock(v, opts.digits ? 3 : 2));
+
+function fmtSum(ms) {
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), p = (n) => String(n).padStart(2, '0');
+  return h ? `${h}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}.${p(Math.floor(ms / 10) % 100)}` : fmtClock(ms);
+}
 
 function renderStats() {
   const solves = session().solves;
@@ -365,81 +468,64 @@ function renderStats() {
   const rows = STAT_ROWS.filter((r) => r.n <= 12 || eff.length >= r.n);
   els.stats.querySelector('tbody').innerHTML = rows.map((r) => {
     const cur = eff.length >= r.n ? series(r.n, r.mean).at(-1) : null;
-    const best = bestWindow(eff, r.n, r.mean);
-    const cell = (v, end) => (v == null ? '<td>–</td>' : `<td><button class="link-cell" data-n="${r.n}" data-end="${end}" data-mean="${r.mean ? 1 : ''}">${fmtStat(v)}</button></td>`);
-    return `<tr><th>${r.label}</th>${cell(cur, eff.length)}${cell(best?.v ?? null, best?.end)}</tr>`;
+    const best = bestWindow(eff, r.n, r.mean), aim = targetFor(eff, r.n, r.mean, best?.v);
+    const cell = (v, end) => (v == null ? '<td>-</td>' : `<td><button class="link-cell" data-n="${r.n}" data-end="${end}" data-mean="${r.mean ? 1 : ''}">${fmtStat(v)}</button></td>`);
+    const target = r.n === 1 || best == null ? '-' : aim === 'any' ? 'any' : aim == null ? 'N/A' : fmtStat(Math.max(0, aim - 1));
+    return `<tr><th>${r.label}</th>${cell(cur, eff.length)}${cell(best?.v ?? null, best?.end)}<td class="aim${aim == null ? ' na' : ''}">${target}</td></tr>`;
   }).join('');
-  const ok = eff.filter((t) => t !== Infinity);
-  const mean = ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : null;
-  const sd = ok.length > 1 ? Math.sqrt(ok.reduce((a, t) => a + (t - mean) ** 2, 0) / (ok.length - 1)) : null;
-  els.summary.innerHTML = `<span>solves <b>${ok.length}/${eff.length}</b></span><span>mean <b>${mean == null ? '–' : fmtClock(mean)}</b></span>`
-    + (sd == null ? '' : `<span>σ <b>${(sd / 1000).toFixed(2)}</b></span>`);
-  // under the timer: the averages that just changed, and any new personal best
+  const ok = eff.filter((t) => t !== Infinity), sum = ok.reduce((a, b) => a + b, 0);
+  els.summary.innerHTML = `<span>solve: ${ok.length}/${eff.length}</span><span>mean: ${ok.length ? fmtClock(sum / ok.length) : '-'}</span><span>sum: ${ok.length ? fmtSum(sum) : '-'}</span>`;
+  // under the timer: ao5 and ao12 (click for the times), and any new personal best
   const a5 = eff.length >= 5 ? rolling.ao5.at(-1) : null, a12 = eff.length >= 12 ? rolling.ao12.at(-1) : null;
   const pb = [];
   const isPB = (arr, v, min) => eff.length > min && v != null && v !== Infinity && arr.slice(0, -1).every((x) => x == null || v < x);
   if (isPB(eff, eff.at(-1), 1)) pb.push('single');
   if (isPB(rolling.ao5, a5, 5)) pb.push('ao5');
   if (isPB(rolling.ao12, a12, 12)) pb.push('ao12');
-  els.last.innerHTML = [a5 != null && `ao5 <b>${fmtStat(a5)}</b>`, a12 != null && `ao12 <b>${fmtStat(a12)}</b>`].filter(Boolean).join('<span class="dot">·</span>')
-    + (pb.length ? `<span class="pb">new best ${pb.join(' · ')}</span>` : '');
+  const link = (n, v) => `<button class="avg-link" data-n="${n}">ao${n}: ${v == null ? '-' : fmtStat(v)}</button>`;
+  els.last.innerHTML = eff.length ? link(5, a5) + link(12, a12) + (pb.length ? `<span class="pb">new best ${pb.join(' · ')}</span>` : '') : '';
   if (els.graph?.open) drawGraph();
+  updateTools('solves');
 }
 
 // ------------------------------------------------------------------ trend graph
 
-function drawGraph() {
-  const { eff, ao5, ao12 } = rolling;
-  const box = $('#graphBox');
-  const n = eff.length;
-  if (n < 2) { box.innerHTML = '<div class="empty">Need at least two times.</div>'; return; }
-  const W = 640, H = 260, L = 44, R = 10, T = 10, B = 24;
-  const ok = eff.filter((x) => x !== Infinity);
-  // ignore the slowest 3% so one disaster doesn't flatten the chart
-  const sorted = [...ok].sort((a, b) => a - b);
-  const lo = sorted[0], hi = sorted[Math.max(0, Math.ceil(sorted.length * 0.97) - 1)];
-  const pad = (hi - lo) * 0.08 || 500;
-  const y0 = Math.max(0, lo - pad), y1 = hi + pad;
-  const x = (i) => L + (n === 1 ? 0 : (i / (n - 1)) * (W - L - R));
-  const y = (v) => T + (1 - (Math.min(v, y1) - y0) / (y1 - y0)) * (H - T - B);
-  const path = (arr) => {
-    let d = '', pen = false;
-    arr.forEach((v, i) => { if (v == null || v === Infinity) { pen = false; return; } d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
-    return d;
-  };
-  const ticks = 4;
-  const grid = Array.from({ length: ticks + 1 }, (_, k) => y0 + ((y1 - y0) * k) / ticks).map((v) =>
-    `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="g-grid"/><text x="${L - 6}" y="${y(v) + 4}" class="g-lbl" text-anchor="end">${(v / 1000).toFixed(v > 60000 ? 0 : 1)}</text>`).join('');
-  const dots = n <= 400 ? eff.map((v, i) => (v === Infinity ? '' : `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2" class="g-dot"/>`)).join('') : '';
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="graph" role="img" aria-label="Times over the session">
-    ${grid}
-    <path d="${path(eff)}" class="g-time"/>${dots}
-    <path d="${path(ao5)}" class="g-ao5"/>
-    <path d="${path(ao12)}" class="g-ao12"/>
-    <text x="${L}" y="${H - 6}" class="g-lbl">1</text><text x="${W - R}" y="${H - 6}" class="g-lbl" text-anchor="end">${n}</text>
-  </svg>
-  <div class="g-legend"><span class="k time"></span>time<span class="k ao5"></span>ao5<span class="k ao12"></span>ao12</div>`;
+function drawGraph() { $('#graphBox').innerHTML = graphSvg(rolling, { W: 640, H: 260 }); }
+
+// ------------------------------------------------------------------ times list
+
+// "<10", ">12.5", "dnf", "+2", otherwise text in the comment or scramble
+function finder(q) {
+  q = q.trim().toLowerCase(); if (!q) return null;
+  const m = q.match(/^([<>])=?\s*([\d:.]+)$/), t = m && parseTyped(/^\d+$/.test(m[2]) ? `${m[2]}.0` : m[2]);
+  if (t) return (s) => (m[1] === '<' ? effMs(s) < t.ms : effMs(s) > t.ms && s.pen !== 'dnf');
+  if (q === 'dnf') return (s) => s.pen === 'dnf';
+  if (q === '+2') return (s) => s.pen === 2;
+  return (s) => (s.comment || '').toLowerCase().includes(q) || (s.scr || '').toLowerCase().includes(q) || fmtSolve(s).startsWith(q);
 }
 
 function renderSolves() {
   const solves = session().solves;
-  const digits = opts.digits ? 3 : 2;
+  const digits = opts.digits ? 3 : 2, want = els.find.hidden ? null : finder(els.find.value);
   const fmt = (s) => (s.pen === 'dnf' ? 'DNF' : fmtClock(effMs(s), digits) + (s.pen === 2 ? '+' : ''));
   const rows = [];
-  const stop = Math.max(0, solves.length - listLimit);
-  for (let i = solves.length - 1; i >= stop; i--) {
+  let left = 0;
+  for (let i = solves.length - 1; i >= 0; i--) {
     const s = solves[i];
-    rows.push(`<div class="tm-row${s.pen === 'dnf' ? ' dnf' : ''}" data-i="${i}">
-      <span class="n">${i + 1}</span>
-      <button class="t" data-act="solve"${s.comment ? ` title="${esc(s.comment)}"` : ''}>${fmt(s)}${s.comment ? '<i class="cm"></i>' : ''}</button>
+    if (want && !want(s)) continue;
+    if (rows.length >= listLimit) { left++; continue; }
+    const tip = [s.comment, s.bt ? 'recorded from the cube' : ''].filter(Boolean).join(' · ');
+    rows.push(`<div class="cs-row cs-cols${s.pen === 'dnf' ? ' dnf' : ''}" data-i="${i}">
+      <button class="n" data-act="solve" tabindex="-1">${i + 1}</button>
+      <button class="t" data-act="solve"${tip ? ` title="${esc(tip)}"` : ''}>${fmt(s)}${s.comment ? '<i class="cm"></i>' : ''}</button>
       <button class="a" data-act="avg" data-n="5" data-end="${i + 1}">${fmtStat(rolling.ao5[i])}</button>
       <button class="a" data-act="avg" data-n="12" data-end="${i + 1}">${fmtStat(rolling.ao12[i])}</button>
     </div>`);
   }
-  if (stop > 0) rows.push(`<button class="more-btn" data-act="more">Show ${Math.min(stop, 1000)} more of ${solves.length}</button>`);
-  els.solves.innerHTML = rows.join('') || '<div class="empty">No times yet.</div>';
+  if (left) rows.push(`<button class="more-btn" data-act="more">Show ${Math.min(left, 1000)} more of ${left + listLimit}</button>`);
+  els.solves.innerHTML = rows.join('') || `<div class="empty">${want ? 'Nothing found.' : 'No times yet.'}</div>`;
   const last = solves.at(-1);
-  els.quick.hidden = !last;
+  els.quick.hidden = !last || !opts.quick;
   if (last) els.quick.querySelectorAll('[data-pen]').forEach((b) => b.classList.toggle('on', String(last.pen) === b.dataset.pen));
 }
 
@@ -463,6 +549,7 @@ function openSolveDialog(i) {
   $('#sdScramble').textContent = s.scr || '(no scramble)';
   $('#sdComment').value = s.comment || '';
   $('#sdRecon').hidden = !archivedOn('recon');
+  smart.showSolve($('#sdCube'), s);
   d.showModal();
 }
 
@@ -515,49 +602,55 @@ function doImport(text) {
   }
 }
 
-function openOptions() {
-  $('#optList').innerHTML = OPTS.map((o) => `
+function openOptions(tab = 'timer') {
+  const list = $('#optList');
+  $('#optTabs').innerHTML = TABS.map(([id, name]) => `<button type="button" role="tab" aria-selected="${id === tab}" data-tab="${id}">${name}</button>`).join('');
+  $('#optTabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => openOptions(b.dataset.tab)));
+  $('#optKeys').hidden = tab !== 'timer';
+  list.innerHTML = OPTS.filter((o) => o.tab === tab).map((o) => `
     <label class="sd-row">
       <span><b>${o.label}</b>${o.note ? `<small>${o.note}</small>` : ''}</span>
       ${o.type === 'bool'
         ? `<input type="checkbox" class="switch" data-opt="${o.id}" ${opts[o.id] ? 'checked' : ''}/>`
         : `<select class="select sm" data-opt="${o.id}">${o.choices.map(([v, l]) => `<option value="${v}" ${String(opts[o.id]) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`}
-    </label>`).join('');
-  $('#optList').querySelectorAll('[data-opt]').forEach((el) => el.addEventListener('change', () => {
+    </label>`).join('')
+    + (tab === 'look' ? '<div class="sd-row"><span><b>Light or dark, archived tools</b></span><button type="button" class="btn sm" id="optSite">Site settings</button></div>' : '')
+    + (tab === 'scr' ? `<label class="sd-field own"><span class="lbl">Your own scrambles, one per line (used first${own.length ? `; ${own.length} left` : ''})</span><textarea class="text-input" id="ownScr" rows="4" spellcheck="false">${esc(own.join('\n'))}</textarea></label><div class="btn-row"><button type="button" class="btn sm" id="ownGo">Use these</button></div>` : '')
+    + (tab === 'cube' ? '<div class="sd-row"><span><b>Connect</b><small>GAN cubes with the newest protocol (i4, 16 ui), in Chrome or Edge. Or try the virtual cube.</small></span><button type="button" class="btn sm" id="optCube">Bluetooth cube</button></div>' : '');
+  list.querySelectorAll('[data-opt]').forEach((el) => el.addEventListener('change', () => {
     const o = OPTS.find((x) => x.id === el.dataset.opt);
     opts[o.id] = o.type === 'bool' ? el.checked : typeof o.def === 'number' ? Number(el.value) : el.value;
     saveOpts();
     applyOpts();
+    if (o.id === 'cross' && subNow()) nextScramble();
   }));
-  $('#optDialog').showModal();
+  list.querySelector('#optSite')?.addEventListener('click', () => { $('#optDialog').close(); openSettings(); });
+  list.querySelector('#optCube')?.addEventListener('click', () => { $('#optDialog').close(); smart.openConnect(); });
+  list.querySelector('#ownGo')?.addEventListener('click', () => {
+    own = $('#ownScr').value.split('\n').map((x) => x.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
+    $('#optDialog').close();
+    if (own.length) nextScramble();
+  });
+  if (!$('#optDialog').open) $('#optDialog').showModal();
 }
 
 function applyOpts() {
   const typing = opts.input === 'typing';
   els.typeForm.hidden = !typing;
-  els.time.hidden = typing;
-  els.hint.textContent = typing ? 'type a time, Enter saves' : hintIdle();
+  els.time.parentElement.hidden = typing;
   if (typing) setTimeout(() => els.typeInput.focus(), 0);
-  makePreview();
+  els.cst.dataset.size = opts.size;
+  document.body.classList.toggle('cube-hidden', !opts.showCube);
+  for (const [k, btn] of [['scr', '#tgScr'], ['list', '#tgList'], ['tools', '#tgTools']]) {
+    els.cst.classList.toggle(`no-${k}`, !opts.panels[k]);
+    $(btn).setAttribute('aria-pressed', !!opts.panels[k]);
+  }
   renderStats();
   renderSolves();
-}
-
-// The scramble image. A new player per puzzle: cubing.js can stop drawing for good if the old
-// puzzle's scramble reaches the new puzzle first ("Bad position … disconnecting").
-function makePreview() {
-  els.previewMount.hidden = opts.image === 'off';
-  if (opts.image === 'off') { els.preview = null; els.previewKey = null; els.previewMount.innerHTML = ''; return; }
-  const puzzle = sessionEvent().puzzle;
-  const key = `${opts.image}|${puzzle}`;
-  if (els.preview && els.previewKey === key) return;
-  els.previewMount.innerHTML = '';
-  els.previewKey = key;
-  els.preview = createPlayer(els.previewMount, {
-    puzzle, background: 'none', visualization: opts.image,
-    'experimental-setup-anchor': 'end', 'control-panel': 'none', 'hint-facelets': 'none',
-    ...(currentScramble && currentScrambleEv === sessionEvent().id ? { alg: currentScramble } : {}),
-  });
+  els.time._t = null;
+  if (tState === 'idle' || tState === 'stopped') showLast();
+  smart.refresh();
+  updateTools('opts');
 }
 
 // ------------------------------------------------------------------ sessions
@@ -565,7 +658,17 @@ function makePreview() {
 function renderSessions() {
   els.session.innerHTML = sessionList().map((s) => `<option value="${s.id}">${esc(s.name)} (${s.solves.length})</option>`).join('');
   els.session.value = store.current;
-  els.event.value = sessionEvent().id;
+  renderTypes();
+}
+
+// csTimer's two lists: what kind of scramble, then which one
+const CATS = [['wca', 'WCA'], ['333', '3x3x3 CFOP'], ['333bf', '3x3x3 BLD']];
+function renderTypes() {
+  const sub = subNow(), cat = sub ? setById(sub).event : 'wca';
+  els.cat.innerHTML = CATS.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+  els.cat.value = cat;
+  els.event.innerHTML = (cat === 'wca' ? EVENTS : SETS.filter((x) => x.event === cat)).map((e) => `<option value="${e.id}">${e.name}</option>`).join('');
+  els.event.value = sub || sessionEvent().id;
 }
 
 function switchSession(id) {
@@ -573,26 +676,25 @@ function switchSession(id) {
   listLimit = 500;
   store.current = id;
   save();
-  makePreview();
   renderSessions();
-  setDisplay(lastDisplay());
   renderStats();
   renderSolves();
+  showLast();
   loadScramble();
   document.dispatchEvent(new CustomEvent('session-changed'));
 }
 
 // Picking an event: an empty session just changes event; otherwise go to (or make) a session for it.
-function pickEvent(ev) {
-  const cur = session();
+function pickEvent(ev, sub = '') {
+  const cur = session(), named = (e, x) => (x ? `${eventById(e).name} ${setById(x).name}` : eventById(e).name), name = named(ev, sub);
   if (!cur.solves.length) {
-    const defaultName = EVENTS.some((e) => e.name === cur.name);
-    setSessionEvent(store.current, ev);
-    if (defaultName) renameSession(store.current, eventById(ev).name);
+    const own = cur.name !== named(cur.event, cur.sub) && !EVENTS.some((e) => e.name === cur.name);
+    setSessionEvent(store.current, ev, sub);
+    if (!own) renameSession(store.current, name);
     return switchSession(store.current);
   }
-  const hit = store.order.find((id) => store.sessions[id].event === ev);
-  switchSession(hit || createSession(eventById(ev).name, ev));
+  const hit = store.order.find((id) => store.sessions[id].event === ev && (store.sessions[id].sub || '') === sub);
+  switchSession(hit || createSession(name, ev, sub));
 }
 
 // ------------------------------------------------------------------ init
@@ -603,8 +705,10 @@ export function initTimer() {
     hint: $('#timerHint'),
     last: $('#lastAvg'),
     scramble: $('#scrambleText'),
-    previewMount: $('#scramblePreview'),
-    preview: null,
+    cst: $('#cst'),
+    cat: $('#scrCat'),
+    diff: $('#timeDiff'),
+    find: $('#findBox'),
     solves: $('#solvesList'),
     stats: $('#statsTable'),
     summary: $('#statsSummary'),
@@ -615,25 +719,46 @@ export function initTimer() {
     typeInput: $('#typeInput'),
     graph: $('#graphDialog'),
   };
-  $('#btnGraph').addEventListener('click', () => { drawGraph(); els.graph.showModal(); });
+  els.summary.addEventListener('click', () => { drawGraph(); els.graph.showModal(); });
 
-  els.event.innerHTML = EVENTS.map((e) => `<option value="${e.id}">${e.name}</option>`).join('');
-  els.event.addEventListener('change', () => { pickEvent(els.event.value); els.event.blur(); });
+  els.event.addEventListener('change', () => { const v = els.event.value, set = els.cat.value !== 'wca' && setById(v); pickEvent(set ? set.event : v, set ? v : ''); els.event.blur(); });
+  els.cat.addEventListener('change', () => { const c = els.cat.value; if (c === 'wca') pickEvent(sessionEvent().id); else pickEvent(c, SETS.find((x) => x.event === c).id); els.cat.blur(); });
   els.session.addEventListener('change', () => { switchSession(els.session.value); els.session.blur(); });
+
+  // the button block
+  for (const [id, k] of [['#tgScr', 'scr'], ['#tgList', 'list'], ['#tgTools', 'tools']]) {
+    $(id).addEventListener('click', (e) => { opts.panels = { ...opts.panels, [k]: !opts.panels[k] }; saveOpts(); applyOpts(); e.currentTarget.blur(); });
+  }
+  $('#btnCube').addEventListener('click', (e) => { e.currentTarget.blur(); smart.openConnect(); });
+  const menu = (on) => { document.body.classList.toggle('menu-open', on); $('#btnMenu').setAttribute('aria-expanded', on); };
+  $('#btnMenu').addEventListener('click', (e) => { menu(!document.body.classList.contains('menu-open')); e.currentTarget.blur(); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.topbar, #btnMenu')) menu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
+  const dot = () => { $('#menuDot').hidden = !document.querySelector('.topbar .nav-badge.todo'); };
+  dot();
+  document.addEventListener('sprint-changed', dot);
+  new ResizeObserver(() => els.cst.style.setProperty('--scrh', `${$('#scrPanel').offsetHeight}px`)).observe($('#scrPanel'));
 
   $('#btnNewScramble').addEventListener('click', nextScramble);
   $('#btnPrevScramble').addEventListener('click', prevScramble);
-  $('#btnCopyScramble').addEventListener('click', () => {
-    if (currentScramble) { navigator.clipboard.writeText(currentScramble); toast('Scramble copied'); }
+  els.scramble.addEventListener('click', () => {
+    if (currentScramble && !getSelection().toString()) navigator.clipboard.writeText(currentScramble).then(() => toast('Scramble copied'), () => {});
   });
-  $('#btnTimerSettings').addEventListener('click', openOptions);
+  $('#btnTimerSettings').addEventListener('click', () => openOptions());
+  $('#btnScrOpts').addEventListener('click', () => openOptions('scr'));
+  $('#btnFind').addEventListener('click', () => { els.find.hidden = !els.find.hidden; if (!els.find.hidden) { els.find.focus(); els.find.select(); } renderSolves(); });
+  els.find.addEventListener('input', renderSolves);
+  els.find.addEventListener('keydown', (e) => { if (e.key === 'Escape') { els.find.hidden = true; renderSolves(); } });
+  els.last.addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (b) openAvgDialog(Number(b.dataset.n), session().solves.length); });
+  // buttons inside the timer area are buttons, not the spacebar
+  for (const t of ['pointerdown', 'pointerup']) for (const el of [els.last, els.quick, $('#cubeStage'), $('#solveStrip')]) el.addEventListener(t, (e) => { if (tState !== 'running' && e.target.closest('button, canvas, .solve-strip')) e.stopPropagation(); });
 
   // times list + stats table
   els.solves.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.act === 'more') { listLimit += 1000; return renderSolves(); }
-    const i = Number(b.closest('.tm-row').dataset.i);
+    const i = Number(b.closest('.cs-row').dataset.i);
     if (b.dataset.act === 'solve') openSolveDialog(i);
     else openAvgDialog(Number(b.dataset.n), Number(b.dataset.end));
   });
@@ -689,7 +814,7 @@ export function initTimer() {
     $('#sesName').value = session().name;
     $('#sesName').focus();
   });
-  $('#sesClear').addEventListener('click', () => {
+  const clearTimes = () => {
     const s = session();
     if (!s.solves.length || !confirm(`Delete all ${s.solves.length} times in “${s.name}”?`)) return;
     const old = s.solves;
@@ -697,7 +822,9 @@ export function initTimer() {
     save();
     document.dispatchEvent(new CustomEvent('solves-changed'));
     toast('Times cleared', { label: 'Undo', run: () => { s.solves = old; save(); document.dispatchEvent(new CustomEvent('solves-changed')); } });
-  });
+  };
+  $('#sesClear').addEventListener('click', clearTimes);
+  $('#sesX').addEventListener('click', clearTimes);
   $('#sesDelete').addEventListener('click', () => {
     const s = session();
     if (s.solves.length && !confirm(`Delete session “${s.name}” and its ${s.solves.length} times?`)) return;
@@ -746,14 +873,16 @@ export function initTimer() {
     renderStats();
     renderSolves();
     renderSessions();
-    if (tState === 'idle' || tState === 'stopped') setDisplay(lastDisplay());
+    if (tState === 'idle' || tState === 'stopped') showLast();
   });
   document.addEventListener('sessions-changed', renderSessions);
   document.addEventListener('tab-changed', (e) => { if (e.detail !== 'timer') cancelTimer(); });
 
+  initTools($('#toolDock'), { opts, saveOpts, scramble: () => currentScramble, event: sessionEvent, sub: subNow, rolling: () => rolling, solves: () => session().solves, openSolve: openSolveDialog });
+  initSmart({ els, opts, timer: fromCube, event: () => sessionEvent().id, scramble: () => currentScramble, solves: () => session().solves, patch: (id, x) => updateSolve(store.current, id, x) });
+
   preload();
   renderSessions();
   applyOpts();
-  setDisplay(lastDisplay());
   loadScramble();
 }

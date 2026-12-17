@@ -6,7 +6,9 @@
 
 import { SplitTimer, fmtRun, nextScramble, prefetch } from './clock.js';
 import { memoFor, flashPools } from './memo3.js';
-import { addExec, execOn, addFlash, flashAvg, S, save } from './data.js';
+import { addExec, execOn, addFlash, flashAvg, S, save, cubeStats } from './data.js';
+import { CubeRun, cubeBtn, cubeOn, on as onCube } from './cube.js';
+import { LetterCheck, reportHtml } from '../smart/bldcheck.js';
 import { esc, btn, onAct, pairs, secs, bindZone } from './ui.js';
 
 const ROUND = 20;
@@ -21,9 +23,26 @@ export function mountExec(el, block, ctx) {
   let wLast = 'idle';
   const wt = new SplitTimer({
     phases: 1,
-    onChange: () => { if (wt.state !== wLast) { wLast = wt.state; draw(); } else paint('.ex-time', wt); },
-    onStop: ({ ms }) => { w.ms = ms; w.st = 'grade'; draw(); },
+    onChange: () => { if (wt.state !== wLast) { wLast = wt.state; if (wLast === 'running') run.begin(); draw(); } else paint('.ex-time', wt); },
+    onStop: ({ ms }) => {
+      w.ms = ms; w.st = 'grade'; const r = run.result(0);
+      if (r) { w.check = r.check; gradeWritten(r.check.solved); ctx.refresh(); } else draw(); // the cube knows if it's solved
+    },
   });
+  // with a smart cube: follow the scramble, start at the first turn, stop on solved
+  const run = new CubeRun({
+    running: () => wt.running, t0: () => wt.t0,
+    change: () => { if (tab === 'written' && w.st === 'ready' && !wt.running) paintScramble(); },
+    start: (t) => { if (tab === 'written' && w.st === 'ready') wt.go(t); }, first: () => {}, solved: (t) => wt.press(t),
+  });
+  const offMove = onCube('move', (e) => { if (tab === 'flash') flashMove(e); });
+  const offStatus = onCube('status', () => draw());
+  function paintScramble() {
+    const box = el.querySelector('.w-scr'), fix = el.querySelector('.scr-fix'), h = run.html(w.scr.alg);
+    if (!box) return;
+    box.classList.toggle('follow', !!h); if (h) box.innerHTML = h;
+    if (fix) fix.innerHTML = run.ready ? '<span class="ok">Scrambled: your first turn starts the clock</span>' : run.fix();
+  }
   async function loadWritten() {
     w = { st: 'loading', scr: null, memo: null, err: '', ms: 0 };
     draw();
@@ -31,6 +50,7 @@ export function mountExec(el, block, ctx) {
     try { w.memo = memoFor(w.scr.alg); } catch (e) { w.err = e.message; }
     w.st = 'ready';
     draw();
+    run.load(w.scr.alg);
   }
   function gradeWritten(ok) {
     const targets = w.memo.parts.reduce((a, p) => a + p.letters.length, 0);
@@ -46,6 +66,10 @@ export function mountExec(el, block, ctx) {
   let f = { st: 'ready', list: [], i: 0, t: 0, times: [] };
   const keyOf = (x) => `${x.type}:${x.letter}${x.pos ? x.pos : ''}`;
   function poolItems(name) {
+    if (name === 'solves') { // the letters that took longest to turn in your 3BLD attempts
+      const all = [...pools.corners, ...pools.edges], by = new Map(all.map((x) => [`${x.type}:${x.letter}`, x]));
+      return cubeStats().exec.map((y) => by.get(y.k)).filter(Boolean).slice(0, 10);
+    }
     if (name === 'edges') return pools.edges;
     if (name === 'mslice') return pools.mslice;
     if (name === 'slow') {
@@ -66,23 +90,41 @@ export function mountExec(el, block, ctx) {
       if (pools.m2 && x.type === 'e' && SPECIAL2.has(x.name)) x = { ...x, pos: x.pos || (Math.random() < 0.5 ? 1 : 2) };
       list.push(x);
     }
-    f = { st: 'run', list, i: 0, t: performance.now(), t0: performance.now(), times: [] };
+    f = { st: 'run', list, i: 0, t: performance.now(), t0: performance.now(), times: [], check: cubeOn() ? new LetterCheck() : null };
+    expect();
     draw();
   }
-  function flashNext() {
+  function expect() { f.say = ''; clearTimeout(f.wait); f.auto = !!f.check && f.i < f.list.length && f.check.expect(f.list[f.i]); }
+  function flashMove(e) {
+    if (f.st !== 'run' || !f.check) return;
+    const r = f.check.move(e.m); clearTimeout(f.wait);
+    if (r && r.ok) { flashNext(Math.max(f.t, e.t)); return; }
+    if (f.say) { f.say = ''; paintSay(); }
+    if (r && r.other) f.wait = setTimeout(() => { f.say = `That’s ${r.other}. Undo it, or <kbd>Space</kbd> to skip.`; paintSay(); }, 800);
+  }
+  function paintSay() { const s = el.querySelector('.fl-say'); if (s) s.innerHTML = f.say; }
+  function flashNext(at = 0) {
     if (f.st !== 'run') return;
-    const now = performance.now();
+    const now = at || performance.now();
+    if (!at && f.auto) { // Space with a cube connected = skip: not a time
+      f.check.resync(); f.list.splice(f.i, 1);
+      if (f.i < f.list.length) { f.t = now; expect(); draw(); return; }
+      if (!f.times.length) { f.st = 'ready'; draw(); return; }
+      f.i--; f.list.length = f.times.length; finishRound(now); draw(); return;
+    }
+    if (!at && f.check) f.check.resync();
     const ms = now - f.t;
     f.times.push(ms);
     addFlash(keyOf(f.list[f.i]), ms);
     f.i++;
     f.t = now;
-    if (f.i >= f.list.length) {
-      save();
-      addExec({ kind: 'flash', n: f.list.length, ms: now - f.t0, pool: S.pool });
-      f.st = 'done';
-    }
+    if (f.i >= f.list.length) finishRound(now); else expect();
     draw();
+  }
+  function finishRound(now) {
+    save();
+    if (f.times.length >= ROUND / 2) addExec({ kind: 'flash', n: f.list.length, ms: now - f.t0, pool: S.pool });
+    f.st = 'done';
   }
 
   function paint(sel, t) {
@@ -95,7 +137,7 @@ export function mountExec(el, block, ctx) {
     const nw = execOn(k, 'written').length, nf = execOn(k, 'flash').length;
     return `<div class="seg-tabs">
       <button type="button" data-act="tab" data-tab="written" class="${tab === 'written' ? 'on' : ''}">Written memo <small class="${nw >= block.written ? 'ok' : ''}">${nw}/${block.written}</small></button>
-      <button type="button" data-act="tab" data-tab="flash" class="${tab === 'flash' ? 'on' : ''}">Letter flash <small class="${nf >= block.flash ? 'ok' : ''}">${nf}/${block.flash}</small></button>
+      <button type="button" data-act="tab" data-tab="flash" class="${tab === 'flash' ? 'on' : ''}">Letter flash <small class="${nf >= block.flash ? 'ok' : ''}">${nf}/${block.flash}</small></button>${cubeBtn()}
     </div>`;
   }
 
@@ -110,10 +152,10 @@ export function mountExec(el, block, ctx) {
     const sum = `<div class="w-sum"><span><b>${list.length}</b> today</span><span>avg <b>${per.length ? secs(per.reduce((a, b) => a + b, 0) / per.length) : '—'}</b> s per target</span><span class="goal">1:00 pace = 1.75 s per target</span></div>`;
     if (w.st === 'ready') {
       return sum + `<div class="w-stage zone">
-        <div class="w-scr mono small${wt.running ? ' faded' : ''}">${esc(w.scr.alg)}</div>
+        <div class="w-scr scramble mono small${wt.running ? ' faded' : ''}">${esc(w.scr.alg)}</div><div class="scr-fix"></div>
         <div class="ex-memo">${memoHtml}</div>
         <div class="ex-time big-time ${wt.state}">${fmtRun(wt.elapsed())}</div>
-        <p class="w-hint">${wt.running ? 'Solve from the letters above, eyes open. <kbd>Space</kbd> when solved.' : 'Scramble, pick it up the way you memo, then <kbd>Space</kbd> to start. No pausing between targets.'}</p>
+        <p class="w-hint">${wt.running ? 'Solve from the letters above, eyes open. <kbd>Space</kbd> when solved.' : cubeOn() ? 'Scramble, pick it up the way you memo, and solve from the letters. No pausing between targets.' : 'Scramble, pick it up the way you memo, then <kbd>Space</kbd> to start. No pausing between targets.'}</p>
       </div>`;
     }
     if (w.st === 'grade') {
@@ -123,7 +165,8 @@ export function mountExec(el, block, ctx) {
         <div class="btn-row center">${btn('wbad', '✗ Not solved', { key: 'X', cls: 'ghost' })}${btn('wok', '✓ Solved', { key: 'Enter', cls: 'primary' })}</div></div>`;
     }
     return sum + `<div class="w-stage"><div class="ex-time big-time stopped">${fmtRun(w.ms)}</div>
-      <div class="md-verdict ${w.ok ? 'good' : 'bad'}">${w.ok ? '✓ Solved' : '✗ Not solved: open it on the BLD page and step through to find where'}</div>
+      <div class="md-verdict ${w.ok ? 'good' : 'bad'}">${w.ok ? '✓ Solved' : w.check ? '✗ Not solved' : '✗ Not solved: open it on the BLD page and step through to find where'}</div>
+      ${w.check ? reportHtml(w.check) : ''}
       <div class="btn-row center">${btn('wnext', ctx.metNow() ? 'Done · next block →' : 'Another one', { key: 'Space', cls: 'primary' })}<a class="btn ghost" target="_blank" href="bld.html?scr=${encodeURIComponent(w.scr.alg)}">Open on the BLD page ↗</a></div></div>`;
   }
 
@@ -135,8 +178,8 @@ export function mountExec(el, block, ctx) {
   }
 
   function flashView() {
-    const counts = { corners: pools.corners.length, edges: pools.edges.length, mslice: pools.mslice.length, slow: poolItems('slow').length };
-    const names = { corners: `${pools.cMethod} corners`, edges: `${pools.eMethod} edges`, mslice: 'M-slice cases', slow: 'Slowest 10' };
+    const counts = { corners: pools.corners.length, edges: pools.edges.length, mslice: pools.mslice.length, slow: poolItems('slow').length, solves: poolItems('solves').length };
+    const names = { corners: `${pools.cMethod} corners`, edges: `${pools.eMethod} edges`, mslice: 'M-slice cases', slow: 'Slowest 10', solves: 'Slowest in solves' };
     const chips = Object.keys(names).filter((x) => counts[x]).map((x) => `<button type="button" class="chip${S.pool === x ? ' on' : ''}" data-act="pool" data-pool="${x}" ${f.st === 'run' ? 'disabled' : ''}>${names[x]} <small>${counts[x]}</small></button>`).join('');
     let stage;
     if (f.st === 'run') {
@@ -145,7 +188,8 @@ export function mountExec(el, block, ctx) {
         <div class="fl-count">${f.i + 1} / ${f.list.length}</div>
         <div class="fl-letter ${x.type}">${esc(x.letter)}</div>
         <div class="fl-sub">${x.type === 'c' ? 'corner' : 'edge'} · ${esc(x.name)}${x.pos ? ` · <b>as ${x.pos === 1 ? '1st' : '2nd'} letter</b>` : ''}</div>
-        <p class="w-hint">Do the target, <kbd>Space</kbd> for the next. <kbd>Esc</kbd> stops.</p>
+        <div class="fl-say">${f.say || ''}</div>
+        <p class="w-hint">${f.auto ? 'Do the target: the next letter comes when it’s right. <kbd>Space</kbd> skips, <kbd>Esc</kbd> stops.' : 'Do the target, <kbd>Space</kbd> for the next. <kbd>Esc</kbd> stops.'}</p>
       </div>`;
     } else if (f.st === 'done') {
       const tot = f.times.reduce((a, b) => a + b, 0);
@@ -154,7 +198,7 @@ export function mountExec(el, block, ctx) {
         <p class="w-hint">Slowest this round: ${worst.map((y) => `<b>${esc(y.x.letter)}</b>${y.x.pos ? `<sub>${y.x.pos}</sub>` : ''} ${secs(y.ms)}`).join(' · ')}</p>
         <div class="btn-row center">${btn('fstart', ctx.metNow() ? 'Done · next block →' : 'Another round', { key: 'Space', cls: 'primary' })}</div></div>`;
     } else {
-      stage = `<div class="w-stage zone"><p class="w-hint">Hold a cube. Each letter is one target (setup, swap, undo); press <kbd>Space</kbd> as you finish it.${pools.m2 ? ' M-slice letters say whether they are a 1st or 2nd letter.' : ''}</p>
+      stage = `<div class="w-stage zone"><p class="w-hint">${cubeOn() ? 'Hold your cube the way you memo (it doesn’t need to be solved). Each letter is one target; the cube checks it and shows the next.' : 'Hold a cube. Each letter is one target (setup, swap, undo); press <kbd>Space</kbd> as you finish it.'}${pools.m2 ? ' M-slice letters say whether they are a 1st or 2nd letter.' : ''}</p>
         <div class="btn-row center">${btn('fstart', `Start a round of ${ROUND}`, { key: 'Space', cls: 'primary' })}</div></div>`;
     }
     return `<div class="ex-pools">${chips}</div>${stage}${slowTable()}`;
@@ -163,6 +207,7 @@ export function mountExec(el, block, ctx) {
   function draw() {
     el.innerHTML = tabs() + (tab === 'written' ? writtenView() : flashView());
     const zone = el.querySelector('.zone');
+    if (tab === 'written' && w.st === 'ready' && !wt.running) paintScramble();
     if (zone && tab === 'written' && w.st === 'ready') bindZone(zone, wt);
     if (zone && tab === 'flash' && f.st === 'run') zone.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) flashNext(); });
   }
@@ -201,6 +246,6 @@ export function mountExec(el, block, ctx) {
       }
       return true;
     },
-    destroy: () => { off(); wt.cancel(); },
+    destroy: () => { off(); offMove(); offStatus(); run.destroy(); clearTimeout(f.wait); wt.cancel(); },
   };
 }

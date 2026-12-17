@@ -9,6 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/timer.css" />
+  <link rel="stylesheet" href="css/smart.css" />
   <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
 </head>
 <body class="page-timer">
@@ -17,54 +19,58 @@
   <main class="timer-main">
     <!-- ============ TIMER ============ -->
     <section id="tab-timer" class="tab-section active">
-      <div class="tm-layout">
-        <!-- left column: session, stats, times (csTimer style) -->
-        <aside class="tm-side" aria-label="Session">
-          <div class="tm-session">
-            <select id="sessionSelect" class="select" aria-label="Session"></select>
-            <button id="btnSessionMenu" class="icon-btn" title="Session options" aria-label="Session options">⋯</button>
+      <div class="cst" id="cst">
+        <!-- button block, as in csTimer: options, export, scramble / logo = site menu / times, cube, tools -->
+        <div class="cst-btns">
+          <button id="btnTimerSettings" class="cb" title="Options" aria-label="Options"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M19.4 13c.04-.33.06-.66.06-1s-.02-.67-.06-1l2.1-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.6-.22l-2.5 1a7.3 7.3 0 0 0-1.7-.98l-.37-2.65A.5.5 0 0 0 13.95 2h-4a.5.5 0 0 0-.5.42L9.1 5.07c-.62.25-1.18.58-1.7.98l-2.49-1a.5.5 0 0 0-.6.22l-2 3.46a.5.5 0 0 0 .12.64L4.5 11a8 8 0 0 0 0 2l-2.1 1.65a.5.5 0 0 0-.12.64l2 3.46c.13.22.4.3.6.22l2.5-1c.52.4 1.08.73 1.7.98l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65a7.3 7.3 0 0 0 1.7-.98l2.49 1c.22.08.47 0 .6-.22l2-3.46a.5.5 0 0 0-.12-.64zM11.95 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
+          <button id="btnSessionMenu" class="cb" title="Sessions, export and import" aria-label="Sessions, export and import"><svg viewBox="0 0 24 24"><path d="M12 3l6 6.5h-4V15h-4V9.5H6zM3 14h3v4h12v-4h3v7H3z"/></svg></button>
+          <button id="tgScr" class="cb" aria-pressed="true" title="Scramble" aria-label="Show the scramble panel"><svg viewBox="0 0 24 24"><path d="M3 3h5v5H3zM9.5 3h5v5h-5zM16 3h5v5h-5zM3 9.5h5v5H3zM9.5 9.5h5v5h-5zM16 9.5h5v5h-5zM3 16h5v5H3zM9.5 16h5v5h-5zM16 16h5v5h-5z"/></svg></button>
+          <button id="btnMenu" class="cb logo" aria-haspopup="true" aria-expanded="false" title="CubeLab menu"><span>CubeLab</span><i id="menuDot" hidden></i></button>
+          <button id="tgList" class="cb" aria-pressed="true" title="Times" aria-label="Show the times panel"><svg viewBox="0 0 24 24"><path d="M3 4h4v4H3zM9 5h12v2H9zM3 10h4v4H3zM9 11h12v2H9zM3 16h4v4H3zM9 17h12v2H9z"/></svg></button>
+          <button id="btnCube" class="cb" title="Bluetooth cube" aria-label="Bluetooth cube"><svg viewBox="0 0 24 24" class="line"><path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/></svg></button>
+          <button id="tgTools" class="cb" aria-pressed="true" title="Tools" aria-label="Show the tools panel"><svg viewBox="0 0 24 24"><path d="M5 3h2v7H5zM5 16h2v5H5zM3 11h6v4H3zM11 3h2v3h-2zM11 12h2v9h-2zM9 7h6v4H9zM17 3h2v9h-2zM17 18h2v3h-2zM15 13h6v4h-6z"/></svg></button>
+        </div>
+
+        <div class="cst-scr" id="scrPanel">
+          <div class="scr-row">
+            <select id="scrCat" class="cs-sel" aria-label="Scramble group"></select>
+            <select id="eventSelect" class="cs-sel" aria-label="Scramble type"></select>
+            <button id="btnScrOpts" class="cs-link ic" title="Scramble options" aria-label="Scramble options"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M19.4 13c.04-.33.06-.66.06-1s-.02-.67-.06-1l2.1-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.6-.22l-2.5 1a7.3 7.3 0 0 0-1.7-.98l-.37-2.65A.5.5 0 0 0 13.95 2h-4a.5.5 0 0 0-.5.42L9.1 5.07c-.62.25-1.18.58-1.7.98l-2.49-1a.5.5 0 0 0-.6.22l-2 3.46a.5.5 0 0 0 .12.64L4.5 11a8 8 0 0 0 0 2l-2.1 1.65a.5.5 0 0 0-.12.64l2 3.46c.13.22.4.3.6.22l2.5-1c.52.4 1.08.73 1.7.98l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65a7.3 7.3 0 0 0 1.7-.98l2.49 1c.22.08.47 0 .6-.22l2-3.46a.5.5 0 0 0-.12-.64zM11.95 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
+            <span class="scr-nav"><button id="btnPrevScramble" class="cs-link" title="Previous scramble (←)">last</button>/<button id="btnNewScramble" class="cs-link" title="Next scramble (→)">next</button> scramble</span>
           </div>
-          <table class="tm-stats" id="statsTable" aria-label="Statistics">
-            <thead><tr><th></th><th>current</th><th>best</th></tr></thead>
+          <div id="scrambleText" class="scramble" aria-live="polite" title="Click to copy">loading…</div>
+          <div id="scrFix" class="scr-fix" hidden></div>
+        </div>
+
+        <aside class="cst-side" id="sidePanel" aria-label="Session">
+          <div class="side-ses"><label for="sessionSelect">Session</label><select id="sessionSelect" class="cs-sel"></select><button id="sesX" class="cs-x" title="Clear this session’s times" aria-label="Clear this session’s times">X</button></div>
+          <table class="cs-stats" id="statsTable" aria-label="Statistics">
+            <thead><tr><th></th><th>current</th><th>best</th><th title="The next time that would give a new best">target</th></tr></thead>
             <tbody></tbody>
           </table>
-          <div class="tm-summary-row"><div class="tm-summary" id="statsSummary"></div><button id="btnGraph" class="icon-btn sm" title="Times graph" aria-label="Times graph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></button></div>
-          <div class="tm-times-head"><span>#</span><span>time</span><span>ao5</span><span>ao12</span></div>
-          <div class="tm-times" id="solvesList" tabindex="0" aria-label="Times"></div>
+          <button class="cs-sum" id="statsSummary" title="Open the times graph"></button>
+          <div class="cs-list-head cs-cols"><button id="btnFind" title="Find times" aria-label="Find times"><svg viewBox="0 0 24 24" class="line"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button><span>time</span><span>ao5</span><span>ao12</span></div>
+          <input id="findBox" class="text-input find" placeholder="&lt;10, &gt;12.5, dnf, +2, a comment…" aria-label="Find times" hidden />
+          <div class="cs-list" id="solvesList" tabindex="0" aria-label="Times"></div>
         </aside>
 
-        <!-- right column: scramble, timer, scramble image -->
-        <div class="tm-stage">
-          <div class="tm-toolbar">
-            <select id="eventSelect" class="select" aria-label="Scramble type"></select>
-            <div class="spacer"></div>
-            <button id="btnPrevScramble" class="btn ghost sm" title="Previous scramble">last</button>
-            <button id="btnNewScramble" class="btn ghost sm" title="New scramble (→)">next</button>
-            <button id="btnCopyScramble" class="btn ghost sm" title="Copy scramble">copy</button>
-            <button id="btnTimerSettings" class="icon-btn" title="Timer options" aria-label="Timer options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
-          </div>
-          <div id="scrambleText" class="scramble" aria-live="polite">loading…</div>
-
-          <div id="timerZone" class="timer-zone">
-            <div id="timeDisplay" class="timer-display">0.00</div>
+        <div id="timerZone" class="cst-zone">
+          <div class="cst-mid">
+            <div class="big-row"><div id="timeDisplay" class="timer-display" role="timer">0.00</div><span id="timeDiff" class="t-diff"></span></div>
             <form id="typeForm" class="type-form" hidden autocomplete="off">
               <input id="typeInput" class="type-input" inputmode="decimal" placeholder="type a time · Enter" aria-label="Type a time" />
             </form>
-            <div id="timerHint" class="timer-hint">hold space</div>
             <div id="lastAvg" class="last-avg"></div>
-          </div>
-
-          <div class="tm-bottom">
-            <div class="tm-bottom-left" id="quickPen" hidden>
-              <span class="lbl">last solve</span>
-              <button class="chip" data-pen="0">OK</button>
-              <button class="chip" data-pen="2">+2</button>
-              <button class="chip" data-pen="dnf">DNF</button>
-              <button class="chip danger" data-pen="del" title="Delete (Ctrl+Z)">✕</button>
+            <div id="timerHint" class="timer-hint"></div>
+            <div id="solveStrip" class="solve-strip" hidden></div>
+            <div class="quick-pen" id="quickPen" hidden>
+              <button class="chip" data-pen="0">OK</button><button class="chip" data-pen="2">+2</button><button class="chip" data-pen="dnf">DNF</button><button class="chip danger" data-pen="del" title="Delete (Ctrl+Z)">✕</button>
             </div>
-            <div id="scramblePreview" class="scramble-image" aria-label="Scramble image"></div>
+            <div id="cubeStage" class="cube-stage" hidden><canvas id="cubeView" aria-label="Your cube, live"></canvas><div class="cube-foot"><span id="cubeInfo"></span><button class="cs-link" id="btnStraight" title="Hold the cube white on top, green facing you, then press">straighten gyro</button></div></div>
           </div>
         </div>
+
+        <div class="cst-tools" id="toolDock"></div>
       </div>
     </section>
 
@@ -162,6 +168,7 @@
         <label><input type="radio" name="pen" value="2" /><span>+2</span></label>
         <label><input type="radio" name="pen" value="dnf" /><span>DNF</span></label>
       </div>
+      <div id="sdCube" class="sd-cube" hidden></div>
       <div class="sd-field"><span class="lbl">Scramble</span><div id="sdScramble" class="scramble small"></div></div>
       <label class="sd-field"><span class="lbl">Comment</span><input id="sdComment" class="text-input" maxlength="300" /></label>
       <div class="btn-row">
@@ -234,9 +241,10 @@
   <!-- timer options -->
   <dialog id="optDialog" class="site-dialog">
     <form method="dialog" class="sd-body">
-      <header class="sd-head"><h2>Timer options</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></header>
+      <header class="sd-head"><h2>Options</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></header>
+      <div class="opt-tabs" id="optTabs" role="tablist"></div>
       <div class="sd-list" id="optList"></div>
-      <section class="sd-sec">
+      <section class="sd-sec" id="optKeys">
         <h3>Keys</h3>
         <ul class="keys">
           <li><kbd>Space</kbd> hold, release to start · any key stops</li>

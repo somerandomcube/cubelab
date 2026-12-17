@@ -74,10 +74,11 @@ export const memoMs = (x) => (x.splits && x.splits.length ? x.splits[0] : null);
 // real attempts (not the sighted 4BLD run)
 export const real = (list) => list.filter((x) => x.bld.kind !== 'sighted');
 
-export function logAttempt(event, { ms, pen, scr, splits, meta }) {
+export function logAttempt(event, { ms, pen, scr, splits, meta, bt = null }) {
   const sid = sessionFor(event);
   const solve = { id: uid(), ms, pen, scr: scr || '', ts: Date.now(), bld: meta };
   if (splits && splits.length) solve.splits = splits;
+  if (bt) solve.bt = bt;
   const c = commentOf(pen, meta);
   if (c) solve.comment = c;
   addSolve(solve, sid);
@@ -92,6 +93,27 @@ export function updateAttempt(x, { pen = x.pen, cause = x.bld.cause, off = x.bld
 }
 
 export const attemptsOn = (event, k, kinds = null) => attempts(event).filter((x) => x.bld.day === k && (!kinds || kinds.includes(x.bld.kind)));
+
+// ------------------------------------------------------------------ what the smart cube measured
+// bld.u = [[type 'e' | 'c' | 'p', letters, pause ms, turning ms], …] for every letter that was read off the turns
+
+/** { n, recall: [{ k, ms, n }] slowest pairs to remember, exec: slowest letters to turn, broke: { letter: n }, perLetter } */
+export function cubeStats(list = attempts('333bf')) {
+  const rows = list.filter((x) => x.bld.u && x.bld.u.length).slice(-40), pair = {}, one = {}, broke = {};
+  let pause = 0, turn = 0, n = 0;
+  for (const x of rows) {
+    const u = x.bld.u;
+    for (let i = 0; i < u.length; i++) {
+      const [t, l, p, e] = u[i]; if (t === 'p') continue;
+      pause += p; turn += e; n += l.length; (one[`${t}:${l}`] ||= []).push(e);
+      if (l.length > 1) (pair[`${t}:${l}`] ||= []).push(p);
+      else { let q = i; while (q > 0 && u[q - 1][0] === t) q--; if ((i - q) % 2 === 0 && i) { const nx = u[i + 1]; (pair[`${t}:${l}${nx && nx[0] === t ? nx[1] : ''}`] ||= []).push(p); } }
+    }
+    if (x.bld.slip) broke[x.bld.slip] = (broke[x.bld.slip] || 0) + 1;
+  }
+  const top = (o) => Object.entries(o).map(([k, a]) => ({ k, type: k[0], l: k.slice(2), n: a.length, ms: a.reduce((p, q) => p + q, 0) / a.length })).sort((a, b) => b.ms - a.ms);
+  return { n: rows.length, recall: top(pair), exec: top(one), broke: Object.entries(broke).sort((a, b) => b[1] - a[1]), pause: n ? pause / n : null, turn: n ? turn / n : null };
+}
 
 // ------------------------------------------------------------------ memo method test
 

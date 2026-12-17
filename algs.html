@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeLab — Algs</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='9' width='28' height='14' rx='7' fill='%235b8cff'/%3E%3Ccircle cx='10' cy='16' r='3.5' fill='%230a0d14'/%3E%3Ccircle cx='22' cy='16' r='3.5' fill='%230a0d14'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/algs.css" />
+  <link rel="stylesheet" href="css/smart.css" />
+  <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
+</head>
+<body>
+  <header class="topbar" data-page="algs"></header>
+  <main class="al-main">
+    <div class="al-tabs" id="sets" role="tablist" aria-label="Alg set"></div>
+    <section id="sum" class="al-sum"></section>
+    <div class="al-bar" id="bar"></div>
+    <div id="grid" class="al-grid"></div>
+  </main>
+  <dialog id="caseDialog" class="site-dialog al-dialog"></dialog>
+  <footer class="foot">Case lists from <a href="https://github.com/spencerchubb/cubingapp" target="_blank" rel="noopener">cubingapp</a> (MIT, © Spencer Chubb). Every alg here is checked by turning a cube with it. Progress stays in this browser.</footer>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="js/nav.js"></script>
+  <script type="module" src="js/algs/app.js"></script>
+</body>
+</html>

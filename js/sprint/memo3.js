@@ -36,7 +36,7 @@ export function methodLine(st = bldSettings()) {
   return `${name('e')} edges (${st.eBuffer}) · ${name('c')} corners (${st.cBuffer}) · ${st.order === 'corners' ? 'corners first' : 'edges first'} · held ${st.holdTop} top, ${st.holdFront} front`;
 }
 
-function configFor(scramble, st) {
+export function configFor(scramble, st = bldSettings()) {
   const cfg = {
     scramble,
     scrOri: { top: st.scrTop, front: st.scrFront },

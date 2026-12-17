@@ -334,3 +334,17 @@ body.timing .tv-top { opacity: 0; pointer-events: none; transition: opacity 0.15
 .fa-how { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13.5px; }
 .fa-how b { color: var(--text); }
 .comp-res { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+
+/* the Bluetooth cube */
+.sx-cube.on { color: var(--good); }
+.seg-tabs .sx-cube { margin-left: auto; }
+#cubecard .card-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nums.two { grid-template-columns: 1fr 1fr; }
+.sx-live { width: 100%; height: 100%; display: block; }
+body.timing .sx-live { visibility: hidden; }
+.tv-stage .scr-fix, .w-stage .scr-fix { text-align: center; min-height: 22px; }
+.scr-fix .ok { color: var(--good); }
+.tv-zone .bld-report { width: min(680px, 100%); margin: 14px auto 0; }
+.fl-say { min-height: 24px; color: var(--amber); font-size: 15px; }
+.tv-zone.has-report { justify-content: flex-start; overflow-y: auto; gap: 8px; }
+.tv-zone.has-report .timer-display { font-size: clamp(48px, 9vh, 84px); line-height: 1.1; }

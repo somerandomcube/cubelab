@@ -21,6 +21,7 @@ export const ARCHIVED = [
 const MAIN = [
   { id: 'timer',   label: 'Timer',    href: 'index.html' },
   { id: 'sprint',  label: 'BLD Sprint', href: 'sprint.html' },
+  { id: 'algs',    label: 'Algs',     href: 'algs.html' },
   { id: 'fto',     label: 'FTO Algs', href: 'lbt.html' },
   { id: 'bld',     label: 'BLD',      href: 'bld.html' },
   { id: 'roadmap', label: 'Roadmap',  href: 'roadmap.html' },

@@ -61,8 +61,12 @@ export class SplitTimer {
     this._iv = setInterval(() => { if (this.state === 'running') this.onChange(this); }, 250);
   }
   _stopTick() { cancelAnimationFrame(this._raf); clearInterval(this._iv); }
-  _press() {
-    const t = Math.round(performance.now() - this.t0);
+  /** end the phase at this moment (performance clock), e.g. when the cube says a turn happened */
+  press(at) { if (this.state === 'running') this._press(at); }
+  /** start now, without holding Space */
+  go(at = performance.now()) { if (this.state !== 'running') { clearTimeout(this._hold); this._start(); this.t0 = at; } }
+  _press(at = performance.now()) {
+    const t = Math.max(0, Math.round(at - this.t0));
     if (this.splits.length < this.phases - 1) { this.splits.push(t); this.onChange(this); return; }
     this._stopTick();
     this.ms = t;

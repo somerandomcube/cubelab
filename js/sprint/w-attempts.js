@@ -8,6 +8,8 @@ import { attempts, attemptsOn, logAttempt, removeAttempt, updateAttempt, memoFor
 import { CAUSES, causeLabel, COMP, MEMO_METHODS, fmtDay } from './plan.js';
 import { esc, btn, onAct, secs, bindZone, toast } from './ui.js';
 import { createPlayer } from '../vendor.js';
+import { CubeRun, cubeBtn, cubeOn, liveCube, on as onCube } from './cube.js';
+import { reportHtml, checkSolve } from '../smart/bldcheck.js';
 
 const ICON = { story: '🗣', palace: '🏛', current: '🧠' };
 const closed = new Set(); // `${day}|${block}` the user stepped out of
@@ -47,16 +49,42 @@ export function mountAttempts(el, block, ctx) {
   let tv = null; // the full-screen view
   let player = null;
   let detailId = null;
+  let live = null; // the 3D cube in place of the scramble image
 
   const timer = new SplitTimer({
     phases: 2,
     hold: 300,
     onChange: () => {
       document.body.classList.toggle('timing', timer.running);
-      if (timer.state !== lastState) { lastState = timer.state; draw(); } else paint();
+      if (timer.state !== lastState) { lastState = timer.state; if (lastState === 'running' && run) run.begin(); draw(); } else paint();
     },
-    onStop: ({ ms, splits }) => { res = { ms, splits, pen: null, cause: null, off: '' }; st = 'result'; draw(); },
+    onStop: ({ ms, splits }) => { res = { ms, splits, pen: null, cause: null, off: '' }; st = 'result'; readCube(); draw(); },
   });
+
+  // a smart cube (3BLD only: there is no 4x4 one) follows the scramble, splits memo from execution at
+  // the first turn, stops on solved, and says what went wrong
+  const run = four ? null : new CubeRun({
+    running: () => timer.running, t0: () => timer.t0,
+    change: () => { if (st === 'ready' && !timer.running) paintScramble(); },
+    first: (t) => { if (!timer.splits.length) timer.press(t); },
+    solved: (t) => { if (timer.splits.length) timer.press(t); },
+    late: () => { if (st === 'result' && res && !res.touched) { readCube(); draw(); } },
+  });
+  const offCube = four ? () => {} : onCube('status', () => { if (tv) { swapImage(); draw(); } });
+  function readCube() {
+    const r = run && run.result(res.splits[0] || 0);
+    if (!r) return;
+    Object.assign(res, r, { pen: r.check.solved ? 0 : 'dnf', cause: r.check.cause, off: r.check.off ? `${r.check.off} off` : '' });
+  }
+  function paintScramble() {
+    const box = tv?.querySelector('.tv-stage .scramble');
+    if (!box || !scr) return;
+    const h = run && run.html(scr.alg);
+    box.classList.toggle('follow', !!h); box.classList.toggle('ready', !!(run && run.ready));
+    if (h) box.innerHTML = h;
+    const fix = tv.querySelector('.scr-fix');
+    if (fix) fix.innerHTML = run ? (run.ready ? '<span class="ok">Scrambled</span>' : run.fix()) : '';
+  }
 
   const today = () => attemptsOn(ev, k, sighted ? ['sighted'] : ['attempt', 'comp']);
   const history = () => { const a = attempts(ev); return sighted ? a.filter((x) => x.bld.kind === 'sighted') : real(a); };
@@ -72,18 +100,20 @@ export function mountAttempts(el, block, ctx) {
     res = null;
     draw();
     if (player) player.setAttribute('alg', scr.alg);
+    if (run) run.load(scr.alg);
   }
 
   function save() {
     if (!res || res.pen === null) return;
     if (res.pen === 'dnf' && !res.cause) { tv?.querySelector('.at-causes')?.classList.add('need'); return; }
     logAttempt(ev, {
-      ms: res.ms, pen: res.pen, scr: scr.alg, splits: res.splits,
-      meta: { day: k, kind, mode: block.mode, memo: four ? 'palace' : method, cause: res.pen === 'dnf' ? res.cause : null, off: res.off.trim() || null },
+      ms: res.ms, pen: res.pen, scr: scr.alg, splits: res.splits, bt: res.bt,
+      meta: { day: k, kind, mode: block.mode, memo: four ? 'palace' : method, cause: res.pen === 'dnf' ? res.cause : null, off: res.off.trim() || null,
+        ...(res.check ? { u: res.check.units.map((u) => [u.t, u.l, u.pause, u.exec]), ...(res.check.slip ? { slip: res.check.slip.letter } : {}) } : {}) },
     });
     if (!ctx.refresh()) load();
   }
-  function discard() { res = null; st = 'ready'; timer.cancel(); draw(); }
+  function discard() { res = null; st = 'ready'; timer.cancel(); draw(); if (run) run.load(scr.alg); }
 
   // ---------------------------------------------------------------- pieces
 
@@ -164,17 +194,18 @@ export function mountAttempts(el, block, ctx) {
     const bldLink = scr ? `<a class="btn ghost sm" target="_blank" href="${four ? 'bld4' : 'bld'}.html?scr=${encodeURIComponent(scr.alg)}" title="Trace this scramble on the BLD page">trace ↗</a>` : '';
     const tools = `<div class="tm-toolbar">${methodBadge()}<div class="spacer"></div>
       ${st === 'ready' && !live ? btn('newscr', 'next', { cls: 'ghost sm', attrs: 'title="New scramble"' }) : ''}
-      ${scr ? btn('copy', 'copy', { cls: 'ghost sm', attrs: 'title="Copy scramble"' }) : ''}${bldLink}</div>`;
+      ${scr ? btn('copy', 'copy', { cls: 'ghost sm', attrs: 'title="Copy scramble"' }) : ''}${bldLink}${four ? '' : cubeBtn()}</div>`;
     const scramble = st === 'loading'
       ? `<div class="scramble pending">${four ? 'generating a random-state 4x4 scramble…' : 'generating scramble…'}</div>`
-      : `<div class="scramble${four ? ' long' : ''}">${esc(scr.alg)}${scr.official ? '' : ' <small class="dim" title="The official random-state scrambler didn\'t load, so this is a random-move scramble. Fine for practice.">(random-move)</small>'}</div>`;
+      : `<div class="scramble${four ? ' long' : ''}">${esc(scr.alg)}${scr.official ? '' : ' <small class="dim" title="The official random-state scrambler didn\'t load, so this is a random-move scramble. Fine for practice.">(random-move)</small>'}</div><div class="scr-fix"></div>`;
     let zone;
     if (st === 'result') {
       const r = res;
       const opts = sighted ? [['ok', '1 · solved'], ['dnf', '2 · mistakes']] : [['ok', '1 · OK'], ['plus2', '2 · +2'], ['dnf', '3 · DNF']];
-      zone = `<div class="timer-zone tv-zone">
+      zone = `<div class="timer-zone tv-zone${r.check ? ' has-report' : ''}">
         <div class="at-time timer-display stopped${four && r.ms > limit ? ' over' : ''}">${fmtRun(r.ms)}</div>
         <div class="at-split timer-hint splits">${splitText(r.splits, r.ms)}</div>
+        ${r.check ? reportHtml(r.check) : ''}
         ${four && r.ms > limit ? '<p class="field-error">Over 45:00: at the comp the judge would have stopped you.</p>' : ''}
         <div class="at-res">${opts.map(([v, l]) => `<button type="button" class="btn${(v === 'ok' && r.pen === 0) || (v === 'plus2' && r.pen === 2) || (v === 'dnf' && r.pen === 'dnf') ? ' primary' : ''}" data-act="pen" data-v="${v}">${l}</button>`).join('')}</div>
         ${r.pen === 'dnf' ? `<div class="at-causes"><span class="lbl">What broke it?</span>${CAUSES.map((c) => `<button type="button" class="chip${r.cause === c.id ? ' on' : ''}" data-act="cause" data-v="${c.id}" title="${esc(c.fix)}">${c.label} <kbd>${c.label[0]}</kbd></button>`).join('')}
@@ -184,6 +215,7 @@ export function mountAttempts(el, block, ctx) {
     } else {
       const hint = roundOver() ? 'The round is over: the time limit is used up. At the comp the rest would be DNS.'
         : timer.running ? (timer.splits.length ? 'executing… <kbd>Space</kbd> when done' : 'memo… <kbd>Space</kbd> as the blindfold goes on')
+          : run && cubeOn() ? 'scramble your cube · hold <kbd>Space</kbd> to start memo · the first turn and the solved cube do the rest · stuck? any key stops'
           : sighted ? 'hold <kbd>Space</kbd> · press once when you start executing (eyes open) · once more at the end'
             : 'hold <kbd>Space</kbd> · press once when memo ends · once more when you finish · <kbd>Esc</kbd> back to the session';
       zone = `<div class="timer-zone tv-zone zone">
@@ -237,15 +269,24 @@ export function mountAttempts(el, block, ctx) {
   function removeView() {
     if (!tv) return;
     tv._off();
+    if (live) { live.destroy(); live = null; }
     tv.remove();
     tv = null;
     player = null;
     document.body.classList.remove('tv-open', 'timing');
   }
 
+  function swapImage() { // scramble picture ↔ live cube
+    const box = tv?.querySelector('.tv-img');
+    if (live) { live.destroy(); live = null; }
+    player = null;
+    if (box) box.innerHTML = '';
+    mountImage();
+  }
   function mountImage() {
     const box = tv?.querySelector('.tv-img');
-    if (!box || !scr || player) return;
+    if (!box || !scr || player || live) return;
+    if (run && cubeOn()) { live = liveCube(box); return; }
     try {
       player = createPlayer(box, {
         puzzle: four ? '4x4x4' : '3x3x3', background: 'none', visualization: '2D', alg: scr.alg,
@@ -263,12 +304,13 @@ export function mountAttempts(el, block, ctx) {
     const stage = tv.querySelector('.tv-stage');
     const keepImg = stage.querySelector('.tv-img');
     stage.innerHTML = stageHtml();
-    if (keepImg && player) stage.querySelector('.tv-img').replaceWith(keepImg);
+    if (keepImg && (player || live)) stage.querySelector('.tv-img').replaceWith(keepImg);
     else mountImage();
+    if (st === 'ready' && !timer.running) paintScramble();
     const zone = stage.querySelector('.zone');
     if (zone && st === 'ready') bindZone(zone, timer, { canStart: () => !roundOver() });
     const off = stage.querySelector('.at-off');
-    if (off) off.addEventListener('input', () => { res.off = off.value; });
+    if (off) off.addEventListener('input', () => { res.off = off.value; res.touched = true; });
   }
   function tickTop() {
     const c = tv?.querySelector('.tv-clock');
@@ -293,6 +335,7 @@ export function mountAttempts(el, block, ctx) {
       <div class="at-causes left"><span class="lbl">Result</span>${[['0', 'OK'], ['2', '+2'], ['dnf', 'DNF']].map(([v, l]) => `<button type="button" class="chip${String(x.pen) === v ? ' on' : ''}" data-act="dpen" data-v="${v}">${l}</button>`).join('')}</div>
       ${x.pen === 'dnf' ? `<div class="at-causes left"><span class="lbl">Cause</span>${CAUSES.map((c) => `<button type="button" class="chip${x.bld.cause === c.id ? ' on' : ''}" data-act="dcause" data-v="${c.id}">${c.label}</button>`).join('')}</div>` : ''}
       <label class="sd-field"><span class="lbl">Off by / note</span><input class="text-input" id="tvOff" maxlength="200" value="${esc(x.bld.off || '')}" /></label>
+      ${x.bt ? `<div class="sd-field"><span class="lbl">From your cube</span>${cubeReport(x)}</div>` : ''}
       <div class="sd-field"><span class="lbl">Scramble</span><div class="scramble small">${esc(x.scr)}</div></div>
       <div class="btn-row"><a class="btn ghost" target="_blank" href="${four ? 'bld4' : 'bld'}.html?scr=${encodeURIComponent(x.scr)}">Trace ↗</a><div class="spacer"></div>
         <button type="button" class="btn danger" data-act="ddel">Delete</button></div>
@@ -300,6 +343,7 @@ export function mountAttempts(el, block, ctx) {
     d.querySelector('#tvOff').addEventListener('change', (e) => { updateAttempt(cur(), { off: e.target.value.trim() }); draw(); });
     if (!d.open) d.showModal();
   }
+  const cubeReport = (x) => { try { return reportHtml(checkSolve(x)); } catch { return ''; } };
   const cur = () => history().find((y) => y.id === detailId);
   function afterEdit() { ctx.refresh(true); if (tv) { draw(); openDetail(detailId); } }
 
@@ -307,6 +351,7 @@ export function mountAttempts(el, block, ctx) {
 
   function setPen(v) {
     if (!res) return;
+    res.touched = true;
     res.pen = v === 'ok' ? 0 : v === 'plus2' ? 2 : 'dnf';
     if (res.pen !== 'dnf') res.cause = null;
     draw();
@@ -322,7 +367,7 @@ export function mountAttempts(el, block, ctx) {
     newscr: load,
     copy: () => { navigator.clipboard.writeText(scr.alg); toast('Scramble copied'); },
     pen: (b) => setPen(b.dataset.v),
-    cause: (b) => { res.cause = b.dataset.v; draw(); },
+    cause: (b) => { res.cause = b.dataset.v; res.touched = true; draw(); },
     save, discard,
     openview: openView,
     closeview: closeView,
@@ -374,7 +419,7 @@ export function mountAttempts(el, block, ctx) {
       if (e.code === 'Enter' || e.code === 'NumpadEnter') { save(); return true; }
       return e.code === 'Space';
     },
-    destroy: () => { offAct(); clearInterval(topIv); timer.cancel(); removeView(); },
+    destroy: () => { offCube(); if (run) run.destroy(); offAct(); clearInterval(topIv); timer.cancel(); removeView(); },
   };
 }
 

@@ -15,6 +15,7 @@ import { mountFtoAlgs, ftoAlgsMet } from './w-ftoalgs.js';
 import { mountSetup, mountGate, setupDone } from './w-misc.js';
 import { esc, btn, onAct, isTyping, secs, toast } from './ui.js';
 import { fmtRun } from './clock.js';
+import { cubeBtn, openConnect, on as onCube } from './cube.js';
 
 const $ = (id) => document.getElementById(id);
 let K = D.today(); // the real day (turns over at 04:00)
@@ -359,6 +360,8 @@ function renderSide() {
       <div><b>${D.S.locked ? esc(D.S.locked === 'story' ? 'Story' : 'Palace') : '—'}</b><span>3BLD memo method</span></div>
     </div>`;
 
+  renderCube();
+
   // gates
   $('gates').innerHTML = `<div class="card-title">Gates</div>${GATES.map((g) => {
     const s = D.gateStatus(g.id, K);
@@ -377,6 +380,20 @@ function renderSide() {
 
   renderLog();
 }
+
+// what the smart cube measured in 3BLD attempts
+function renderCube() {
+  const s = D.cubeStats();
+  const chips = (list, sub) => list.slice(0, 6).map((x) => `<span class="ex-chip ${x.type}" title="${x.type === 'e' ? 'edges' : 'corners'}, ${x.n} time${x.n === 1 ? '' : 's'}"><b>${esc(x.l)}</b> ${secs(x.ms)}${sub || ''}</span>`).join('');
+  $('cubecard').innerHTML = `<div class="card-title">What your cube measured ${cubeBtn()}</div>${s.n ? `
+    <div class="nums two"><div><b>${secs(s.pause)}</b><span>pause per letter</span></div><div><b>${secs(s.turn)}</b><span>turning per letter</span></div></div>
+    <div class="ex-slow"><span class="lbl">Slowest to remember</span>${chips(s.recall)}</div>
+    <div class="ex-slow"><span class="lbl">Slowest to turn</span>${chips(s.exec)}</div>
+    ${s.broke.length ? `<div class="ex-slow"><span class="lbl">Turned wrong</span>${s.broke.slice(0, 6).map(([l, n]) => `<span class="ex-chip"><b>${esc(l)}</b> ×${n}</span>`).join('')}</div>` : ''}
+    <p class="hint">From your last ${s.n} attempt${s.n === 1 ? '' : 's'} with the cube. “Slowest in solves” in the letter flash drills the slow ones.</p>`
+    : '<p class="hint">With a Bluetooth cube, a 3BLD attempt follows your scramble, splits memo from execution, and tells you which letter or turn broke a DNF. Your slowest letters show up here.</p>'}`;
+}
+onCube('status', renderCube); onCube('battery', renderCube);
 
 function checkpointsHtml() {
   const missed3 = CHECKPOINTS.some((c) => c.ev === '333bf' && D.checkpointStatus(c.id, K).state === 'missed');
@@ -446,6 +463,7 @@ onAct(document.body, {
     renderAll();
     toast(v === 'fto' ? 'FTO first. Today starts with FTO.' : v === 'delusional' ? 'Delusional track on. The extras come after the normal blocks.' : 'Back on the BLD track');
   },
+  cube: (b) => { b.blur(); openConnect(); },
   light: () => { const d = D.day(K); d.light = !d.light; D.save(); activeId = null; renderAll(); },
   stop: () => { if (widget?.busy?.()) { toast('Finish or cancel the current attempt first'); return; } tickClock(true); D.day(K).stopped = true; D.save(); renderAll(); },
   resume: () => { D.day(K).stopped = false; D.save(); renderAll(); },
