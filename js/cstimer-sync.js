@@ -12,7 +12,7 @@
 // An upload: { retcode, data: LZString(JSON meta) }, meta.sessionN = [sha256 hashes of 1000-solve
 // slices]; each "slice<hash>" is LZString(JSON solves). Fetched with { id, ids: "slice…,slice…" }.
 
-import LZString from './lib/lz-string.js';
+let LZString = null; // loaded with the first download, the timer never waits for it
 
 const API = 'https://cstimer.net/userdata2.php';
 const KEY = 'cubelab.cstimer.v1';
@@ -61,6 +61,7 @@ export async function uploads(id) {
 
 // The whole csTimer export object of one upload (offset 0 = the newest).
 export async function download(id, offset = 0, onProgress = () => {}) {
+  LZString ||= (await import('./lib/lz-string.js')).default;
   onProgress('Downloading the session list…');
   const v = await post({ id, offset });
   if (v.retcode === 404) throw new Error('Nothing saved on the csTimer server for this account yet');
