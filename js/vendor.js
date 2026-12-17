@@ -49,7 +49,8 @@ export function createPlayer(mount, attrs = {}) {
   });
   Promise.all([twistyReady, visible]).then(() => {
     const el = document.createElement('twisty-player');
-    el.style.cssText = 'width:100%;height:100%;display:block';
+    // no display here: the player is a grid, and as a block its picture gets a height of 0
+    el.style.cssText = 'width:100%;height:100%';
     const keys = [...ATTR_ORDER.filter((k) => k in handle.attrs),
                   ...Object.keys(handle.attrs).filter((k) => !ATTR_ORDER.includes(k))];
     for (const k of keys) el.setAttribute(k, handle.attrs[k]);

@@ -348,3 +348,6 @@ body.timing .sx-live { visibility: hidden; }
 .fl-say { min-height: 24px; color: var(--amber); font-size: 15px; }
 .tv-zone.has-report { justify-content: flex-start; overflow-y: auto; gap: 8px; }
 .tv-zone.has-report .timer-display { font-size: clamp(48px, 9vh, 84px); line-height: 1.1; }
+
+/* scrambles that need two lines stay centred over the time */
+.sx-tv .scramble { text-align: center; text-wrap: balance; }

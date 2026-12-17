@@ -40,7 +40,7 @@ svg.line { fill: none !important; stroke: currentColor; stroke-width: 2; stroke-
 /* ---------- scramble bar ---------- */
 .cst-scr { position: absolute; left: var(--side); right: 0; top: 0; background: var(--panel); box-shadow: var(--shade); padding: 7px 18px 9px; z-index: 3; text-align: center; }
 .scr-row { display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 13px; color: var(--muted); }
-.cst .scramble { margin: 4px auto 0; max-width: 1180px; font: 500 clamp(17px, 1.75vw, 25px)/1.35 var(--mono); word-spacing: .12em; max-height: 32vh; cursor: pointer; padding: 0; }
+.cst .scramble { margin: 4px auto 0; max-width: 1180px; font: 500 clamp(17px, 1.75vw, 25px)/1.35 var(--mono); word-spacing: .12em; max-height: 32vh; cursor: pointer; padding: 0; text-wrap: balance; }
 .cst .scramble.mid { font-size: clamp(15px, 1.35vw, 19px); }
 .cst .scramble.long { font-size: clamp(12.5px, 1.05vw, 15.5px); text-align: center; }
 .scramble.ready span { color: var(--good); }
@@ -85,7 +85,7 @@ svg.line { fill: none !important; stroke: currentColor; stroke-width: 2; stroke-
 .cst-zone { position: absolute; left: var(--side); right: 0; top: var(--scrh); bottom: 0; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; --dig: min(25vh, 14.5vw); }
 .cst-mid { display: flex; flex-direction: column; align-items: center; max-width: 100%; }
 .cst[data-size="s"] .cst-zone { --dig: min(18vh, 11vw); }
-.cst[data-size="l"] .cst-zone { --dig: min(34vh, 19vw); }
+.cst[data-size="l"] .cst-zone { --dig: min(34vh, 17vw); }
 .big-row { display: flex; align-items: flex-end; position: relative; }
 .big-row[hidden] { display: none; }
 .cst .timer-display { font: 600 var(--dig)/1 var(--mono); }
@@ -143,6 +143,14 @@ svg.line { fill: none !important; stroke: currentColor; stroke-width: 2; stroke-
 .no-scr .cst-scr, .no-list .cst-side, .no-tools .cst-tools { display: none; }
 .cst.no-scr .cst-zone { top: 0; }
 .cst.no-list .cst-zone { left: 0; }
+/* Centre the scramble and the time on the window, not on what the left column leaves over: the same
+   gap is kept free on the right. Narrower than this a scramble wouldn't fit on one line any more. */
+@media (min-width: 980px) {
+  .cst-scr { padding-right: calc(var(--side) + 18px); }
+  .cst-zone { padding: 0 var(--side) var(--scrh) 0; }
+  .cst.no-list .cst-zone { padding-right: 0; } .cst.no-scr .cst-zone, .cube-on .cst .cst-zone { padding-bottom: 0; }
+  .solve-strip { width: min(620px, 100vw - 2 * var(--side) - 24px); }
+}
 
 body.timing .cst-btns, body.timing .cst-scr, body.timing .cst-side, body.timing .cst-tools, body.timing .cube-foot { opacity: 0; pointer-events: none; transition: opacity .12s; }
 body.timing .timer-hint.splits { opacity: 1; }
@@ -159,21 +167,35 @@ body.timing .cst .timer-hint { opacity: 1; }
 .sd-alg { margin: 0; font: 13px/1.6 var(--mono); white-space: pre-wrap; background: var(--bg-2); border-radius: 8px; padding: 10px 12px; max-height: 30vh; overflow: auto; }
 .rp-cube { display: block; width: 100%; height: 240px; } .rp-bar { display: flex; align-items: center; gap: 8px; } .rp-bar input { flex: 1; } .rp-t { font: 12px var(--mono); color: var(--muted); }
 
-/* ---------- phones ---------- */
+/* small windows: keep the time clear of the picture in the corner */
+@media (min-width: 761px) and (max-width: 979px) {
+  .cst-zone { padding-bottom: 180px; } .no-tools .cst-zone, .cube-on .cst .cst-zone { padding-bottom: 0; }
+}
+
+/* ---------- phones and narrow windows ----------
+   stacked, nothing on top of anything: buttons, scramble, time, scramble picture, times panel */
 @media (max-width: 760px) {
-  .cst { --side: 0px; --block: 46px; --scrh: 90px; }
+  .cst { --side: 0px; --block: 46px; --scrh: 90px; --low: 38vh; --pic: 150px; }
+  .cst.no-list { --low: 0px; } .cst.no-tools { --pic: 0px; }
   .cst-btns { width: 100%; grid-template: 1fr / repeat(3, 1fr) 2.4fr repeat(3, 1fr); }
-  .cb.logo { grid-column: 4; grid-row: 1; } .cb.logo span { font-size: 21px; letter-spacing: -1px; } .cb.logo i { right: 5px; top: 6px; }
+  .cb.logo { grid-column: 4; grid-row: 1; } .cb.logo span { font-size: min(21px, 5.6vw); letter-spacing: -1px; } .cb.logo i { right: 5px; top: 6px; }
   .cb svg { width: 21px; height: 21px; }
   .page-timer.menu-open .topbar { left: 50%; transform: translateX(-50%); top: 52px; }
   .cst-scr { top: var(--block); padding: 6px 10px 8px; }
+  .scr-row { white-space: nowrap; gap: 7px; } .scr-row .cs-sel { flex: 0 1 auto; }
   .cst .scramble { font-size: 17px; } .cst .scramble.mid { font-size: 14px; } .cst .scramble.long { font-size: 12px; }
-  .cst-zone, .cst.no-scr .cst-zone { top: calc(var(--block) + var(--scrh)); --dig: min(22vh, 25vw); } .cst.no-scr .cst-zone { top: var(--block); }
-  .cube-on .cst-zone { --dig: min(13vh, 19vw); }
+  .cst-zone, .cst.no-scr .cst-zone, .cst.no-list .cst-zone { left: 0; top: calc(var(--block) + var(--scrh)); bottom: calc(var(--low) + var(--pic)); --dig: min(22vh, 25vw); }
+  .cst.no-scr .cst-zone { top: var(--block); }
+  .cst:not(.no-list) .cst-zone { --dig: min(12vh, 25vw); }
+  .cube-on .cst .cst-zone { --dig: min(13vh, 19vw); } .cube-on .cst:not(.no-list) .cst-zone { --dig: min(8vh, 19vw); }
+  .cube-on .cst:not(.no-list) .cube-stage canvas { height: min(19vh, 60vw); }
+  .cube-on .cst:not(.no-list) { --pic: 0px; } .cube-on .cst:not(.no-list) .cst-tools { display: none; } /* the live cube takes the picture's place */
   .t-diff { position: static; margin: 0 0 2px 6px; font-size: calc(var(--dig) * .18); }
-  .cst-side { top: auto; width: 100%; height: 46vh; z-index: 6; box-shadow: 0 -4px 14px rgba(0, 0, 0, .5); }
-  .cst-tools { max-width: 100%; } .tool { min-width: 150px; padding: 6px 8px; } .tool:nth-child(n+2) { display: none; }
-  .tool-body.t-image { width: 150px; height: 112px; }
-  .cst-mid { padding-bottom: 12vh; }
+  .cst .timer-hint { margin-top: 6px; font-size: 14px; }
+  .cst-side { top: auto; width: 100%; height: var(--low); z-index: 6; box-shadow: 0 -4px 14px rgba(0, 0, 0, .5); }
+  .cst-tools { bottom: var(--low); left: 0; justify-content: center; max-width: 100%; background: var(--panel); }
+  .tool { min-width: 150px; padding: 5px 8px 4px; box-shadow: none; } .tool:nth-child(n+2) { display: none; }
+  .tool-body { max-height: 112px; } .tool-body.t-image { width: 150px; height: 112px; margin: 0 auto; }
+  .tool-foot { justify-content: center; padding-top: 3px; }
 }
 .net { width: 100%; height: 100%; display: block; } .net rect { stroke: #0b0c0f; stroke-width: .7; }

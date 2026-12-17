@@ -738,6 +738,8 @@ export function initTimer() {
   dot();
   document.addEventListener('sprint-changed', dot);
   new ResizeObserver(() => els.cst.style.setProperty('--scrh', `${$('#scrPanel').offsetHeight}px`)).observe($('#scrPanel'));
+  // the headings stay over their columns however wide this browser's scrollbar is
+  new ResizeObserver(() => { $('.cs-list-head').style.paddingRight = `${els.solves.offsetWidth - els.solves.clientWidth - 2}px`; }).observe(els.solves);
 
   $('#btnNewScramble').addEventListener('click', nextScramble);
   $('#btnPrevScramble').addEventListener('click', prevScramble);
