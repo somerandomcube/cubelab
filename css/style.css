@@ -614,6 +614,11 @@ body.timing .timer-hint.splits { opacity: 1; }
 .cs-more summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
 .cs-more .sd-note { margin-top: 6px; }
 .linkish { background: none; border: none; padding: 0; color: var(--accent2); font: inherit; cursor: pointer; text-decoration: underline; }
+#csAccountBody, #csImportBody { display: flex; flex-direction: column; gap: 10px; }
+#csImportBody > p, #csAccountBody > p { margin: 0; }
+.cs-auto { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.cs-auto input { flex: none; margin: 0; accent-color: var(--accent); }
+.sd-note .bad { color: var(--warn); }
 .cs-status { color: var(--muted); }
 .cs-src { margin: 0; font-size: 13px; }
 .cs-pick { display: flex; flex-direction: column; max-height: 46vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
