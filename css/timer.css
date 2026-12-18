@@ -50,7 +50,7 @@ svg.line { fill: none !important; stroke: currentColor; stroke-width: 2; stroke-
 /* ---------- session panel ---------- */
 .cst-side { position: absolute; left: 0; top: var(--block); bottom: 0; width: var(--side); background: var(--panel); box-shadow: var(--shade); display: flex; flex-direction: column; z-index: 4; padding-top: 8px; font-size: 12.5px; }
 .side-ses { display: flex; align-items: center; gap: 6px; padding: 0 9px 6px; }
-.side-ses label { color: var(--accent2); }
+.side-ses .cs-link { font-size: 12.5px; }
 .side-ses .cs-sel { flex: 1; }
 .cs-x { border: 1px solid var(--panel-border); background: var(--bg-2); color: var(--muted); border-radius: 4px; font: 600 12px var(--font); padding: 3px 7px; cursor: pointer; }
 .cs-x:hover { color: var(--warn); }
@@ -158,6 +158,12 @@ body.timing.cube-hidden .cube-stage { visibility: hidden; }
 body.timing .cst .timer-hint { opacity: 1; }
 
 /* ---------- windows ---------- */
+.ses-new { display: flex; gap: 8px; } .ses-new .text-input { flex: 1; min-width: 0; }
+.ses-rows { display: flex; flex-direction: column; max-height: 52vh; overflow-y: auto; border-top: 1px solid var(--line); }
+.ses-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.ses-row .text-input { padding: 5px 9px; min-width: 0; background: none; border-color: transparent; font-weight: 600; } .ses-row .text-input:hover, .ses-row .text-input:focus { border-color: var(--panel-border); background: var(--bg-2); }
+.ses-what { color: var(--muted); font-size: 12.5px; white-space: nowrap; } .ses-now { color: var(--accent2); font-size: 12.5px; padding: 0 6px; white-space: nowrap; }
+@media (max-width: 520px) { .ses-row { grid-template-columns: minmax(0, 1fr) auto auto; } .ses-what { grid-row: 2; grid-column: 1 / -1; padding-left: 10px; margin-top: -6px; } .ses-new { flex-wrap: wrap; } .ses-new .text-input { flex: 1 1 100%; } .ses-new .select { flex: 1; } }
 .opt-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .opt-tabs button { background: none; border: 0; border-radius: 7px; padding: 6px 11px; color: var(--muted); font: 500 13.5px var(--font); cursor: pointer; }
 .opt-tabs [aria-selected="true"] { background: var(--accent-soft); color: var(--accent2); }

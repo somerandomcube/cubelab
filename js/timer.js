@@ -656,9 +656,50 @@ function applyOpts() {
 // ------------------------------------------------------------------ sessions
 
 function renderSessions() {
-  els.session.innerHTML = sessionList().map((s) => `<option value="${s.id}">${esc(s.name)} (${s.solves.length})</option>`).join('');
+  els.session.innerHTML = sessionList().map((s) => `<option value="${s.id}">${esc(s.name)} (${s.solves.length})</option>`).join('')
+    + '<hr><option value="+new">New session…</option><option value="+del">Delete this session…</option><option value="+all">All sessions…</option>';
   els.session.value = store.current;
   renderTypes();
+  if ($('#manageDialog').open) renderManager();
+}
+
+// a free name for a new session: "3×3", then "3×3 2", "3×3 3" …
+function freeName(ev) {
+  const base = eventById(ev).name, used = new Set(sessionList().map((s) => s.name)); let name = base;
+  for (let n = 2; used.has(name); n++) name = `${base} ${n}`;
+  return name;
+}
+function openManager(focusNew) {
+  const ev = sessionEvent().id;
+  $('#sesNewEvent').innerHTML = EVENTS.map((e) => `<option value="${e.id}">${e.name}</option>`).join('');
+  $('#sesNewEvent').value = ev; $('#sesNewName').value = ''; $('#sesNewName').placeholder = freeName(ev);
+  $('#manageDialog').showModal();
+  renderManager();
+  $('#sesRows .on')?.scrollIntoView({ block: 'nearest' });
+  if (focusNew) $('#sesNewName').focus(); else $('#manageDialog .icon-btn').focus();
+}
+function renderManager() {
+  $('#sesRows').innerHTML = sessionList().map((s) => `<div class="ses-row${s.id === store.current ? ' on' : ''}" data-id="${esc(s.id)}"><input class="text-input" maxlength="60" value="${esc(s.name)}" aria-label="Name" title="Type to rename" /><span class="ses-what">${esc(s.sub ? `${eventById(s.event).name} ${setById(s.sub)?.name || ''}` : eventById(s.event).name)} · ${s.solves.length} ${s.solves.length === 1 ? 'time' : 'times'}</span>${s.id === store.current ? '<span class="ses-now">open now</span>' : '<button type="button" class="btn ghost sm" data-go>Open</button>'}<button type="button" class="btn ghost sm danger" data-del aria-label="Delete ${esc(s.name)}">Delete</button></div>`).join('');
+}
+function newSession(name, ev) {
+  switchSession(createSession(name || freeName(ev), ev));
+  toast(`New session “${session().name}”`);
+}
+// Always asks, and can be undone for a few seconds.
+function removeSession(id) {
+  const s = store.sessions[id], n = s.solves.length;
+  if (!confirm(`Delete the session “${s.name}”${n ? ` and its ${n} ${n === 1 ? 'time' : 'times'}` : ''}?`)) return;
+  const order = [...store.order], cur = store.current;
+  deleteSession(id);
+  switchSession(store.current);
+  toast(`Deleted “${s.name}”`, { label: 'Undo', run: () => {
+    const only = order.length === 1 && store.order.length === 1 && !session(store.order[0]).solves.length ? store.order[0] : null; // the empty one that replaced it
+    const added = store.order.filter((x) => !order.includes(x) && x !== only);
+    if (only && only !== id) delete store.sessions[only];
+    store.sessions[id] = s;
+    store.order = [...order.filter((x) => store.sessions[x]), ...added];
+    switchSession(cur === id ? id : store.current);
+  } });
 }
 
 // csTimer's two lists: what kind of scramble, then which one
@@ -723,7 +764,12 @@ export function initTimer() {
 
   els.event.addEventListener('change', () => { const v = els.event.value, set = els.cat.value !== 'wca' && setById(v); pickEvent(set ? set.event : v, set ? v : ''); els.event.blur(); });
   els.cat.addEventListener('change', () => { const c = els.cat.value; if (c === 'wca') pickEvent(sessionEvent().id); else pickEvent(c, SETS.find((x) => x.event === c).id); els.cat.blur(); });
-  els.session.addEventListener('change', () => { switchSession(els.session.value); els.session.blur(); });
+  els.session.addEventListener('change', () => {
+    const v = els.session.value; els.session.blur();
+    if (v[0] !== '+') { switchSession(v); return; }
+    els.session.value = store.current;
+    if (v === '+del') removeSession(store.current); else openManager(v === '+new');
+  });
 
   // the button block
   for (const [id, k] of [['#tgScr', 'scr'], ['#tgList', 'list'], ['#tgTools', 'tools']]) {
@@ -796,25 +842,32 @@ export function initTimer() {
     openSolve(store.current, openSolveId);
   });
   sd.addEventListener('click', (e) => { if (e.target === sd) sd.close(); });
-  for (const id of ['#avgDialog', '#optDialog', '#sessionDialog', '#graphDialog']) {
+  for (const id of ['#avgDialog', '#optDialog', '#sessionDialog', '#manageDialog', '#graphDialog']) {
     const d = $(id);
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   }
 
   // session dialog
   $('#btnSessionMenu').addEventListener('click', () => {
-    $('#sesName').value = session().name;
     $('#importText').hidden = true;
     $('#importPasteRow').hidden = true;
     $('#sessionDialog').showModal();
   });
-  $('#sesName').addEventListener('change', (e) => { renameSession(store.current, e.target.value.trim() || sessionEvent().name); renderSessions(); });
-  $('#sesNew').addEventListener('click', () => {
-    const ev = sessionEvent().id;
-    const id = createSession(`${eventById(ev).name} ${store.order.filter((x) => store.sessions[x].event === ev).length + 1}`, ev);
-    switchSession(id);
-    $('#sesName').value = session().name;
-    $('#sesName').focus();
+  // all sessions: new, rename, open, delete
+  $('#btnSessions').addEventListener('click', () => openManager(false));
+  $('#sesFromExport').addEventListener('click', () => { $('#sessionDialog').close(); openManager(false); });
+  const create = () => { const name = $('#sesNewName').value.trim(), ev = $('#sesNewEvent').value; $('#manageDialog').close(); newSession(name, ev); };
+  $('#sesNew').addEventListener('click', create);
+  $('#sesNewEvent').addEventListener('change', (e) => { $('#sesNewName').placeholder = freeName(e.target.value); });
+  $('#manageDialog').addEventListener('keydown', (e) => { // Enter would press the form's first button, which closes the window
+    if (e.key !== 'Enter' || !e.target.matches('input')) return;
+    e.preventDefault(); if (e.target.id === 'sesNewName') create(); else e.target.blur();
+  });
+  $('#sesRows').addEventListener('change', (e) => { const id = e.target.closest('.ses-row').dataset.id; renameSession(id, e.target.value.trim() || eventById(store.sessions[id].event).name); });
+  $('#sesRows').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const id = b.closest('.ses-row').dataset.id;
+    if ('go' in b.dataset) { $('#manageDialog').close(); switchSession(id); } else removeSession(id);
   });
   const clearTimes = () => {
     const s = session();
@@ -825,15 +878,7 @@ export function initTimer() {
     document.dispatchEvent(new CustomEvent('solves-changed'));
     toast('Times cleared', { label: 'Undo', run: () => { s.solves = old; save(); document.dispatchEvent(new CustomEvent('solves-changed')); } });
   };
-  $('#sesClear').addEventListener('click', clearTimes);
   $('#sesX').addEventListener('click', clearTimes);
-  $('#sesDelete').addEventListener('click', () => {
-    const s = session();
-    if (s.solves.length && !confirm(`Delete session “${s.name}” and its ${s.solves.length} times?`)) return;
-    deleteSession(store.current);
-    $('#sessionDialog').close();
-    switchSession(store.current);
-  });
   $('#btnExportCs').addEventListener('click', () => {
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
     download(`cstimer_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.txt`, JSON.stringify(exportCsTimer()));

@@ -238,8 +238,11 @@ export function toast(msg, action) {
     el = document.createElement('div');
     el.className = 'toast';
     el.setAttribute('role', 'status');
-    document.body.appendChild(el);
   }
+  // nothing outside an open window can be clicked, so its Undo has to be inside it
+  const host = document.querySelector('dialog[open]') || document.body;
+  if (el.parentNode !== host) host.appendChild(el);
+  if (host !== document.body) host.addEventListener('close', () => { if (el.parentNode === host) document.body.appendChild(el); }, { once: true });
   el.innerHTML = '';
   el.append(msg);
   if (action) {

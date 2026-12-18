@@ -58,7 +58,7 @@
         <!-- button block, as in csTimer: options, export, scramble / logo = site menu / times, cube, tools -->
         <div class="cst-btns">
           <button id="btnTimerSettings" class="cb" title="Options" aria-label="Options"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M19.4 13c.04-.33.06-.66.06-1s-.02-.67-.06-1l2.1-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.6-.22l-2.5 1a7.3 7.3 0 0 0-1.7-.98l-.37-2.65A.5.5 0 0 0 13.95 2h-4a.5.5 0 0 0-.5.42L9.1 5.07c-.62.25-1.18.58-1.7.98l-2.49-1a.5.5 0 0 0-.6.22l-2 3.46a.5.5 0 0 0 .12.64L4.5 11a8 8 0 0 0 0 2l-2.1 1.65a.5.5 0 0 0-.12.64l2 3.46c.13.22.4.3.6.22l2.5-1c.52.4 1.08.73 1.7.98l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65a7.3 7.3 0 0 0 1.7-.98l2.49 1c.22.08.47 0 .6-.22l2-3.46a.5.5 0 0 0-.12-.64zM11.95 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
-          <button id="btnSessionMenu" class="cb" title="Sessions, export and import" aria-label="Sessions, export and import"><svg viewBox="0 0 24 24"><path d="M12 3l6 6.5h-4V15h-4V9.5H6zM3 14h3v4h12v-4h3v7H3z"/></svg></button>
+          <button id="btnSessionMenu" class="cb" title="Export and import" aria-label="Export and import"><svg viewBox="0 0 24 24"><path d="M12 3l6 6.5h-4V15h-4V9.5H6zM3 14h3v4h12v-4h3v7H3z"/></svg></button>
           <button id="tgScr" class="cb" aria-pressed="true" title="Scramble" aria-label="Show the scramble panel"><svg viewBox="0 0 24 24"><path d="M3 3h5v5H3zM9.5 3h5v5h-5zM16 3h5v5h-5zM3 9.5h5v5H3zM9.5 9.5h5v5h-5zM16 9.5h5v5h-5zM3 16h5v5H3zM9.5 16h5v5h-5zM16 16h5v5h-5z"/></svg></button>
           <button id="btnMenu" class="cb logo" aria-haspopup="true" aria-expanded="false" title="CubeLab menu"><span>CubeLab</span><i id="menuDot" hidden></i></button>
           <button id="tgList" class="cb" aria-pressed="true" title="Times" aria-label="Show the times panel"><svg viewBox="0 0 24 24"><path d="M3 4h4v4H3zM9 5h12v2H9zM3 10h4v4H3zM9 11h12v2H9zM3 16h4v4H3zM9 17h12v2H9z"/></svg></button>
@@ -78,7 +78,7 @@
         </div>
 
         <aside class="cst-side" id="sidePanel" aria-label="Session">
-          <div class="side-ses"><label for="sessionSelect">Session</label><select id="sessionSelect" class="cs-sel"></select><button id="sesX" class="cs-x" title="Clear this session’s times" aria-label="Clear this session’s times">X</button></div>
+          <div class="side-ses"><button type="button" class="cs-link" id="btnSessions" title="New, rename or delete sessions">Session</button><select id="sessionSelect" class="cs-sel" aria-label="Session"></select><button id="sesX" class="cs-x" title="Clear this session’s times" aria-label="Clear this session’s times">X</button></div>
           <table class="cs-stats" id="statsTable" aria-label="Statistics">
             <thead><tr><th></th><th>current</th><th>best</th><th title="The next time that would give a new best">target</th></tr></thead>
             <tbody></tbody>
@@ -233,19 +233,23 @@
   </dialog>
 
   <!-- session options -->
-  <dialog id="sessionDialog" class="site-dialog">
+  <dialog id="manageDialog" class="site-dialog">
     <form method="dialog" class="sd-body">
       <header class="sd-head"><h2>Sessions</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></header>
-      <section class="sd-sec">
-        <h3>This session</h3>
-        <label class="sd-field"><span class="lbl">Name</span><input id="sesName" class="text-input" maxlength="60" /></label>
-        <div class="btn-row">
-          <button type="button" id="sesNew" class="btn">New session</button>
-          <div class="spacer"></div>
-          <button type="button" id="sesClear" class="btn ghost">Clear times</button>
-          <button type="button" id="sesDelete" class="btn danger">Delete session</button>
-        </div>
-      </section>
+      <div class="ses-new">
+        <input id="sesNewName" class="text-input" maxlength="60" aria-label="Name of the new session" />
+        <select id="sesNewEvent" class="select" aria-label="Puzzle of the new session"></select>
+        <button type="button" id="sesNew" class="btn primary">New session</button>
+      </div>
+      <div id="sesRows" class="ses-rows"></div>
+    </form>
+  </dialog>
+
+  <!-- ============ EXPORT AND IMPORT ============ -->
+  <dialog id="sessionDialog" class="site-dialog">
+    <form method="dialog" class="sd-body">
+      <header class="sd-head"><h2>Export and import</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></header>
+      <p class="sd-note">Looking for your sessions? <button type="button" class="cs-link" id="sesFromExport">New, rename or delete sessions</button></p>
       <section class="sd-sec">
         <h3>csTimer account</h3>
         <div id="csAccountBody"></div>
