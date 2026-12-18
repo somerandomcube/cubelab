@@ -19,7 +19,7 @@ class SolverWorker {
   }
   spawn() {
     this.ready = false;
-    this.worker = new Worker('js/fto/worker.js', { type: 'module' });
+    this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
     this.worker.onerror = (e) => {
       for (const p of this.pending.values()) p.reject(new Error(e.message || 'worker error'));
       this.pending.clear();

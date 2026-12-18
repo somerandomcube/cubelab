@@ -36,4 +36,7 @@ const boot = async () => {
   if (location.hash) fromHash();
 };
 
-boot();
+boot().catch((e) => {
+  console.error(e);
+  document.getElementById('scrambleText').textContent = 'The timer didn’t start. Your times are safe. Press Ctrl + F5 to load it again.';
+});

@@ -142,7 +142,7 @@ let running = null; // { stop() }
 
 function ensurePool() {
   if (pool.length) return;
-  for (let i = 0; i < POOL_SIZE; i++) pool.push(new Worker('js/fto/optimal-worker.js', { type: 'module' }));
+  for (let i = 0; i < POOL_SIZE; i++) pool.push(new Worker(new URL('./optimal-worker.js', import.meta.url), { type: 'module' }));
 }
 function killPool() {
   for (const w of pool) w.terminate();
