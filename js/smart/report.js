@@ -2,7 +2,7 @@
 // turning, the reconstruction, and the replay. Click a step to watch just that one. Used in the solve
 // window on the timer and on the Stats page.
 
-import { analysisOf, turnsOf, scrambledState } from './recon.js';
+import { analysisOf, turnsOf, gyroOf, scrambledState } from './recon.js';
 import { mountReplay } from './replay.js';
 import { stepTable } from './steptable.js';
 import { studyOf, studyAll, summary, tips } from './study.js';
@@ -29,7 +29,7 @@ export async function mountReport(el, solve, { lead = '', blind = false, others 
   el.innerHTML = `${lead}${steps ? `<div class="sd-tips" hidden></div>${stepTable(a)}<pre class="sd-alg">${esc(a.alg)}</pre>` : ''}<div class="sd-replay"></div><div class="btn-row"><button type="button" class="btn sm" data-replay>Watch it again</button>${a ? '<button type="button" class="btn ghost sm" data-copy>Copy reconstruction</button>' : ''}</div>`;
   const rows = [...el.querySelectorAll('[data-step]')], turns = turnsOf(solve), ends = []; let e0 = 0; if (steps) for (const s of steps) { e0 = turns[s.to - 1]?.t ?? e0; ends.push(e0); }
   const onTime = (t) => { if (!steps) return; let i = ends.findIndex((x) => t <= x); if (i < 0) i = steps.length - 1; rows.forEach((r, k) => r.classList.toggle('now', k === i)); };
-  const start = () => { if (!replay) { el.querySelector('[data-replay]')?.remove(); replay = mountReplay(el.querySelector('.sd-replay'), { state: scrambledState(solve.scr), turns, onTime }); } return replay; };
+  const start = () => { if (!replay) { el.querySelector('[data-replay]')?.remove(); replay = mountReplay(el.querySelector('.sd-replay'), { state: scrambledState(solve.scr), turns, gyro: gyroOf(solve), onTime }); } return replay; };
   el.querySelector('[data-replay]').addEventListener('click', () => start().play());
   rows.forEach((r, i) => r.addEventListener('click', () => { start().play(i ? ends[i - 1] : 0, ends[i]); el.querySelector('.sd-replay').scrollIntoView({ block: 'nearest' }); }));
   el.querySelector('[data-copy]')?.addEventListener('click', () => { navigator.clipboard.writeText(`${solve.scr}\n\n${a.alg}`); toast('Copied'); });

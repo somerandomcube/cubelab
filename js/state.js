@@ -69,6 +69,8 @@ function load() {
 
 export const store = load();
 
+/** Is there room for extras like the gyro? A browser keeps about 5 million characters per site; the times themselves come first. */
+export const roomy = () => { try { return (localStorage.getItem(KEY) || '').length < 3.5e6; } catch { return false; } };
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(store)); return true; }
   catch (e) { toast('Could not save: browser storage is full or blocked'); console.warn(e); return false; }
