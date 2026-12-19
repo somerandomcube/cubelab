@@ -23,6 +23,7 @@ const MAIN = [
   { id: 'sprint',  label: 'BLD Sprint', href: 'sprint.html' },
   { id: 'stats',   label: 'Stats',    href: 'stats.html' },
   { id: 'algs',    label: 'Algs',     href: 'algs.html' },
+  { id: 'zbll',    label: 'ZBLL',     href: 'zbll.html' },
   { id: 'match',   label: 'Match',    href: 'match.html' },
   { id: 'fto',     label: 'FTO Algs', href: 'lbt.html' },
   { id: 'bld',     label: 'BLD',      href: 'bld.html' },

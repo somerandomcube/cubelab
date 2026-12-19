@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CubeLab — ZBLL</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='9' width='28' height='14' rx='7' fill='%235b8cff'/%3E%3Ccircle cx='10' cy='16' r='3.5' fill='%230a0d14'/%3E%3Ccircle cx='22' cy='16' r='3.5' fill='%230a0d14'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css-82466f2e/style.css" />
+  <link rel="stylesheet" href="css-82466f2e/zbll.css" />
+  <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
+  <!-- preload: tools/preload.py -->
+  <link rel="modulepreload" href="js-c4396b36/nav.js" />
+  <link rel="modulepreload" href="js-c4396b36/zbll/app.js" />
+  <link rel="modulepreload" href="js-c4396b36/smart/hub.js" />
+  <link rel="modulepreload" href="js-c4396b36/camera/cube/cube.js" />
+  <link rel="modulepreload" href="js-c4396b36/smart/solve.js" />
+  <link rel="modulepreload" href="js-c4396b36/zbll/live.js" />
+  <link rel="modulepreload" href="js-c4396b36/camera/smart/ble.js" />
+  <link rel="modulepreload" href="js-c4396b36/smart/quat.js" />
+  <link rel="modulepreload" href="js-c4396b36/vendor.js" />
+  <link rel="modulepreload" href="js-c4396b36/camera/smart/gan4.js" />
+  <link rel="modulepreload" href="js-c4396b36/camera/smart/helper.js" />
+  <!-- /preload -->
+</head>
+<body>
+  <header class="topbar" data-page="zbll"></header>
+  <main class="zb" id="zb" data-view="off">
+    <section class="zb-card zb-cube">
+      <div class="zb-top"><span id="name"></span><span class="batt" id="batt"></span></div>
+      <div id="cube" aria-label="Your cube"></div>
+      <div class="when-on">
+        <div class="zb-state" id="state" role="status"></div>
+        <div class="zb-turns" id="turns"></div>
+      </div>
+    </section>
+    <div class="zb-col">
+      <section class="zb-card when-off">
+        <h1>ZBLL trainer</h1>
+        <p>Everything here runs on your GAN cube. Turn a layer to wake it, then connect.</p>
+        <button type="button" class="zb-btn" id="go">Connect your cube</button>
+        <p class="zb-say" id="say" role="status"></p>
+        <form class="zb-mac" id="mac" hidden>
+          <input id="macIn" placeholder="AB:12:34:56:78:9A" aria-label="Cube address" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <button type="submit" class="zb-btn quiet">Use this address</button>
+          <p id="macHow"></p>
+        </form>
+      </section>
+      <section class="zb-card when-on">
+        <h2>Check your cube</h2>
+        <p>Hold it yellow on top, green facing you.</p>
+        <ul class="zb-sides" id="sides"></ul>
+        <p id="checked" role="status"></p>
+      </section>
+      <details class="zb-card when-on">
+        <summary>Picture doesn’t match your cube?</summary>
+        <p>Solve the cube in your hands first, then press the button.</p>
+        <button type="button" class="zb-btn quiet" id="solved">My cube is solved</button>
+        <p class="zb-say" id="fixSay" role="status"></p>
+      </details>
+      <button type="button" class="zb-btn quiet when-on" id="off" style="margin-top:0">Disconnect</button>
+    </div>
+  </main>
+  <footer class="foot">Cube and turns drawn with <a href="https://js.cubing.net" target="_blank" rel="noopener">cubing.js</a>. Everything stays on this device.</footer>
+  <script type="module" src="js-c4396b36/nav.js"></script>
+  <script type="module" src="js-c4396b36/zbll/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+/* ZBLL trainer: one card at a time, big targets, the cube in the middle. */
+.zb { max-width: 980px; margin: 0 auto; padding: 20px 20px 40px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.zb-card { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 20px; padding: 20px; }
+.zb-cube { position: relative; display: flex; flex-direction: column; }
+.zb-cube #cube { height: min(52vh, 440px); touch-action: pan-y; }
+.zb-top { display: flex; align-items: center; gap: 10px; min-height: 24px; color: var(--muted); font-size: 13.5px; } .zb-top .batt { margin-left: auto; font-variant-numeric: tabular-nums; }
+.zb-top #name:not(:empty)::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--good); margin-right: 8px; }
+.zb h1 { font-size: 30px; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 8px; } .zb h2 { font-size: 16px; margin: 0 0 4px; }
+.zb p { color: var(--muted); font-size: 15px; margin: 0; }
+.zb-state { text-align: center; font: 700 24px/1.2 var(--font); letter-spacing: -.01em; margin-top: 4px; transition: color .25s; } .zb-state.ok { color: var(--good); }
+.zb-col { display: grid; gap: 14px; } [hidden] { display: none !important; }
+.zb[data-view="off"] .when-on, .zb[data-view="on"] .when-off { display: none; }
+.zb .when-on, .zb .when-off { animation: zb-in .28s ease-out; } @keyframes zb-in { from { opacity: 0; transform: translateY(8px); } }
+
+.zb-btn { display: block; width: 100%; min-height: 56px; margin-top: 18px; border: 0; border-radius: 16px; background: var(--accent); color: var(--accent-ink); font: 600 17px var(--font); cursor: pointer; transition: transform .12s, opacity .2s, background .2s; } .zb-btn:active { transform: scale(.98); }
+.zb-btn.quiet { background: var(--panel-2); color: var(--text); margin-top: 12px; min-height: 50px; font-size: 15.5px; } .zb.busy .zb-btn { opacity: .55; pointer-events: none; }
+.zb-say { min-height: 22px; margin-top: 12px !important; } .zb-say:empty { display: none; } .zb-say.bad { color: var(--amber); }
+.zb-mac input { width: 100%; min-height: 52px; margin-top: 14px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--panel-border); background: var(--bg-2); color: var(--text); font: 500 17px var(--mono); text-transform: uppercase; } .zb-mac input::placeholder { color: var(--faint); } .zb-mac p { font-size: 13px; margin-top: 10px; } .zb-mac code { font-family: var(--mono); color: var(--text); overflow-wrap: anywhere; }
+
+.zb-turns { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; min-height: 28px; margin-top: 10px; overflow: hidden; height: 28px; flex-direction: row; font: 600 17px/28px var(--mono); color: var(--faint); } .zb-turns span:last-child { color: var(--text); } .zb-turns em { font: 400 14px/28px var(--font); color: var(--faint); }
+.zb-sides { list-style: none; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 0; margin: 14px 0 12px; }
+.zb-sides li { display: grid; place-items: center; gap: 6px; padding: 12px 0 10px; border-radius: 14px; background: var(--bg-2); color: var(--faint); font: 700 16px var(--mono); border: 1px solid transparent; transition: color .2s, border-color .2s, background .2s; }
+.zb-sides i { width: 18px; height: 18px; border-radius: 5px; opacity: .4; transition: opacity .2s; } .zb-sides .on { color: var(--text); border-color: var(--good); } .zb-sides .on i { opacity: 1; }
+.c-yellow { background: #fbd91a; } .c-white { background: #f5f5f2; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14); } .c-green { background: #12ad4f; } .c-blue { background: #1a5ce0; } .c-orange { background: #fc7d0f; } .c-red { background: #d91c26; }
+.zb details summary { cursor: pointer; font-weight: 600; min-height: 28px; display: flex; align-items: center; list-style: none; } .zb details summary::after { content: '+'; margin-left: auto; color: var(--faint); font-size: 20px; } .zb details[open] summary::after { content: '–'; } .zb details p { margin-top: 8px; }
+
+@media (max-width: 760px) {
+  .zb { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 28px; gap: 12px; } .zb-cube #cube { height: min(40vh, 340px); } .zb-card { padding: 16px; } .zb-sides { gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .zb * { animation: none !important; transition: none !important; } }

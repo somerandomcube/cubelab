@@ -64,17 +64,19 @@ export const supported = () => smartSupported() || helperCan();
 export { NeedMac, NoHelper, bluetoothState, bluetoothText, helperCan };
 export const connected = () => cube.status === 'on';
 
-/** Opens the browser's Bluetooth chooser (must come from a click). Throws NeedMac when the address has to be typed. */
+/** Opens the browser's Bluetooth chooser (must come from a click). Throws NeedMac when the address has to be typed.
+ *  mac: a typed address, or '' to reach the last cube again without the chooser. */
 export async function connectReal(mac = null) {
-  if (!dev || dev.virtual || mac === null) { const picked = await pickCube(); disconnect(); dev = { device: picked }; }
+  // '' = the same cube again without the list; a line to the cube helper can't be used twice
+  if (!dev || dev.virtual || mac === null || (dev.device.stale && dev.device.stale())) { const picked = await pickCube(); disconnect(); dev = { device: picked }; }
   setStatus('connecting', { kind: 'gan', name: dev.device.name || 'GAN cube' });
-  const me = dev;
+  const me = dev, mine = () => dev === me && me.sc === sc; // an earlier connection to the same cube has nothing to say any more
   const sc = new SmartCube(dev.device, {
-    move: (mv, t) => { if (dev === me) onMove(mv.m, mv.tc, t, mv.state, mv.te); },
-    gyro: (q) => { if (dev === me) onGyro(q); },
-    state: (log) => { if (dev === me && log.state) { const same = C.equal(cube.state, log.state); cube.state = log.state; if (!same) emit('state', cube.state); } },
-    info: (c) => { cube.battery = c.battery ?? cube.battery; if (c.model) cube.name = c.model; emit('battery', cube); },
-    closed: () => { if (dev === me && cube.status === 'on') { setStatus('off', { kind: null, q: null, hasGyro: false }); } },
+    move: (mv, t) => { if (mine()) onMove(mv.m, mv.tc, t, mv.state, mv.te); },
+    gyro: (q) => { if (mine()) onGyro(q); },
+    state: (log) => { if (mine() && log.state) { const same = C.equal(cube.state, log.state); cube.state = log.state; if (!same) emit('state', cube.state); } },
+    info: (c) => { if (!mine()) return; cube.battery = c.battery ?? cube.battery; if (c.model) cube.name = c.model; emit('battery', cube); },
+    closed: () => { if (mine() && cube.status === 'on') { setStatus('off', { kind: null, q: null, hasGyro: false }); } },
   });
   me.sc = sc; basis = null; raw = null; clock = null;
   try { await sc.connect(mac); } catch (e) { setStatus('off', { kind: null }); throw e; }

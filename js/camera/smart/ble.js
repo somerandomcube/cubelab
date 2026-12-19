@@ -82,10 +82,11 @@ export class SmartCube {
     try { svc = await gatt.getPrimaryService(SERVICE); } catch { gatt.disconnect(); throw new Error('this cube speaks a different GAN protocol (only the newest one — i4, 16 ui — is built in)'); }
     this.cmd = await svc.getCharacteristic(CHR_COMMAND);
     const st = await svc.getCharacteristic(CHR_STATE);
-    st.addEventListener('characteristicvaluechanged', (e) => {
+    const hear = (e) => {
       const v = e.target.value, t = performance.now();
       this._packet(new Uint8Array(v.buffer, v.byteOffset, v.byteLength), t);
-    });
+    };
+    st.addEventListener('characteristicvaluechanged', hear); this._deaf = () => st.removeEventListener('characteristicvaluechanged', hear);
     await st.startNotifications();
     this.open = true;
     await this.send(COMMANDS.hardware());
@@ -144,5 +145,5 @@ export class SmartCube {
     }
     return false;
   }
-  close() { this.open = false; clearInterval(this._timer); try { this.device.gatt.disconnect(); } catch { /* already gone */ } }
+  close() { this.open = false; clearInterval(this._timer); if (this._deaf) this._deaf(); try { this.device.gatt.disconnect(); } catch { /* already gone */ } }
 }

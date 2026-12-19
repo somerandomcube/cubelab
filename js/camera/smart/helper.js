@@ -47,5 +47,5 @@ export async function pickWithHelper() {
   state.startNotifications = async () => state; // the helper starts them when it connects
   const service = { getCharacteristic: async (id) => ({ [CHR_COMMAND]: command, [CHR_STATE]: state })[id] };
   const gatt = { connect: async () => { try { await ask('connect'); } catch (e) { ws.close(); throw e; } return gatt; }, disconnect: () => ws.close(), getPrimaryService: async () => service };
-  return Object.assign(device, { name: hit.name, mac: hit.mac, gatt });
+  return Object.assign(device, { name: hit.name, mac: hit.mac, gatt, stale: () => ws.readyState !== 1 }); // stale: pick again to reconnect
 }
