@@ -121,19 +121,26 @@ export function cubiesToState(cp, co, ep, eo) {
   return s;
 }
 
+/** Turns in a packet, from byte o on. Quick turns share one packet, and the cube adds a short "solved now"
+ *  event (0x02) behind, or in front of, the turn that belongs to it. */
+function turnsIn(b, o) {
+  const moves = []; let solved = null, early = false;
+  for (; o + 2 < b.length - 2; o += 2 + b[o + 1]) {   // the last two bytes are a checksum
+    if (b[o] === 0x02 && b[o + 1] === 4) { if (moves.length) solved = moves[moves.length - 1].serial; else early = true; continue; }
+    if (b[o] !== 0x01 || b[o + 1] !== 7 || o + 9 > b.length) break;
+    const face = [2, 32, 8, 1, 16, 4].indexOf(b[o + 8] & 0x3f), dir = b[o + 8] >> 6, serial = b[o + 6] | (b[o + 7] << 8);
+    if (early) { solved = (serial - 1) & M16; early = false; }
+    if (face < 0 || dir > 1) continue;                 // unreadable: its number goes missing, so it is asked for again
+    moves.push({ serial, tc: (b[o + 2] | (b[o + 3] << 8) | (b[o + 4] << 16) | (b[o + 5] << 24)) >>> 0, m: 'URFDLB'[face] + (dir ? "'" : '') });
+  }
+  return moves.length || early ? { type: 'moves', moves, solved, early } : null;
+}
+
 /** One decrypted packet → { type, … } or null if it isn't one (wrong address, damaged packet). */
 export function parsePacket(b) {
   if (!b || b.length < 16) return null;
   const type = b[0], len = b[1];
-  if (type === 0x01) {
-    const moves = [];
-    for (let o = 0; o + 9 <= b.length && b[o] === 0x01; o += 9) {   // quick turns can share one packet
-      const face = [2, 32, 8, 1, 16, 4].indexOf(b[o + 8] & 0x3f), dir = b[o + 8] >> 6;
-      if (face < 0 || dir > 1) break;
-      moves.push({ serial: b[o + 6] | (b[o + 7] << 8), tc: (b[o + 2] | (b[o + 3] << 8) | (b[o + 4] << 16) | (b[o + 5] << 24)) >>> 0, m: 'URFDLB'[face] + (dir ? "'" : '') });
-    }
-    return moves.length ? { type: 'moves', moves } : null;
-  }
+  if (type === 0x01 || type === 0x02) return turnsIn(b, 0);
   if (type === 0xd1) {
     const start = b[2], moves = [];
     for (let i = 0; i < (len - 1) * 2 && 3 + (i >> 1) < b.length && i <= start; i++) {
@@ -167,15 +174,48 @@ export function parsePacket(b) {
 const M16 = 0xffff;
 /** a − b for wrapping 16-bit serials, signed */
 const dist = (a, b) => { const d = (a - b) & M16; return d > 0x7fff ? d - 0x10000 : d; };
+const QUARTERS = [...'URFDLB'].flatMap((f) => [[f, f, 1], [f + "'", f, -1]]);
+
+/** n quarter turns that lead from state a to state b (n up to 6), or null. Searched from both ends. */
+export function bridge(a, b, n) {
+  if (n < 1 || n > 6) return null;
+  const grow = (from, steps, back) => {
+    let layer = new Map([[C.stateKey(from), { s: from, path: [] }]]);
+    for (let i = 0; i < steps; i++) {
+      const next = new Map();
+      for (const { s, path } of layer.values()) for (const [m, f, d] of QUARTERS) {
+        const x = C.apply(s, f, back ? -d : d), k = C.stateKey(x);
+        if (!next.has(k)) next.set(k, { s: x, path: back ? [m, ...path] : [...path, m] });
+      }
+      layer = next;
+    }
+    return layer;
+  };
+  const front = grow(a, Math.ceil(n / 2), false), rear = grow(b, n >> 1, true);
+  for (const [k, x] of front) { const y = rear.get(k); if (y) return [...x.path, ...y.path]; }
+  return null;
+}
+
+const ASK_AGAIN = 300;    // ms to wait for an answer before asking again
+// how often to ask before taking the cube's own state as it is: longer once it has answered, hardly at all when it never did
+const TRIES = { yes: 10, unknown: 6, no: 1 };
+const QUIET = 350;        // ms after the last turn: check that it really was the last
 
 /**
  * Puts moves in serial order with none missing. Bluetooth can drop a packet; the serial then jumps, and
- * the missing moves are asked for from the cube's own history (they come back without a time: tc null).
+ * the missing moves are asked for from the cube's own history (they come back without a time: tc null,
+ * te = estimated). A lost packet at the very end leaves no jump, so after a pause the cube is asked
+ * where it is. If the history never comes, the turns are worked out from the cube's own state, or that state
+ * is simply taken over: whatever happens, we agree with the cube again within about two seconds.
  * Every full-state packet with the serial we have reached is compared with the state our moves give, so
  * a wrong log can't go unnoticed (`mismatches`).
  */
 export class MoveLog {
-  constructor() { this.last = null; this.state = null; this.wait = new Map(); this.known = null; this.recovered = 0; this.mismatches = 0; this.checks = 0; this.tLast = -Infinity; }
+  constructor() {
+    this.last = null; this.state = null; this.wait = new Map(); this.known = null; this.tLast = -Infinity;
+    this.recovered = 0; this.worked = 0; this.jumps = 0; this.mismatches = 0; this.checks = 0;
+    this.answers = 'unknown'; this.silent = 0; this.asked = -Infinity; this.tries = 0; this.sure = true; this.doubt = false; this.behind = 0; this.tc = null; this.pace = [];
+  }
 
   _release(t) {
     const out = [];
@@ -187,13 +227,25 @@ export class MoveLog {
       if (mv.tc === null) this.recovered++;
       out.push({ ...mv, serial: s, state: this.state });
     }
-    if (out.length) this.tLast = t;
+    if (out.length) { this.tLast = t; this.tries = 0; this.asked = -Infinity; this.sure = false; this._times(out); }
     this._check();
     return out;
   }
+  /** Turns that came back without a time: spread evenly between their neighbours, or at your own pace after the last one. */
+  _times(out) {
+    for (let i = 0; i < out.length; i++) {
+      if (out[i].tc !== null) { if (this.tc !== null) { this.pace.push(out[i].tc - this.tc); if (this.pace.length > 8) this.pace.shift(); } this.tc = out[i].tc; continue; }
+      let j = i; while (j < out.length && out[j].tc === null) j++;
+      if (this.tc === null) { i = j - 1; continue; }
+      const usual = this.pace.length ? this.pace.slice().sort((a, b) => a - b)[this.pace.length >> 1] : 150;
+      const step = j < out.length ? Math.max(0, out[j].tc - this.tc) / (j - i + 1) : Math.min(400, Math.max(40, usual));
+      for (let k = i; k < j; k++) out[k].te = Math.round(this.tc + step * (k - i + 1));
+      this.tc = out[j - 1].te; i = j - 1;
+    }
+  }
   _check() {
     if (!this.known || dist(this.known.serial, this.last) > 0) return;
-    if (this.known.serial === this.last) { this.checks++; if (!C.equal(this.known.state, this.state)) { this.mismatches++; this.state = this.known.state; } }
+    if (this.known.serial === this.last) { this.checks++; this.sure = true; this.doubt = false; if (!C.equal(this.known.state, this.state)) { this.mismatches++; this.state = this.known.state; } }
     this.known = null;
   }
   /** The history request that would fill the oldest gap, or null. */
@@ -205,28 +257,64 @@ export class MoveLog {
     return head === null ? null : { serial: head & 0xff, count: dist(head, this.last) };
   }
 
-  /** @returns { moves: released in order, want: history request or null } */
+  /** @returns { moves: released in order, want: what is missing now (a history request) or null } */
   push(p, t) {
     if (p.type === 'state') {
-      if (this.last === null) { this.last = p.serial; this.state = p.state; return { moves: [], want: null }; }
-      this.known = { serial: p.serial, state: p.state };
+      const d = this.last === null ? null : dist(p.serial, this.last);
+      this.behind = d < 0 ? this.behind + 1 : 0;
+      // twice in a row an older number, and no turn in between: the cube started counting again
+      if (d === null || (this.behind > 1 && t - this.tLast > 700)) { this.last = p.serial; this.state = p.state; this.wait.clear(); this.known = null; this.behind = 0; this.sure = true; this.tc = null; return { moves: [], want: null }; }
+      if (d >= 0) this.known = { serial: p.serial, state: p.state, t };
       this._check();
-      // the cube is ahead of us and has been quiet: its last move packet was lost
-      return { moves: [], want: this.known && t - this.tLast > 500 ? this._want() : null };
+      return { moves: [], want: this._want() };
     }
     if (this.last === null) return { moves: [], want: null };   // before the first state we can't place a move
     if (p.type === 'moves') {
       for (const m of p.moves) if (dist(m.serial, this.last) > 0) this.wait.set(m.serial, { m: m.m, tc: m.tc, tl: t });
     } else if (p.type === 'history') {
+      if (p.moves.length) { this.answers = 'yes'; this.silent = 0; }
       const want = this._want();
       if (!want) return { moves: [], want: null };
       for (const h of p.moves) {
         const d = (h.serial8 - (this.last & 0xff)) & 0xff;        // how far past the last released move
         const s = (this.last + d) & M16;
-        if (d > 0 && d < want.count && !this.wait.has(s)) this.wait.set(s, { m: h.m, tc: null, tl: null });
+        if (d > 0 && d < want.count && !this.wait.has(s)) { this.wait.set(s, { m: h.m, tc: null, tl: null }); this.asked = -Infinity; }
       }
     } else return { moves: [], want: null };
     const moves = this._release(t);
-    return { moves, want: p.type === 'moves' || moves.length ? this._want() : null };
+    // the cube says this turn solved it, and we don't agree
+    if (p.early || (p.solved != null && p.solved === this.last && !C.isSolved(this.state))) this.doubt = true;
+    return { moves, want: this._want() };
+  }
+
+  /** What to ask the cube for now: { history: { serial, count } }, { state: true } or null. Call it after every packet and a few times a second. */
+  due(t) {
+    if (this.last === null || t - this.asked < ASK_AGAIN) return null;
+    const want = this._want(), ask = (what) => { this.asked = t; this.tries++; return what; };
+    if (want) {
+      if (!this.wait.size && t - this.known.t < 80) return null;     // the turn itself may be right behind its state
+      if (this.tries < TRIES[this.answers]) { if (++this.silent > TRIES.unknown && this.answers === 'unknown') this.answers = 'no'; return ask({ history: want }); }
+      return this.known && dist(this.known.serial, this.last) > 0 ? null : ask({ state: true });
+    }
+    if ((this.doubt || (!this.sure && t - this.tLast > QUIET)) && this.tries < 2) return ask({ state: true });
+    return null;
+  }
+
+  /** The history doesn't come: work the turns out from the cube's own state, or in the end just take that state.
+   *  @returns { moves, jumped: turns we will never know } or null */
+  giveUp(t) {
+    const n = this.known ? dist(this.known.serial, this.last) : 0, limit = TRIES[this.answers];
+    if (n <= 0 || this.tries < Math.min(3, limit) || t - this.asked < ASK_AGAIN) return null;
+    // one gap, then turns we do have: which turns fill it?
+    let gap = 0; while (gap < n && !this.wait.has((this.last + 1 + gap) & M16)) gap++;
+    let end = this.known.state, whole = true;
+    for (let k = n; k > gap; k--) { const w = this.wait.get((this.last + k) & M16); if (!w) { whole = false; break; } end = C.apply(end, w.m[0], w.m.length > 1 ? 1 : -1); }
+    const key = `${this.last} ${n} ${gap}`, found = whole && this.failed !== key && bridge(this.state, end, gap);
+    if (whole && !found) this.failed = key;
+    if (!found && this.tries < limit) return null;
+    if (found) { found.forEach((m, i) => this.wait.set((this.last + 1 + i) & M16, { m, tc: null, tl: null })); this.worked += found.length; return { moves: this._release(t), jumped: 0 }; }
+    for (const s of this.wait.keys()) if (dist(s, this.known.serial) <= 0) this.wait.delete(s);
+    this.last = this.known.serial; this.state = this.known.state; this.known = null; this.jumps++; this.tries = 0; this.asked = -Infinity; this.sure = true; this.doubt = false; this.tc = null; this.tLast = t;
+    return { moves: this._release(t), jumped: n };
   }
 }

@@ -4,6 +4,9 @@
 import * as hub from './hub.js';
 import { VIRTUAL_KEYS } from './hub.js';
 
+// the "It is solved" button next to a scramble (guide.js), on every page
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-cube-solved]'); if (b) { b.blur(); hub.markSolved(); } });
+
 let dlg = null;
 const $ = (s) => dlg.querySelector(s);
 const browser = () => (/Edg\//.test(navigator.userAgent) ? 'edge' : /OPR\//.test(navigator.userAgent) ? 'opera' : 'chrome');
@@ -13,19 +16,21 @@ function build() {
   dlg.innerHTML = `<div class="sd-head"><h2>Bluetooth cube</h2><button type="button" class="icon-btn" data-x aria-label="Close">✕</button></div>
     <p class="bt-say" role="status"></p>
     <form class="bt-mac" hidden><input class="text-input" placeholder="AB:12:34:56:78:9A" aria-label="Cube address" autocomplete="off" spellcheck="false" /><button class="btn primary" type="submit">Connect</button></form>
-    <div class="bt-row"><button type="button" class="btn primary" data-go>Connect a GAN cube</button><button type="button" class="btn" data-virt>Use the virtual cube</button></div>
+    <div class="bt-row"><button type="button" class="btn primary" data-go>Connect a GAN cube</button><a class="btn" data-edge hidden>Open in Edge</a><button type="button" class="btn" data-virt>Use the virtual cube</button></div>
     <div class="bt-row bt-live" hidden><button type="button" class="btn" data-straight title="Hold it white on top, green facing you">Straighten gyro</button><button type="button" class="btn" data-solved>My cube is solved</button><button type="button" class="btn danger" data-off>Disconnect</button></div>
     <details class="bt-keys"><summary>Virtual cube keys</summary><div></div></details>`;
   document.body.append(dlg);
   const by = {}; for (const [k, m] of Object.entries(VIRTUAL_KEYS)) (by[m] ||= []).push(k.toUpperCase());
   $('.bt-keys div').innerHTML = Object.entries(by).map(([m, k]) => `<span><kbd>${k.join('/')}</kbd> ${m}</span>`).join('');
   const go = async (mac) => {
-    say('Connecting…'); dlg.classList.add('busy');
+    say(state === 'blocked' ? 'Looking for the cube. Keep turning a layer…' : 'Connecting…'); dlg.classList.add('busy');
     try {
       await (mac ? hub.retryWithMac(mac) : hub.connectReal());
       say('Connected. Hold the cube white on top, green facing you, and press Straighten gyro.'); $('.bt-mac').hidden = true;
     } catch (e) {
-      if (e instanceof hub.NeedMac) {
+      if (e instanceof hub.NoHelper) say('The cube helper isn’t running on this PC. Start “Cube helper”, then press Connect again. Or use Edge, which needs no helper.');
+      else if ((await hub.bluetoothState()) === 'off') say(hub.bluetoothText('off'));
+      else if (e instanceof hub.NeedMac) {
         $('.bt-mac').hidden = false; $('.bt-mac input').focus();
         say(`The browser hides this cube’s address, and its data can’t be read without it. Open ${browser()}://bluetooth-internals in a new tab, go to Devices, press Start scan, find “${e.device}” and type its address here. You only do this once.`);
       } else if (e.name === 'NotFoundError') say('No cube chosen. Turn a layer to wake the cube, then try again.');
@@ -40,7 +45,7 @@ function build() {
     if ('go' in d) go();
     else if ('virt' in d) { await hub.connectVirtual(); dlg.close(); }
     else if ('straight' in d) say(hub.recentre() ? 'Gyro straightened.' : 'No gyro data yet. Move the cube a little and try again.');
-    else if ('solved' in d) { await hub.markSolved(); say('Set to solved.'); }
+    else if ('solved' in d) say((await hub.markSolved()) ? 'Set to solved.' : 'The cube didn’t take it. Turn a layer and try again.');
     else if ('off' in d) { hub.disconnect(); say(''); }
     paint();
   });
@@ -48,15 +53,24 @@ function build() {
   hub.on('status', () => dlg.open && paint()); hub.on('battery', () => dlg.open && paint());
 }
 const say = (t) => { $('.bt-say').textContent = t; };
+let state = 'ok';
+// Says so when this browser can't reach a cube by itself. Windows opens microsoft-edge: links in Edge.
+async function check() {
+  state = await hub.bluetoothState();
+  if (state !== 'ok') say(hub.bluetoothText(state));
+  $('[data-edge]').href = 'microsoft-edge:' + location.href.split('#')[0];
+  paint();
+}
 function paint() {
   const on = hub.connected();
-  $('.bt-live').hidden = !on; $('[data-go]').hidden = on && hub.cube.kind === 'gan'; $('[data-virt]').hidden = on && hub.cube.kind === 'virtual';
+  $('.bt-live').hidden = !on; $('[data-go]').hidden = on && hub.cube.kind === 'gan'; $('[data-edge]').hidden = on || state !== 'blocked' || !hub.helperCan(); $('[data-virt]').hidden = on && hub.cube.kind === 'virtual';
   $('.bt-keys').hidden = hub.cube.kind !== 'virtual';
   $('[data-go]').disabled = !hub.supported();
   $('h2').textContent = on ? `${hub.cube.name}${hub.cube.battery != null ? ` · ${hub.cube.battery}%` : ''}` : 'Bluetooth cube';
 }
 export function openConnect() {
   if (!dlg) build();
-  say(hub.connected() ? '' : hub.supported() ? 'Turn a layer to wake the cube, then press Connect.' : 'This browser can’t use Bluetooth. Open CubeLab in Chrome or Edge on a computer or an Android phone. The virtual cube works anywhere.');
+  say(hub.connected() ? '' : hub.supported() ? 'Turn a layer to wake the cube, then press Connect.' : '');
   $('.bt-mac').hidden = true; paint(); dlg.showModal();
+  if (!hub.connected()) check();
 }

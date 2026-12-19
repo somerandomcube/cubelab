@@ -46,15 +46,15 @@ function onGyro(q) {
 // ---------------------------------------------------------------- moves
 // Bluetooth delivers packets late and in clumps; the cube's own clock says when a turn really happened.
 // The offset between the two clocks is the smallest delay seen lately.
-function realTime(tc, t) {
-  if (tc === null || tc === undefined) return Math.max(cube.lastMove, t);
+function realTime(tc, t, guess) {
+  if (tc === null || tc === undefined) return Math.max(cube.lastMove, guess != null && clock && clock.length ? Math.min(t, guess + Math.min(...clock.map((c) => c.off))) : t);
   const off = t - tc;
   clock = (clock || []).filter((c) => t - c.t < 60000); clock.push({ t, off });
   if (clock.length > 400) clock.shift();
   return Math.max(cube.lastMove, Math.min(t, tc + Math.min(...clock.map((c) => c.off))));
 }
-function onMove(m, tc, t, state) {
-  const at = realTime(tc, t);
+function onMove(m, tc, t, state, guess = null) {   // guess: the cube's clock, estimated, for a turn that had to be asked for again
+  const at = realTime(tc, t, guess);
   cube.state = state || C.apply(cube.state, m[0], m.length > 1 ? -1 : 1); cube.lastMove = at;
   emit('move', { m, p: 'URFDLB'.indexOf(m[0]), dir: m.length > 1 ? -1 : 1, t: at, q: cube.q, state: cube.state });
 }
@@ -70,7 +70,7 @@ export async function connectReal(mac = null) {
   setStatus('connecting', { kind: 'gan', name: dev.device.name || 'GAN cube' });
   const me = dev;
   const sc = new SmartCube(dev.device, {
-    move: (mv, t) => { if (dev === me) onMove(mv.m, mv.tc, t, mv.state); },
+    move: (mv, t) => { if (dev === me) onMove(mv.m, mv.tc, t, mv.state, mv.te); },
     gyro: (q) => { if (dev === me) onGyro(q); },
     state: (log) => { if (dev === me && log.state) { const same = C.equal(cube.state, log.state); cube.state = log.state; if (!same) emit('state', cube.state); } },
     info: (c) => { cube.battery = c.battery ?? cube.battery; if (c.model) cube.name = c.model; emit('battery', cube); },
@@ -94,8 +94,8 @@ export function disconnect() {
 
 /** The cube in your hands is solved: start its state over. */
 export async function markSolved() {
-  if (dev && dev.sc) await dev.sc.resetSolved();
   cube.state = C.solved(); emit('state', cube.state);
+  return dev && dev.sc ? dev.sc.resetSolved() : true;
 }
 
 // ---------------------------------------------------------------- virtual cube

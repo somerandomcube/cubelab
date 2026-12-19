@@ -23,7 +23,8 @@ export class CubeRun {
     this.guide = new Guide((g) => { const was = this.g && this.g.ready; this.g = g; if (g.ready && !was) hub.settle(); this.change(); });
     this.off = [
       hub.on('move', (e) => this._move(e)),
-      hub.on('state', () => { if (!this.running() && this.scr) this.load(this.scr); }),
+      // turns were lost for good: no verdict from what is left, but a solved cube still stops the clock
+      hub.on('state', (s) => { if (this.running()) { this.valid = false; if (C.isSolved(s)) this.solved(performance.now()); } else if (this.scr) this.load(this.scr); }),
       hub.on('status', (c) => { if (c.status === 'off') this._drop(); this.change(); }),
     ];
   }
@@ -45,13 +46,13 @@ export class CubeRun {
       if (C.isSolved(e.state)) this.solved(e.t);
       return;
     }
-    if (this.until && performance.now() < this.until) { this.turns.push({ m: e.m, t: this.turns.length ? this.turns[this.turns.length - 1].t + 60 : 0, q: e.q }); this.late(); return; }
+    if (this.until && performance.now() < this.until && e.t <= this.ended + 60) { this.turns.push({ m: e.m, t: this.turns.length ? this.turns[this.turns.length - 1].t + 60 : 0, q: e.q }); this.late(); return; }
     if (this.scr && !this.until) this.guide.move(e.m, e.state); else this.guide.state = e.state;
   }
   /** what happened: { bt, check } or null when the cube wasn't following */
   result(memoMs = 0) {
     if (!this.valid || !this.turns.length) return null;
-    if (!this.until) this.until = performance.now() + 600; // Bluetooth can deliver the last turns a little late
+    if (!this.until) { this.ended = performance.now(); this.until = this.ended + 2000; } // the last turns can come in late; what you turn after the stop doesn't count
     try { return { bt: { m: packTurns(this.turns), h: packHold(this.turns) }, check: checkBlind({ scramble: this.scr, turns: this.turns, memoMs }) }; } catch (e) { console.error(e); return null; }
   }
   destroy() { this._drop(); this.off.forEach((f) => f()); }

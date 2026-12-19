@@ -4,6 +4,9 @@
 import * as hub from './hub.js';
 import { VIRTUAL_KEYS } from './hub.js';
 
+// the "It is solved" button next to a scramble (guide.js), on every page
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-cube-solved]'); if (b) { b.blur(); hub.markSolved(); } });
+
 let dlg = null;
 const $ = (s) => dlg.querySelector(s);
 const browser = () => (/Edg\//.test(navigator.userAgent) ? 'edge' : /OPR\//.test(navigator.userAgent) ? 'opera' : 'chrome');
@@ -42,7 +45,7 @@ function build() {
     if ('go' in d) go();
     else if ('virt' in d) { await hub.connectVirtual(); dlg.close(); }
     else if ('straight' in d) say(hub.recentre() ? 'Gyro straightened.' : 'No gyro data yet. Move the cube a little and try again.');
-    else if ('solved' in d) { await hub.markSolved(); say('Set to solved.'); }
+    else if ('solved' in d) say((await hub.markSolved()) ? 'Set to solved.' : 'The cube didn’t take it. Turn a layer and try again.');
     else if ('off' in d) { hub.disconnect(); say(''); }
     paint();
   });

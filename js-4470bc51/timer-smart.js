@@ -6,6 +6,7 @@ import * as hub from './smart/hub.js';
 import { openConnect } from './smart/connect.js';
 import { Guide, followHtml, fixHtml } from './smart/guide.js';
 import { packTurns, packHold, analysisOf, turnsOf, scrambledState } from './smart/recon.js';
+import { missedTurns, oneAway } from './smart/missed.js';
 import { stepTable, shortLabel } from './timer-tools.js';
 import { toast } from './state.js';
 
@@ -13,6 +14,9 @@ const CUBE3 = new Set(['333', '333oh', '333bf']);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const $ = (s) => document.querySelector(s);
 let x = null, view = null, guide = null, turns = [], closing = null, lock = null, replay = null;
+let trail = [];        // every turn since the cube was last solved, scramble included
+let holes = false;     // turns of this solve got lost for good
+let said = false, idle = 0;
 
 const usable = () => !!x && hub.connected() && CUBE3.has(x.event());
 
@@ -25,41 +29,72 @@ export const smart = {
     if (usable() && guide) guide.load(alg, hub.cube.state);
   },
   unload() { this.ready = false; if (guide) guide.seq++, guide.target = null, guide.path = null, guide.moves = []; if (x) x.els.fix.hidden = true; },
-  started() { turns = []; closing = null; hideStrip(); },
+  started() { turns = []; closing = null; holes = false; hideStrip(); },
   cancelled() { turns = []; if (x.scramble()) this.load(x.scramble()); },
   hint() { return usable() && this.turnStarts() && !x.solves().length && !this.ready ? 'scramble your cube to start' : null; },
   refresh() { paint(); },
   /** called with the finished solve, before it is saved */
   finish(solve) {
+    clearTimeout(idle);
     if (!usable() || !turns.length) return;
-    const state = hub.cube.state, pen = solve.pen;
-    solve.bt = { m: packTurns(turns), h: packHold(turns) };
-    if (!C.isSolved(state)) {
-      solve.pen = pen === 'dnf' ? pen : !smart.blind && oneTurnAway(state) ? 2 : 'dnf';
-      closing = { id: solve.id, pen, turns, until: performance.now() + 500 };  // the last turns can still be in the air
-      toast(solve.pen === 2 ? 'One turn away: +2' : 'The cube isn’t solved: DNF');
+    const pen = solve.pen, solved = C.isSolved(hub.cube.state), miss = solved || smart.blind ? null : whatItMissed();
+    const keep = () => { if (!holes) solve.bt = { m: packTurns(turns), h: packHold(turns) }; };
+    if (miss) { // you stopped the clock, and the cube is solved if it missed a turn: believe you
+      for (const g of miss) if (g.at !== null) putBack(g);
+      if (smart.turnStarts()) solve.ms = Math.round(turns[turns.length - 1].t);
+      keep(); hub.markSolved();
+      toast(miss.length ? `The cube missed ${miss.map((g) => g.m).reverse().join(' and ')}. Counted as solved.` : 'Counted as solved', { label: miss.last ? 'Make it +2' : 'Make it DNF', run: () => x.patch(solve.id, { pen: miss.last ? 2 : 'dnf' }) });
+    } else if (!solved) {
+      const at = hub.cube.lastMove;
+      solve.pen = pen === 'dnf' ? pen : !smart.blind && oneAway(hub.cube.state) ? 2 : 'dnf';
+      closing = { id: solve.id, pen, turns, t0: x.timer.t0(), at: x.timer.t0() + solve.ms, until: performance.now() + 2500 };  // the last turns can still be in the air
+      toast(solve.pen === 2 ? 'One turn away: +2' : 'The cube says it isn’t solved: DNF', { label: 'It is solved', run: () => { closing = null; x.patch(solve.id, { pen }); if (hub.cube.lastMove === at) hub.markSolved(); } });
     }
+    if (!miss) keep();
     showStrip(solve);
+  },
+  /** you say the cube in your hands is solved; during a solve that stops the clock at your last turn */
+  async itIsSolved() {
+    if (usable() && x.timer.running() && turns.length) { said = true; try { x.timer.stop(hub.cube.lastMove); } finally { said = false; } return; }
+    toast((await hub.markSolved()) ? 'The cube is set to solved' : 'The cube didn’t take it. Turn a layer and try again.');
   },
   showSolve,
 };
 
-const oneTurnAway = (s) => [...'URFDLB'].some((f) => [1, 2, 3].some((a) => C.isSolved(C.apply(s, f, a))));
+/** The turns the cube must have missed if it really is solved now: [{ at: place in this solve (null: before it), m }], or null */
+function whatItMissed(max = 2) {
+  const s = hub.cube.state, last = oneAway(s);
+  // with the clock run by the cube, one turn from solved can't be a +2: it would still be running for you
+  if (last) return said || smart.turnStarts() ? Object.assign([{ at: turns.length, m: last }], { last: true }) : null;
+  const before = trail.length - turns.length, miss = before < 0 ? null : missedTurns(s, trail, max);
+  return miss ? miss.map((g) => ({ ...g, at: g.at < before ? null : g.at - before })).reverse() : said ? [] : null;
+}
+function putBack({ at, m }) {
+  const a = turns[at - 1], b = turns[at], t = a && b ? (a.t + b.t) / 2 : (a || b).t, q = (a || b).q;
+  turns.splice(at, 0, ...(m[1] === '2' ? [m[0], m[0]] : [m]).map((k) => ({ m: k, t, q })));
+}
+/** Nothing moved for a while in a running solve. Did the cube miss a turn? Then it waits for a "solved" that never comes. */
+function stuck() {
+  if (!usable() || !x.timer.running() || !smart.turnStarts() || smart.blind || !turns.length || !whatItMissed(1)) return;
+  x.els.hint.textContent = 'Solved already? Press any key: the cube missed a turn'; x.els.hint.dataset.stuck = '1';
+}
 
 function onMove(e) {
   if (view) view.turn(e.m);
+  if (C.isSolved(e.state)) trail = []; else trail.push(e.m);
+  clearTimeout(idle); if (x.els.hint.dataset.stuck) { delete x.els.hint.dataset.stuck; x.els.hint.textContent = ''; }
   if (!usable()) return;
   const t = x.timer;
   if (t.running()) {
     turns.push({ m: e.m, t: Math.max(0, e.t - t.t0()), q: e.q });
     if (!smart.turnStarts()) return;
     if (smart.blind && turns.length === 1) t.split(e.t);
-    if (C.isSolved(e.state)) t.stop(e.t);
+    if (C.isSolved(e.state)) t.stop(e.t); else idle = setTimeout(stuck, 1500);
     return;
   }
-  if (closing && performance.now() < closing.until) {
-    closing.turns.push({ m: e.m, t: closing.turns[closing.turns.length - 1].t + 60, q: e.q });
-    if (C.isSolved(e.state)) { x.patch(closing.id, { pen: closing.pen, bt: { m: packTurns(closing.turns), h: packHold(closing.turns) } }); closing = null; }
+  if (closing && performance.now() < closing.until && e.t <= closing.at + 60) {
+    closing.turns.push({ m: e.m, t: Math.max(closing.turns[closing.turns.length - 1].t, e.t - closing.t0), q: e.q });
+    if (C.isSolved(e.state)) { x.patch(closing.id, { pen: closing.pen, ...(holes ? {} : { bt: { m: packTurns(closing.turns), h: packHold(closing.turns) } }) }); closing = null; toast('Solved: the last turns came in late'); }
   }
   if (smart.ready && smart.turnStarts() && !smart.blind && t.canStart()) { t.start(e.t); turns.push({ m: e.m, t: 0, q: e.q }); return; }
   if (guide) guide.move(e.m, e.state);
@@ -128,12 +163,20 @@ export function initSmart(ctx) {
   guide = new Guide(onGuide);
   hub.on('move', onMove);
   hub.on('gyro', (q) => view && view.orient(q));
-  hub.on('state', (s) => { if (view) view.set(s); if (usable() && !x.timer.running() && x.scramble()) smart.load(x.scramble()); });
+  // the cube's state changed without turns we know: turns were lost for good, or you said it is solved
+  hub.on('state', (s) => {
+    if (view) view.set(s); trail = []; holes = true;
+    if (!usable()) return;
+    if (x.timer.running()) { if (smart.turnStarts() && C.isSolved(s)) { x.timer.stop(); toast('Some turns got lost on the way, so this time can be up to 2 seconds long'); } return; }
+    if (closing && performance.now() < closing.until && C.isSolved(s)) { x.patch(closing.id, { pen: closing.pen }); closing = null; }
+    if (x.scramble()) smart.load(x.scramble());
+  });
   hub.on('battery', paint);
   hub.on('status', (c) => {
     paint(); awake(c.status === 'on');
     if (c.status === 'off') { smart.unload(); x.els.scramble.classList.remove('follow', 'ready'); if (x.scramble()) x.els.scramble.textContent = x.scramble(); if (x.timer.running()) toast('The cube disconnected. Press any key to stop the timer.'); }
   });
   $('#btnStraight').addEventListener('click', (e) => { e.currentTarget.blur(); toast(hub.recentre() ? 'Gyro straightened' : 'No gyro data yet'); });
+  $('#btnIsSolved').addEventListener('click', (e) => { e.currentTarget.blur(); smart.itIsSolved(); });
   $('#solveDialog').addEventListener('close', () => { if (replay) { replay.destroy(); replay = null; } });
 }

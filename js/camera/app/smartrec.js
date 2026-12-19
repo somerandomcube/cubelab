@@ -133,7 +133,8 @@ export function initSmart(st) {
       kind: 'camera-cube-smart', v: 1, when, ended: why, ...readLabels(), smartCube: sm.cube.model || sm.cube.name, note: $('#drillNote').value.trim(),
       // moves: m = turn by centre colour (white U, green F), tc = the cube's clock, tl = arrival on the page's clock (ms); tc null = recovered from the cube's history
       startMoves: c.startMoves, moves: c.moves, gyro: c.gyro, endState: C.toFaceletString(c.state), endSolved: C.isSolved(c.state),
-      mismatches: log.mismatches, recovered: log.recovered, packets,
+      // worked: turns worked out from the cube's state; jumps: turns lost for good (then the moves here are not complete)
+      mismatches: log.mismatches + log.jumps, recovered: log.recovered, worked: log.worked, jumps: log.jumps, packets,
       frames: clip.frames, dropped: clip.dropped, clipT0: clip.t0, fps: st.cap.fps(), size: [clip.width, clip.height], src: st.cap.settings(), flip: st.flip,
       placement: cal.placement, pose: { Rwc: cal.Rwc, z0: cal.z0 }, fovY: cal.fovY, colour: colourModelToJSON(cal.colour),
     };

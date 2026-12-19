@@ -1,9 +1,29 @@
-// Bluetooth side of a GAN gen4 smart cube (Web Bluetooth: Edge, Chrome). Everything stays between the
+// Bluetooth side of a GAN gen4 smart cube (Web Bluetooth: Edge, Chrome; the cube helper elsewhere). Everything stays between the
 // cube and this page. Packet decoding and the move log are in gan4.js.
 
 import { SERVICE, CHR_COMMAND, CHR_STATE, COMMANDS, GanCrypt, MoveLog, cleanMac, macFitsName, parsePacket } from './gan4.js';
+import { pickWithHelper, helperCan, NoHelper } from './helper.js';
+import * as C from '../cube/cube.js';
+
+export { helperCan, NoHelper };
 
 export const smartSupported = () => !!(globalThis.navigator && navigator.bluetooth && navigator.bluetooth.requestDevice);
+
+/** 'ok', 'off' (no Bluetooth on this device), or 'blocked': no Web Bluetooth here. Opera 122 has the functions
+ *  but answers "Web Bluetooth API globally disabled" to every site, which looks just like an empty cube list. */
+export async function bluetoothState() {
+  if (!smartSupported()) return 'blocked';
+  try { if (await navigator.bluetooth.getAvailability()) return 'ok'; } catch { return 'ok'; }
+  return /OPR\//.test(navigator.userAgent) ? 'blocked' : 'off';
+}
+const EDGE = 'Open CubeLab in Edge or Chrome';
+/** What to tell someone in that state ('' when all is well). */
+export function bluetoothText(state) {
+  if (state === 'off') return 'Bluetooth is off or missing on this device. Switch it on, then try again.';
+  if (state !== 'blocked') return '';
+  const who = /OPR\//.test(navigator.userAgent) ? 'Opera blocks Bluetooth for all websites.' : 'This browser can’t use Bluetooth.';
+  return helperCan() ? `${who} Start the cube helper on this PC, then press Connect. Or use Edge, which needs no helper.` : `${who} ${EDGE}, on a computer or an Android phone.`;
+}
 
 const macKey = (name) => 'cubelab.smart.mac.' + name;
 const loadMac = (name) => { try { return cleanMac(localStorage.getItem(macKey(name))); } catch { return null; } };
@@ -13,7 +33,10 @@ const forgetMac = (name) => { try { localStorage.removeItem(macKey(name)); } cat
 // GAN cubes advertise their address in the manufacturer data of company ids 0x0001, 0x0101 … 0xFF01
 const GAN_COMPANIES = Array.from({ length: 256 }, (_, i) => (i << 8) | 1);
 
+let how = null; // remembered once known, so the browser's own list opens straight from the click
 export async function pickCube() {
+  if (how !== 'ok') how = await bluetoothState();
+  if (how === 'blocked' && helperCan()) return pickWithHelper();
   return navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'GAN' }], optionalServices: [SERVICE], optionalManufacturerData: GAN_COMPANIES });
 }
 
@@ -41,16 +64,19 @@ async function advertisedMac(device, timeoutMs = 4000) {
 /** Thrown when the address has to be typed in. */
 export class NeedMac extends Error { constructor(name) { super('address needed'); this.device = name; } }
 
-/** A connected cube. handlers: { move(mv, t), gyro(q, t), state(log), info({name, battery}), packet(bytes, t), closed() } */
+/** A connected cube. handlers: { move(mv, t), gyro(q, t), state(log), info({name, battery}), packet(bytes, t), closed() }
+ *  Every turn arrives, in order; lost packets are asked for again (see MoveLog). state() also runs when the cube's
+ *  own state had to be taken over without knowing the turns. */
 export class SmartCube {
   constructor(device, handlers) { this.device = device; this.h = handlers; this.log = new MoveLog(); this.name = device.name || 'GAN cube'; this.bad = 0; this.good = 0; }
 
   async connect(typedMac = null) {
     const { device } = this;
-    const mac = (typedMac && cleanMac(typedMac)) || loadMac(this.name) || await advertisedMac(device);
+    const mac = (typedMac && cleanMac(typedMac)) || device.mac || loadMac(this.name) || await advertisedMac(device);
     if (!mac) throw new NeedMac(this.name);
     this.crypt = new GanCrypt(mac);
     if (!this._bound) { this._bound = true; device.addEventListener('gattserverdisconnected', () => { this.open = false; this.h.closed && this.h.closed(); }); }
+    clearInterval(this._timer);
     const gatt = await device.gatt.connect();
     let svc;
     try { svc = await gatt.getPrimaryService(SERVICE); } catch { gatt.disconnect(); throw new Error('this cube speaks a different GAN protocol (only the newest one — i4, 16 ui — is built in)'); }
@@ -69,6 +95,9 @@ export class SmartCube {
     for (let i = 0; i < 40 && this.log.last === null && this.open; i++) await new Promise((r) => setTimeout(r, 100));
     if (this.log.last === null) { forgetMac(this.name); this.close(); throw new NeedMac(this.name); }
     saveMac(this.name, mac);
+    // a real GAN i4 leaves the first battery question unanswered, right behind the other two
+    this._timer = setInterval(() => (this.open ? this._chase(performance.now()) : clearInterval(this._timer)), 100);
+    for (const ms of [1500, 6000]) setTimeout(() => { if (this.open && this.battery == null) this.send(COMMANDS.battery()).catch(() => {}); }, ms);
     return this;
   }
 
@@ -88,18 +117,32 @@ export class SmartCube {
     if (p.type === 'battery') { this.battery = p.level; this.h.info && this.h.info(this); return; }
     if (p.type === 'name') { this.model = p.name; this.h.info && this.h.info(this); return; }
     if (p.type === 'bye') { this.close(); return; }
-    const first = this.log.last === null;
-    const { moves, want } = this.log.push(p, t);
+    this._out(this.log.push(p, t).moves, t, p.type === 'state');
+    this._chase(t);
+  }
+  _out(moves, t, state) {
     for (const mv of moves) this.h.move && this.h.move(mv, t);
-    if (want) this.send(COMMANDS.history(want.serial, want.count)).catch(() => {});   // asked again with the next packet
-    if (first || moves.length || p.type === 'state') this.h.state && this.h.state(this.log);
+    if (moves.length || state) this.h.state && this.h.state(this.log);
+  }
+  /** Ask for what is missing, or settle for the cube's own state when it never comes. */
+  _chase(t) {
+    const done = this.log.giveUp(t);
+    if (done) { this._out(done.moves, t, true); return; }
+    const ask = this.log.due(t);
+    if (ask) this.send(ask.state ? COMMANDS.facelets() : COMMANDS.history(ask.history.serial, ask.history.count)).catch(() => {});
   }
 
-  /** You say the cube in your hands is solved: start its state over. */
+  /** You say the cube in your hands is solved: start its state over. Asked again if the cube ignores it. */
   async resetSolved() {
-    await this.send(COMMANDS.reset());
-    this.log = new MoveLog();
-    await this.send(COMMANDS.facelets());
+    const was = this.log.state;
+    for (let i = 0; i < 3 && this.open; i++) {
+      await this.send(COMMANDS.reset());
+      const log = this.log = new MoveLog();
+      await this.send(COMMANDS.facelets());
+      for (let k = 0; k < 10 && this.open && log.last === null; k++) await new Promise((r) => setTimeout(r, 60));
+      if (log.last !== null && !(was && C.equal(log.state, was) && !C.isSolved(was))) return true;
+    }
+    return false;
   }
-  close() { this.open = false; try { this.device.gatt.disconnect(); } catch { /* already gone */ } }
+  close() { this.open = false; clearInterval(this._timer); try { this.device.gatt.disconnect(); } catch { /* already gone */ } }
 }

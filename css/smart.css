@@ -14,7 +14,7 @@
 .scramble.follow .now { background: var(--accent); color: var(--accent-ink); }
 .scramble.follow .now.half { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 .scramble.follow .now.off { background: none; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--faint); }
-.scr-fix { font-size: 14px; color: var(--amber); } .scr-fix:empty { display: none; } .scr-fix b { font-family: var(--mono); color: var(--text); }
+.scr-fix { font-size: 14px; color: var(--amber); } .scr-fix:empty { display: none; } .scr-fix button { background: none; border: 0; padding: 0; color: var(--accent2, var(--accent)); font: inherit; text-decoration: underline; cursor: pointer; } .scr-fix b { font-family: var(--mono); color: var(--text); }
 
 /* what happened in a blind solve */
 .bld-say { margin: 0; font-size: 15px; text-align: center; } .bld-say.bad { color: var(--amber); } .bld-say.ok { color: var(--good); } .bld-say .muted { color: var(--muted); }

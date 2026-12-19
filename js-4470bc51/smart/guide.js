@@ -22,8 +22,9 @@ const write = (list) => list.map((m) => m.f + ['', '', '2', "'"][m.a]), label = 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** The scramble as you work through it: done, next, or wrong. */
 export const followHtml = (g, text = '') => g.moves.map((m, i) => `<span class="${i < g.done || g.ready ? 'done' : i === g.done ? `now${g.half ? ' half' : ''}${g.fix ? ' off' : ''}` : ''}">${esc(m)}</span>`).join(' ') || esc(text);
+const SOLVED = '<button type="button" class="cs-link" data-cube-solved title="The cube in your hands is solved">It is solved</button>'; // connect.js handles it
 /** What to say under it, or '' */
-export const fixHtml = (g) => (g.fix ? `${g.jump ? 'turn' : 'undo with'} <b>${esc(g.fix.join(' '))}</b>` : !g.own && !g.ready && !g.done ? 'Your cube isn’t solved, so this is another way to the same scramble' : '');
+export const fixHtml = (g) => (g.fix ? `${g.jump ? 'turn' : 'undo with'} <b>${esc(g.fix.join(' '))}</b>${g.done ? '' : ' ' + SOLVED}` : !g.own && !g.ready && !g.done ? 'Your cube isn’t solved, so this is another way to the same scramble. ' + SOLVED : '');
 
 export class Guide {
   /** onChange({ done, total, half, fix, ready, text }) after every turn; fix = moves to make first, or null */
