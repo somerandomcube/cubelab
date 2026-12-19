@@ -5,6 +5,7 @@ import { fmtClock, effMs } from './state.js';
 import * as C from './camera/cube/cube.js';
 import { solveCrosses } from './smart/cross.js';
 import { analysisOf, scrambledState } from './smart/recon.js';
+import { stepTable } from './smart/steptable.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CUBE3 = new Set(['333', '333oh', '333bf', '333fm']);
@@ -73,12 +74,6 @@ const days = (el) => () => {
   const rows = [...by.values()].slice(-7).reverse();
   el.innerHTML = rows.length ? `<table class="t-days"><tr><th>day</th><th>solves</th><th>mean</th><th>best</th></tr>${rows.map(({ d, v }) => { const ok = v.filter((x) => x !== Infinity); return `<tr><td>${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td><td>${v.length}</td><td>${ok.length ? fmtClock(ok.reduce((a, b) => a + b, 0) / ok.length) : 'DNF'}</td><td>${ok.length ? fmtClock(Math.min(...ok)) : 'DNF'}</td></tr>`; }).join('')}</table>` : '<div class="empty">No times yet.</div>';
 };
-export const shortLabel = (l) => l.replace(/ \((?:white|yellow|red|green|orange|blue)(?:-[a-z]+)?\)/, '').replace(' + EO (ZBLS-style)', ' + EO').replace(/ \(ZBLL.*\)/, '');
-/** one row per step: name, bar (waiting, then turning), seconds, turns, turns per second */
-export function stepTable(a) {
-  const top = Math.max(1, ...a.steps.map((s) => s.time));
-  return `<table class="t-steps"><tr><th></th><th></th><th>time</th><th>wait</th><th>turns</th><th>tps</th></tr>${a.steps.map((s) => `<tr class="k-${s.kind || 'x'}" title="${esc(s.moves)}"><td>${esc(shortLabel(s.label))}</td><td class="bar"><i class="w" style="width:${(100 * s.recog) / top}%"></i><i class="e" style="width:${(100 * s.exec) / top}%"></i></td><td>${(s.time / 1000).toFixed(2)}</td><td>${(s.recog / 1000).toFixed(2)}</td><td>${s.n}</td><td>${s.tps ? s.tps.toFixed(1) : ''}</td></tr>`).join('')}<tr class="sum"><td>total</td><td></td><td>${(a.total / 1000).toFixed(2)}</td><td>${(a.pause / 1000).toFixed(2)}</td><td>${a.stm}</td><td>${a.tps.toFixed(1)}</td></tr></table>`;
-}
 const steps = (el) => {
   let seen = null;
   el.classList.add('t-wide');
@@ -88,11 +83,8 @@ const steps = (el) => {
     const a = await analysisOf(last); if (seen !== last.id) return;
     if (!a) { el.innerHTML = '<div class="empty">This solve couldn’t be read.</div>'; return; }
     el.innerHTML = stepTable(a);
-    const many = (await Promise.all(list.slice(-50).map(analysisOf))).filter(Boolean); if (seen !== last.id || many.length < 3) return;
-    const sum = { cross: [], f2l: [], oll: [], pll: [], wait: [] };
-    for (const x of many) { const g = { cross: 0, f2l: 0, oll: 0, pll: 0 }; for (const s of x.steps) g[s.kind === 'cross' ? 'cross' : s.kind === 'f2l' ? 'f2l' : s.kind === 'oll' ? 'oll' : 'pll'] += s.time; for (const k in g) sum[k].push(g[k]); sum.wait.push(x.pause); }
-    const mean = (v) => (v.reduce((p, q) => p + q, 0) / v.length / 1000).toFixed(2);
-    el.insertAdjacentHTML('beforeend', `<p class="t-note">Mean of your last ${many.length}: cross ${mean(sum.cross)} · F2L ${mean(sum.f2l)} · OLL ${mean(sum.oll)} · PLL ${mean(sum.pll)} · waiting ${mean(sum.wait)}</p>`);
+    const { studyAll, summary } = await import('./smart/study.js'), all = await studyAll(list.slice(-50)), u = summary(all.filter((x) => x.method === a.method)); if (seen !== last.id || !u || u.n < 3) return;
+    el.insertAdjacentHTML('beforeend', `<p class="t-note">Mean of your last ${u.n}: ${u.rows.map((r) => `${r.name} ${(r.time / 1000).toFixed(2)}`).join(' · ')} · turning ${Math.round(u.fluency * 100)}% of the time. <a href="stats.html">All statistics</a></p>`);
   };
 };
 let metro = null;

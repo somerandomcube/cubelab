@@ -66,8 +66,12 @@ function keyOf(t, idx, kind, llColour) {
   return best;
 }
 
-export function llKeys(t) {
-  const ll = t[4];
+const CENTRES = [4, 13, 22, 31, 40, 49];
+/** the same cube with its colours renamed so every centre is home (a white cross and a yellow one look alike) */
+export function homeColours(t) { const m = []; CENTRES.forEach((i, f) => { m[t[i]] = f; }); return t.map((c) => m[c]); }
+
+export function llKeys(state) {
+  const t = homeColours(state), ll = t[4];
   return {
     oll: keyOf(t, LL_IDX, 'oll', ll),
     full: keyOf(t, LL_IDX, 'full', ll),

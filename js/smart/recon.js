@@ -3,7 +3,9 @@
 
 import * as C from '../camera/cube/cube.js';
 import { detectSteps, crossSolved } from '../camera/recon/steps.js';
-import { toLLFrame, loadCaseTables, llKeys } from '../camera/recon/cases.js';
+import { stepStats } from '../camera/recon/moves.js';
+import { findRoux, findZZ, cmllAt } from './methods.js';
+import { toLLFrame, loadCaseTables, llKeys, homeColours } from '../camera/recon/cases.js';
 import { humanMoves, joinHalves, writeHuman, reported } from './human.js';
 import { ORI, nearestOri } from './quat.js';
 
@@ -39,28 +41,49 @@ function findCross(state, turns) {
 /**
  * @param scramble  text, or pass `state`
  * @param turns     [{ m, t, q? }], t in ms from the start of the solve
- * @returns { steps: [{ label, kind, moves, time, recog, exec, stm, tps }], text, stm, tps, exec, pause, solved }
+ * @returns { method: 'cfop' | 'roux' | 'zz' | null, steps: [{ label, kind, pair?, moves, time, recog, exec, n, tps, from, to, before }], … }
+ *   from/to count the cube's own quarter turns; before = the cube as that step starts, last layer on U, centres home
  */
 export async function analyseSolve({ scramble, state = null, turns, ms }) {
-  const start = state || scrambledState(scramble);
-  const cross = findCross(start, turns);
-  const h = humanMoves(turns, { cross });
+  const start = state || scrambledState(scramble), path = [start];
+  for (const x of turns) path.push(C.apply(path[path.length - 1], x.m[0], x.m.length > 1 ? -1 : 1));
+  const roux = findRoux(path), cross = roux ? roux.down : findCross(start, turns);
+  const h = humanMoves(turns, roux ? { cross, lean: 0 } : { cross });
   const held = C.applyAlg(start, ORI[h.start].alg);
   const tables = await loadCaseTables();
-  const raw = detectSteps(held, h.moves, { tables, crossColours: cross === null ? [0, 3] : [cross], solveStart: 0 });
+  // your moves ↔ the cube's turns: how many turns were done after move i
+  const count = [0]; for (const m of h.moves) count.push(count[count.length - 1] + m.n);
+  let method = null, raw;
+  if (roux) { method = 'roux'; raw = rouxSteps(h.moves, count, roux, path, tables); } else {
+    raw = detectSteps(held, h.moves, { tables, crossColours: cross === null ? [0, 3] : [cross], solveStart: 0 });
+    if (raw.some((s) => s.kind === 'f2l') || raw.some((s) => s.kind === 'cross' && s.to < h.moves.length * 0.6)) {
+      method = 'cfop'; const ci = raw.findIndex((s) => s.kind === 'cross'), f2l = raw.findLast((s) => s.kind === 'f2l') || raw[ci], zz = findZZ(path, turns, cross, count[raw[ci].to], count[f2l.to]);
+      if (zz) { method = 'zz'; raw[ci].label = raw[ci].label.replace(/^x*cross/, (w) => (count[raw[ci].to] - zz.line < 5 ? w.replace('cross', 'EOCross') : 'EOLine, then the cross')); }
+    }
+  }
   const steps = raw.filter((s) => s.kind !== 'auf' || s.moves.length).map((s) => {
-    const list = joinHalves(s.moves), n = list.filter((m) => !C.isRotation(m.face)).length, exec = Math.round(s.stats.time - s.stats.recog);
-    return { label: s.label, kind: s.kind || null, moves: writeHuman(list), n, time: Math.round(s.stats.time), recog: Math.round(s.stats.recog), exec, tps: exec > 0 ? n / (exec / 1000) : 0, list };
+    const list = joinHalves(s.moves), n = list.filter((m) => !C.isRotation(m.face)).length, exec = Math.round(s.stats.time - s.stats.recog), from = count[s.from], to = count[s.to];
+    const pair = s.kind === 'f2l' ? /^F2L ([\d+]+)/.exec(s.label) : null;
+    return { label: s.label, kind: s.kind || null, ...(pair ? { pair: pair[1] } : {}), ...(s.name ? { name: s.name } : {}), moves: writeHuman(list), n, time: Math.round(s.stats.time), recog: Math.round(s.stats.recog), exec, tps: exec > 0 ? n / (exec / 1000) : 0, list, from, to, before: roux ? path[from] : cross === null ? null : homeColours(toLLFrame(path[from], cross)) };
   });
   const stm = steps.reduce((a, s) => a + s.n, 0);
   const total = ms ?? (turns.length ? turns[turns.length - 1].t : 0);
   const pause = steps.reduce((a, s) => a + s.recog, 0);
-  const end = stateAfterTurns(start, turns);
   const hold = ORI[h.start].alg;
   return {
-    steps, hold, stm, total, pause, exec: total - pause, tps: total ? stm / (total / 1000) : 0, solved: C.isSolved(end), cross,
+    method, steps, hold, stm, total, pause, exec: total - pause, tps: total ? stm / (total / 1000) : 0, solved: C.isSolved(path[path.length - 1]), cross,
+    end: roux || cross === null ? path[path.length - 1] : homeColours(toLLFrame(path[path.length - 1], cross)),
     alg: [hold && `${hold} // inspection`, ...steps.filter((s) => s.moves).map((s) => `${s.moves} // ${s.label}`)].filter(Boolean).join('\n'),
   };
+}
+function rouxSteps(moves, count, r, path, tables) {
+  const at = (k) => { let i = 0; while (i < count.length - 1 && count[i] < k) i++; return i; }, out = []; let prev = 0, end = 0;
+  const add = (label, kind, to, extra = {}) => { const i = Math.max(prev, to), ms = moves.slice(prev, i), last = ms.length ? ms[ms.length - 1].t1 : end; out.push({ label, kind, from: prev, to: i, moves: ms, stats: stepStats(ms, end, last), ...extra }); prev = i; end = last; };
+  add('first block', 'fb', at(r.first)); add('second block', 'sb', at(r.second));
+  if (r.corners < 0) { add('last corners and edges (not finished)', 'lse', moves.length); return out; }
+  const c = cmllAt(path[r.second], r, tables); add(c === 'skip' ? 'CMLL skip' : `CMLL ${c || '?'}`, 'cmll', at(r.corners), { name: c });
+  if (r.eo >= 0 && at(r.eo) < moves.length && at(r.eo) > prev) { add('edges oriented', 'lse', at(r.eo)); add('last edges', 'lse', moves.length); } else add('last edges', 'lse', moves.length);
+  return out;
 }
 
 /** four numbers per solve for averages: cross, F2L, OLL, PLL (with its AUF), in ms; null if it isn't CFOP */

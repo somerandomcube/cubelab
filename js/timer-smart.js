@@ -5,9 +5,9 @@ import * as C from './camera/cube/cube.js';
 import * as hub from './smart/hub.js';
 import { openConnect } from './smart/connect.js';
 import { Guide, followHtml, fixHtml } from './smart/guide.js';
-import { packTurns, packHold, analysisOf, turnsOf, scrambledState } from './smart/recon.js';
+import { packTurns, packHold, analysisOf } from './smart/recon.js';
 import { missedTurns, oneAway } from './smart/missed.js';
-import { stepTable, shortLabel } from './timer-tools.js';
+import { shortLabel } from './smart/steptable.js';
 import { toast } from './state.js';
 
 const CUBE3 = new Set(['333', '333oh', '333bf']);
@@ -137,10 +137,14 @@ async function showStrip(solve) {
     if (a) html = stripHtml(a);
   }
   if (stripFor !== solve.id || !html) return;
-  el.innerHTML = html; el.hidden = false; el.onclick = () => { const i = x.solves().findIndex((s) => s.id === solve.id); if (i >= 0) document.querySelector(`#solvesList .cs-row[data-i="${i}"] .t`)?.click(); };
+  el.innerHTML = html; el.hidden = false;
+  el.onclick = (e) => { if (e.target.closest('a')) return; const i = x.solves().findIndex((s) => s.id === solve.id); if (i >= 0) document.querySelector(`#solvesList .cs-row[data-i="${i}"] .t`)?.click(); };
+  if (smart.blind || solve.pen === 'dnf' || !x.opts.tips) return;
+  const { tipsOf, tipHtml } = await import('./smart/report.js'), t = await tipsOf(solve, x.solves(), 1).catch((e) => { console.error(e); return null; });
+  if (t && t.list.length && stripFor === solve.id) el.insertAdjacentHTML('beforeend', `<div class="st-tip"><b>Biggest loss</b> ${tipHtml(t.list[0])}</div>`);
 }
 function stripHtml(a) {
-  const groups = []; for (const s of a.steps) { const k = s.kind === 'f2l' ? 'f2l' : s.kind === 'cross' ? 'cross' : s.kind === 'auf' ? (groups.at(-1) || {}).k : s.kind, last = groups.at(-1); if (last && last.k === k) last.ms += s.time; else groups.push({ k, name: k === 'f2l' ? 'F2L' : shortLabel(s.label), ms: s.time }); }
+  const groups = []; for (const s of a.steps) { const k = s.kind === 'auf' ? (groups.at(-1) || {}).k : s.kind, last = groups.at(-1); if (last && last.k === k) last.ms += s.time; else groups.push({ k, name: { f2l: 'F2L', lse: 'LSE', fb: '1st block', sb: '2nd block' }[k] || shortLabel(s.label), ms: s.time }); }
   return `<div class="st-bar">${groups.map((g) => `<span class="k-${g.k}" style="flex:${Math.max(0.06, g.ms / a.total)}"><b>${esc(g.name)}</b> ${(g.ms / 1000).toFixed(2)}</span>`).join('')}</div><div class="st-sum">${a.stm} turns · ${a.tps.toFixed(1)} tps · ${(a.pause / 1000).toFixed(2)} s waiting</div>`;
 }
 
@@ -148,14 +152,8 @@ function stripHtml(a) {
 async function showSolve(el, solve) {
   if (replay) { replay.destroy(); replay = null; }
   el.hidden = !solve.bt; el.innerHTML = ''; if (!solve.bt) return;
-  const blind = x.event() === '333bf', a = blind ? null : await analysisOf(solve);
-  let check = ''; if (blind) { const m = await import('./smart/bldcheck.js'); check = await m.blindReport(solve).catch((e) => { console.error(e); return ''; }); }
-  el.innerHTML = `${check}${a && a.steps.length ? stepTable(a) + `<pre class="sd-alg">${esc(a.alg)}</pre>` : ''}<div class="sd-replay"></div><div class="btn-row"><button type="button" class="btn sm" data-replay>Watch it again</button>${a ? '<button type="button" class="btn ghost sm" data-copy>Copy reconstruction</button>' : ''}</div>`;
-  el.querySelector('[data-copy]')?.addEventListener('click', () => { navigator.clipboard.writeText(`${solve.scr}\n\n${a.alg}`); toast('Copied'); });
-  el.querySelector('[data-replay]').addEventListener('click', async (e) => {
-    e.target.remove(); const { mountReplay } = await import('./smart/replay.js');
-    replay = mountReplay(el.querySelector('.sd-replay'), { state: scrambledState(solve.scr), turns: turnsOf(solve) });
-  });
+  const blind = x.event() === '333bf'; let lead = ''; if (blind) { const m = await import('./smart/bldcheck.js'); lead = await m.blindReport(solve).catch((e) => { console.error(e); return ''; }); }
+  const { mountReport } = await import('./smart/report.js'); replay = await mountReport(el, solve, { lead, blind, others: x.solves(), toast });
 }
 
 export function initSmart(ctx) {

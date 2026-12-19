@@ -82,6 +82,7 @@ window.addEventListener('storage', (e) => {
     const data = upgrade(JSON.parse(e.newValue));
     store.sessions = data.sessions;
     store.order = data.order;
+    store.syncMark = data.syncMark;
     if (!store.sessions[store.current]) store.current = data.current;
     emit('solves-changed');
     emit('sessions-changed');

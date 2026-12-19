@@ -49,7 +49,7 @@ async function show(id) { A.set = id; save(); filter = 'all'; find = ''; $('grid
 
 // ---------------------------------------------------------------- OLL and PLL times from timer solves with a smart cube
 async function fromSolves() {
-  if (solves) { sum(); return; } solves = {}; const list = Object.values(store.sessions).filter((x) => /^333(oh)?$/.test(x.event) && !x.sub).flatMap((x) => x.solves).filter((x) => x.bt && x.pen !== 'dnf').sort((p, q) => p.ts - q.ts).slice(-100); if (!list.length) return;
+  if (solves) { sum(); return; } solves = {}; const list = Object.values(store.sessions).filter((x) => /^333(oh)?$/.test(x.event) && (!x.sub || x.sub === 'daily')).flatMap((x) => x.solves).filter((x) => x.bt && x.pen !== 'dnf').sort((p, q) => p.ts - q.ts).slice(-100); if (!list.length) return;
   const { analysisOf } = await import('../smart/recon.js'), got = { oll: [], pll: [] };
   for (const x of list) { const a = await analysisOf(x); if (!a) continue; for (const k of ['oll', 'pll']) { const st = a.steps.find((y) => y.kind === k && y.moves); if (st) { const m = k === 'oll' ? /OLL (\d+)/.exec(st.label) : /PLL ([A-Z][a-d]?)$/.exec(st.label); got[k].push({ id: m ? (k === 'oll' ? `oll/OLL ${m[1]}` : `pll/${m[1]} perm`) : null, recog: st.recog, exec: st.exec, total: st.time }); } } await new Promise((r) => setTimeout(r)); }
   for (const k of ['oll', 'pll']) { const g = got[k]; solves[k] = { n: g.length, total: g.length ? g.reduce((p, q) => p + q.total, 0) / g.length : null, by: new Map() }; for (const y of g) if (y.id) { const o = solves[k].by.get(y.id) || []; o.push(y); solves[k].by.set(y.id, o); } }
@@ -106,6 +106,14 @@ $('caseDialog').addEventListener('click', (e) => {
 });
 $('caseDialog').addEventListener('submit', (e) => { e.preventDefault(); const v = checkOwn(set, open, e.target.alg.value), err = $('caseDialog').querySelector('.al-err'); if (!v.ok) { err.textContent = v.why; return; } addOwn(open, v.alg, slotted() ? v.slot : undefined); showCase(open.id); });
 $('caseDialog').addEventListener('close', () => { if (rp) { rp.destroy(); rp = null; } open = null; if (set) paint(); });
-window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (setById(id) && id !== set.id) show(id); });
-
-show(setById(location.hash.slice(1)) ? location.hash.slice(1) : setById(A.set) ? A.set : 'pll');
+// #oll opens a set; #case/oll%2FOLL%2033 one case; #drill/<case>,<case> starts drilling straight away (the Stats page links here)
+async function fromHash() {
+  const [what, rest] = location.hash.slice(1).split('/'), ids = rest ? rest.split(',').map(decodeURIComponent) : [], want = setById(what) ? what : ids.length ? ids[0].split('/')[0] : null;
+  if (want && setById(want)) { if (!set || set.id !== want) await show(want); } else if (!set) await show(setById(A.set) ? A.set : 'pll');
+  const cs = ids.map((x) => set.byId.get(x)).filter(Boolean); if (what === 'drill' && cs.length) drill(cs); else if (what === 'case' && cs.length) showCase(cs[0].id);
+  history.replaceState(null, '', `#${set.id}`); // so the same link works twice
+}
+document.addEventListener('sync-may', (e) => { if (document.body.classList.contains('al-drilling')) e.preventDefault(); });
+document.addEventListener('synced', () => { if (set && set.byId && !$('caseDialog').open && !document.body.classList.contains('al-drilling')) paint(); });
+window.addEventListener('hashchange', () => { if (location.hash.slice(1) !== (set && set.id)) fromHash(); });
+fromHash();

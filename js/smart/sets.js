@@ -8,15 +8,15 @@ import { scrambleTo } from './solve.js';
 import { ORI } from './quat.js';
 
 const rnd = (n) => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
-const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const shuffle = (a, roll) => { for (let i = a.length - 1; i > 0; i--) { const j = roll(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const LLC = [0, 1, 2, 3], LLE = [0, 1, 2, 3], ALLC = [0, 1, 2, 3, 4, 5, 6, 7], ALLE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
-/** corners / edges: the places whose pieces are mixed among themselves; co / eo: are they twisted too? */
-export function randomState({ corners = [], edges = [], co = true, eo = true } = {}) {
+/** corners / edges: the places whose pieces are mixed among themselves; co / eo: are they twisted too? roll(n): where the chance comes from */
+export function randomState({ corners = [], edges = [], co = true, eo = true, roll = rnd } = {}) {
   for (;;) {
     const cub = { cp: [...ALLC], co: new Array(8).fill(0), ep: [...ALLE], eo: new Array(12).fill(0) };
-    const c = shuffle([...corners]), e = shuffle([...edges]);
-    corners.forEach((p, i) => { cub.cp[p] = c[i]; if (co) cub.co[p] = rnd(3); }); edges.forEach((p, i) => { cub.ep[p] = e[i]; if (eo) cub.eo[p] = rnd(2); });
+    const c = shuffle([...corners], roll), e = shuffle([...edges], roll);
+    corners.forEach((p, i) => { cub.cp[p] = c[i]; if (co) cub.co[p] = roll(3); }); edges.forEach((p, i) => { cub.ep[p] = e[i]; if (eo) cub.eo[p] = roll(2); });
     if (parity(cub.cp) !== parity(cub.ep)) { // swap two of whichever group can still move
       const [arr, places] = edges.length > 1 ? [cub.ep, edges] : [cub.cp, corners];
       if (places.length < 2) continue;

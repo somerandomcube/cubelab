@@ -115,7 +115,6 @@ svg.line { fill: none !important; stroke: currentColor; stroke-width: 2; stroke-
 .st-bar span { padding: 5px 8px; white-space: nowrap; overflow: hidden; background: var(--panel-2); min-width: 0; }
 .st-bar b { font-weight: 600; color: var(--muted); }
 .st-sum { text-align: center; color: var(--muted); font-size: 13px; margin-top: 5px; }
-.k-cross { --k: #5b8cff; } .k-f2l { --k: #3ecf8e; } .k-oll, .k-coll, .k-zbll, .k-1lll, .k-ll { --k: #f5b544; } .k-pll, .k-auf { --k: #e879b9; } .k-x { --k: var(--faint); }
 .st-bar span { border-bottom: 3px solid var(--k, var(--faint)); }
 
 /* ---------- tools ---------- */
@@ -132,10 +131,6 @@ svg.line { fill: none !important; stroke: currentColor; stroke-width: 2; stroke-
 .t-cross .n { color: var(--muted); } .t-cross .alg { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; } .t-cross b { color: var(--muted); font-weight: 500; }
 .t-dist td { padding: 1px 4px; } .t-dist td:nth-child(2) { width: 130px; } .t-dist i { display: block; height: 12px; background: var(--accent); border-radius: 2px; } .t-dist td:last-child { text-align: right; color: var(--muted); }
 .t-days th, .t-days td { padding: 2px 6px; text-align: right; } .t-days th { color: var(--muted); font-weight: 500; } .t-days td:first-child, .t-days th:first-child { text-align: left; }
-.t-steps th { color: var(--muted); font-weight: 500; font-size: 11.5px; text-align: right; padding: 1px 5px; }
-.t-steps td { padding: 2px 5px; text-align: right; white-space: nowrap; } .t-steps td:first-child { text-align: left; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
-.t-steps .bar { width: 96px; min-width: 60px; } .t-steps .bar i { display: inline-block; height: 10px; vertical-align: middle; background: var(--k); } .t-steps .bar .w { opacity: .32; }
-.t-steps .bar { font-size: 0; text-align: left; } .t-steps .sum td { border-top: 1px solid var(--line); font-weight: 600; }
 .t-note { color: var(--muted); font-size: 12px; margin: 6px 2px 0; max-width: 380px; }
 .t-metro { display: grid; gap: 8px; padding: 6px; } .t-metro input { width: 76px; margin-left: 6px; padding: 3px 6px; }
 
@@ -168,10 +163,6 @@ body.timing .cst .timer-hint { opacity: 1; }
 .opt-tabs button { background: none; border: 0; border-radius: 7px; padding: 6px 11px; color: var(--muted); font: 500 13.5px var(--font); cursor: pointer; }
 .opt-tabs [aria-selected="true"] { background: var(--accent-soft); color: var(--accent2); }
 .own { margin-top: 10px; } .own textarea { font: 13px var(--mono); resize: vertical; width: 100%; }
-.sd-cube { display: grid; gap: 10px; } .sd-cube[hidden] { display: none; }
-.sd-cube .t-steps { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.sd-alg { margin: 0; font: 13px/1.6 var(--mono); white-space: pre-wrap; background: var(--bg-2); border-radius: 8px; padding: 10px 12px; max-height: 30vh; overflow: auto; }
-.rp-cube { display: block; width: 100%; height: 240px; } .rp-bar { display: flex; align-items: center; gap: 8px; } .rp-bar input { flex: 1; } .rp-t { font: 12px var(--mono); color: var(--muted); }
 
 /* small windows: keep the time clear of the picture in the corner */
 @media (min-width: 761px) and (max-width: 979px) {

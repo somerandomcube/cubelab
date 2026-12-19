@@ -14,10 +14,12 @@ export function near(a, b, tol, msg = '') {
   if (!(Math.abs(a - b) <= tol)) throw new Error(`${msg} expected ${b}±${tol}, got ${a}`);
 }
 
+/** filter: part of a name, or "2/4" = every fourth test starting with the second, so a run can be shared between browsers */
 export async function runAll(filter = '') {
   const results = [];
-  for (const t of tests) {
-    if (filter && !t.name.includes(filter)) continue;
+  const [, part, of] = /^(\d+)\/(\d+)$/.exec(filter) || [];
+  for (const [i, t] of tests.entries()) {
+    if (of ? i % of !== part - 1 : filter && !t.name.includes(filter)) continue;
     const t0 = performance.now();
     try {
       await t.fn();

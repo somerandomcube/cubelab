@@ -8,8 +8,10 @@ export const KNOWN = 4; // level reached after the one-day gap
 const DEF = { set: 'pll', cross: 'W', mode: 'cube', order: 'smart', auf: true, tab: 'cases', slots: [0, 1, 2, 3], cases: {}, pick: {} };
 export const A = (() => { try { return { ...DEF, ...(JSON.parse(localStorage.getItem(KEY) || '{}') || {}) }; } catch { return { ...DEF }; } })();
 let timer = 0;
-export function save(now = false) { clearTimeout(timer); const w = () => { try { localStorage.setItem(KEY, JSON.stringify(A)); } catch { /* storage off */ } }; if (now) w(); else timer = setTimeout(w, 150); }
+export function save(now = false) { clearTimeout(timer); const w = () => { try { localStorage.setItem(KEY, JSON.stringify(A)); } catch { /* storage off */ } document.dispatchEvent(new CustomEvent('algs-changed')); }; if (now) w(); else timer = setTimeout(w, 150); }
 addEventListener('pagehide', () => save(true));
+// another tab practised, or brought in progress from another device
+addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) try { A.cases = JSON.parse(e.newValue).cases || {}; } catch { /* keep ours */ } });
 // your cross colour is shared with the timer when you've set it there
 try { const t = JSON.parse(localStorage.getItem('cubelab.timer.opts.v1') || '{}'); if (!localStorage.getItem(KEY) && t.cross) A.cross = t.cross; } catch { /* fine */ }
 

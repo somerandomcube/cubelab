@@ -1,19 +1,21 @@
 // The "Bluetooth cube" window: connect a GAN cube (or the virtual one), type its address the first
 // time, put the gyro straight, and say the cube is solved. Same window on every page.
 
-import * as hub from './hub.js';
+import * as main from './hub.js';
 import { VIRTUAL_KEYS } from './hub.js';
 
 // the "It is solved" button next to a scramble (guide.js), on every page
-document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-cube-solved]'); if (b) { b.blur(); hub.markSolved(); } });
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-cube-solved]'); if (b) { b.blur(); main.markSolved(); } });
 
+/** The window for one cube module (hub.js, or a second copy of it for a second cube) → a function that opens it. */
+export function connectWindow(hub, { virtual = true, title = 'Bluetooth cube' } = {}) {
 let dlg = null;
 const $ = (s) => dlg.querySelector(s);
 const browser = () => (/Edg\//.test(navigator.userAgent) ? 'edge' : /OPR\//.test(navigator.userAgent) ? 'opera' : 'chrome');
 
 function build() {
   dlg = document.createElement('dialog'); dlg.className = 'card-dialog bt-dialog';
-  dlg.innerHTML = `<div class="sd-head"><h2>Bluetooth cube</h2><button type="button" class="icon-btn" data-x aria-label="Close">✕</button></div>
+  dlg.innerHTML = `<div class="sd-head"><h2>${title}</h2><button type="button" class="icon-btn" data-x aria-label="Close">✕</button></div>
     <p class="bt-say" role="status"></p>
     <form class="bt-mac" hidden><input class="text-input" placeholder="AB:12:34:56:78:9A" aria-label="Cube address" autocomplete="off" spellcheck="false" /><button class="btn primary" type="submit">Connect</button></form>
     <div class="bt-row"><button type="button" class="btn primary" data-go>Connect a GAN cube</button><a class="btn" data-edge hidden>Open in Edge</a><button type="button" class="btn" data-virt>Use the virtual cube</button></div>
@@ -63,14 +65,16 @@ async function check() {
 }
 function paint() {
   const on = hub.connected();
-  $('.bt-live').hidden = !on; $('[data-go]').hidden = on && hub.cube.kind === 'gan'; $('[data-edge]').hidden = on || state !== 'blocked' || !hub.helperCan(); $('[data-virt]').hidden = on && hub.cube.kind === 'virtual';
+  $('.bt-live').hidden = !on; $('[data-go]').hidden = on && hub.cube.kind === 'gan'; $('[data-edge]').hidden = on || state !== 'blocked' || !hub.helperCan(); $('[data-virt]').hidden = !virtual || (on && hub.cube.kind === 'virtual');
   $('.bt-keys').hidden = hub.cube.kind !== 'virtual';
   $('[data-go]').disabled = !hub.supported();
-  $('h2').textContent = on ? `${hub.cube.name}${hub.cube.battery != null ? ` · ${hub.cube.battery}%` : ''}` : 'Bluetooth cube';
+  $('h2').textContent = on ? `${hub.cube.name}${hub.cube.battery != null ? ` · ${hub.cube.battery}%` : ''}` : title;
 }
-export function openConnect() {
+return function openConnect() {
   if (!dlg) build();
   say(hub.connected() ? '' : hub.supported() ? 'Turn a layer to wake the cube, then press Connect.' : '');
   $('.bt-mac').hidden = true; paint(); dlg.showModal();
   if (!hub.connected()) check();
 }
+}
+export const openConnect = connectWindow(main);

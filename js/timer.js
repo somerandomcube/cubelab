@@ -13,6 +13,7 @@ import { archivedOn, openSettings } from './nav.js';
 import { initCstimer } from './timer-cstimer.js';
 import { setDigits } from './timer-digits.js';
 import { SETS, setById, setScramble } from './smart/sets.js';
+import { DAILY, dailyScramble, doneToday, nextDay } from './daily.js';
 import { initTools, updateTools, graphSvg } from './timer-tools.js';
 import { initSmart, smart } from './timer-smart.js';
 
@@ -41,6 +42,7 @@ const OPTS = [
   { tab: 'scr', id: 'cross', label: 'Your cross colour', note: 'PLL, OLL and last-slot scrambles put the cross here', type: 'choice', def: 'W', choices: [['W', 'white'], ['Y', 'yellow'], ['G', 'green'], ['B', 'blue'], ['R', 'red'], ['O', 'orange']] },
   { tab: 'cube', id: 'startBy', label: 'Time with a Bluetooth cube', note: 'By turning: starts on your first turn after the scramble and stops when the cube is solved. By keys: the spacebar times, the cube records.', type: 'choice', def: 'turn', choices: [['turn', 'turning'], ['keys', 'keys']] },
   { tab: 'cube', id: 'showCube', label: 'Show the live cube while solving', note: '', type: 'bool', def: true },
+  { tab: 'cube', id: 'tips', label: 'Say what cost the most time', note: 'One line after each solve, with a link to drill it', type: 'bool', def: true },
 ];
 
 function loadOpts() {
@@ -70,13 +72,14 @@ const scrKey = () => `${sessionEvent().id}|${subNow()}|${subNow() ? opts.cross :
 let own = []; // scrambles you pasted in, used first
 
 function generate(ev, sub) {
-  const p = sub ? setScramble(sub, opts.cross)
+  const p = sub === 'daily' ? dailyScramble(ev) : sub ? setScramble(sub, opts.cross)
     : newScramble(eventById(ev).scr || ev).then((r) => { if (!r.official) toast('Offline: using a random-move scramble'); return r.alg; });
   p.catch(() => {});
   return p;
 }
 
 function takeScramble(key) {
+  if (subNow() === 'daily') return generate(sessionEvent().id, 'daily');
   if (own.length) return Promise.resolve(own.shift());
   const p = pending.get(key) || generate(sessionEvent().id, subNow());
   pending.delete(key);
@@ -90,13 +93,14 @@ async function loadScramble() {
   if (history.length > 50) history.shift();
   currentScramble = null;
   smart.unload();
+  if (dailyDone()) { sayDaily(); return; }
   els.scramble.textContent = 'generating scramble…';
   els.scramble.classList.add('pending');
   try {
     const alg = await takeScramble(key);
     if (token !== scrambleToken) return;
     applyScramble(alg);
-    if (!pending.has(key)) pending.set(key, generate(sessionEvent().id, subNow())); // get the next one ready while this one is solved
+    if (!pending.has(key) && subNow() !== 'daily') pending.set(key, generate(sessionEvent().id, subNow())); // get the next one ready while this one is solved
   } catch (err) {
     if (token !== scrambleToken) return;
     els.scramble.textContent = '⚠ ' + err.message;
@@ -116,6 +120,23 @@ function applyScramble(alg) {
 }
 
 function nextScramble() { loadScramble(); }
+
+// the daily scramble: its own session, one go a day
+const dailyDone = () => (subNow() === 'daily' ? doneToday(session().solves) : null);
+const dailyText = (s) => `CubeLab daily ${sessionEvent().name}, ${new Date(s.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })}: ${fmtSolve(s)}`;
+let midnight = 0;
+function sayDaily() {
+  const s = dailyDone(), at = nextDay(); currentScrambleEv = null;
+  els.scramble.classList.remove('pending', 'long', 'mid');
+  els.scramble.textContent = `Today’s ${sessionEvent().name}: ${fmtSolve(s)}. The next one comes at ${new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}.`;
+  updateTools('scramble'); clearTimeout(midnight); midnight = setTimeout(() => { if (subNow() === 'daily' && (tState === 'idle' || tState === 'stopped')) nextScramble(); }, at - Date.now() + 500);
+}
+/** to today's scramble, and back to where you were */
+let cameFrom = null;
+function toggleDaily() {
+  if (subNow() === 'daily') { switchSession(store.sessions[cameFrom] ? cameFrom : store.order.find((id) => !store.sessions[id].sub) || store.order[0]); return; }
+  cameFrom = store.current; pickEvent(DAILY.includes(sessionEvent().id) ? sessionEvent().id : '333', 'daily');
+}
 
 function prevScramble() {
   const i = history.map((h) => h.key).lastIndexOf(scrKey());
@@ -205,6 +226,7 @@ function startInspection() {
 
 function armDown() {
   if (tState === 'running') return splitOrStop();
+  if (dailyDone()) { els.hint.textContent = 'one go a day'; return; }
   if (smart.turnStarts()) { // the cube starts the timer; space only starts a blind memo
     if (smart.blind) startMemo();
     if (!smart.ready) els.hint.textContent = 'scramble your cube first';
@@ -679,7 +701,7 @@ function openManager(focusNew) {
   if (focusNew) $('#sesNewName').focus(); else $('#manageDialog .icon-btn').focus();
 }
 function renderManager() {
-  $('#sesRows').innerHTML = sessionList().map((s) => `<div class="ses-row${s.id === store.current ? ' on' : ''}" data-id="${esc(s.id)}"><input class="text-input" maxlength="60" value="${esc(s.name)}" aria-label="Name" title="Type to rename" /><span class="ses-what">${esc(s.sub ? `${eventById(s.event).name} ${setById(s.sub)?.name || ''}` : eventById(s.event).name)} · ${s.solves.length} ${s.solves.length === 1 ? 'time' : 'times'}</span>${s.id === store.current ? '<span class="ses-now">open now</span>' : '<button type="button" class="btn ghost sm" data-go>Open</button>'}<button type="button" class="btn ghost sm danger" data-del aria-label="Delete ${esc(s.name)}">Delete</button></div>`).join('');
+  $('#sesRows').innerHTML = sessionList().map((s) => `<div class="ses-row${s.id === store.current ? ' on' : ''}" data-id="${esc(s.id)}"><input class="text-input" maxlength="60" value="${esc(s.name)}" aria-label="Name" title="Type to rename" /><span class="ses-what">${esc(s.sub ? `${eventById(s.event).name} ${setById(s.sub)?.name || s.sub}` : eventById(s.event).name)} · ${s.solves.length} ${s.solves.length === 1 ? 'time' : 'times'}</span>${s.id === store.current ? '<span class="ses-now">open now</span>' : '<button type="button" class="btn ghost sm" data-go>Open</button>'}<button type="button" class="btn ghost sm danger" data-del aria-label="Delete ${esc(s.name)}">Delete</button></div>`).join('');
 }
 function newSession(name, ev) {
   switchSession(createSession(name || freeName(ev), ev));
@@ -703,13 +725,14 @@ function removeSession(id) {
 }
 
 // csTimer's two lists: what kind of scramble, then which one
-const CATS = [['wca', 'WCA'], ['333', '3x3x3 CFOP'], ['333bf', '3x3x3 BLD']];
+const CATS = [['wca', 'WCA'], ['333', '3x3x3 CFOP'], ['333bf', '3x3x3 BLD'], ['daily', 'Daily scramble']];
 function renderTypes() {
-  const sub = subNow(), cat = sub ? setById(sub).event : 'wca';
+  const sub = subNow(), daily = sub === 'daily', cat = daily ? 'daily' : sub ? setById(sub).event : 'wca';
   els.cat.innerHTML = CATS.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
   els.cat.value = cat;
-  els.event.innerHTML = (cat === 'wca' ? EVENTS : SETS.filter((x) => x.event === cat)).map((e) => `<option value="${e.id}">${e.name}</option>`).join('');
-  els.event.value = sub || sessionEvent().id;
+  els.event.innerHTML = (cat === 'wca' ? EVENTS : daily ? DAILY.map(eventById) : SETS.filter((x) => x.event === cat)).map((e) => `<option value="${e.id}">${e.name}</option>`).join('');
+  els.event.value = (!daily && sub) || sessionEvent().id;
+  const b = $('#btnDaily'); b.textContent = daily ? 'back to practice' : 'daily'; b.title = daily ? 'Back to the session you came from' : 'Today’s scramble: the same for everyone, one go a day';
 }
 
 function switchSession(id) {
@@ -727,15 +750,16 @@ function switchSession(id) {
 
 // Picking an event: an empty session just changes event; otherwise go to (or make) a session for it.
 function pickEvent(ev, sub = '') {
-  const cur = session(), named = (e, x) => (x ? `${eventById(e).name} ${setById(x).name}` : eventById(e).name), name = named(ev, sub);
+  const cur = session(), named = (e, x) => (x ? `${eventById(e).name} ${x === 'daily' ? x : setById(x).name}` : eventById(e).name), name = named(ev, sub);
+  const there = store.order.find((id) => store.sessions[id].event === ev && (store.sessions[id].sub || '') === sub);
+  if (sub === 'daily' || cur.sub === 'daily') return switchSession(there || createSession(name, ev, sub)); // a daily session never turns into another kind, even when empty
   if (!cur.solves.length) {
     const own = cur.name !== named(cur.event, cur.sub) && !EVENTS.some((e) => e.name === cur.name);
     setSessionEvent(store.current, ev, sub);
     if (!own) renameSession(store.current, name);
     return switchSession(store.current);
   }
-  const hit = store.order.find((id) => store.sessions[id].event === ev && (store.sessions[id].sub || '') === sub);
-  switchSession(hit || createSession(name, ev, sub));
+  switchSession(there || createSession(name, ev, sub));
 }
 
 // ------------------------------------------------------------------ init
@@ -762,8 +786,8 @@ export function initTimer() {
   };
   els.summary.addEventListener('click', () => { drawGraph(); els.graph.showModal(); });
 
-  els.event.addEventListener('change', () => { const v = els.event.value, set = els.cat.value !== 'wca' && setById(v); pickEvent(set ? set.event : v, set ? v : ''); els.event.blur(); });
-  els.cat.addEventListener('change', () => { const c = els.cat.value; if (c === 'wca') pickEvent(sessionEvent().id); else pickEvent(c, SETS.find((x) => x.event === c).id); els.cat.blur(); });
+  els.event.addEventListener('change', () => { const v = els.event.value; if (els.cat.value === 'daily') { pickEvent(v, 'daily'); els.event.blur(); return; } const set = els.cat.value !== 'wca' && setById(v); pickEvent(set ? set.event : v, set ? v : ''); els.event.blur(); });
+  els.cat.addEventListener('change', () => { const c = els.cat.value; if (c === 'wca') pickEvent(sessionEvent().id); else if (c === 'daily') pickEvent(DAILY.includes(sessionEvent().id) ? sessionEvent().id : '333', 'daily'); else pickEvent(c, SETS.find((x) => x.event === c).id); els.cat.blur(); });
   els.session.addEventListener('change', () => {
     const v = els.session.value; els.session.blur();
     if (v[0] !== '+') { switchSession(v); return; }
@@ -789,7 +813,9 @@ export function initTimer() {
 
   $('#btnNewScramble').addEventListener('click', nextScramble);
   $('#btnPrevScramble').addEventListener('click', prevScramble);
+  $('#btnDaily').addEventListener('click', (e) => { e.currentTarget.blur(); toggleDaily(); });
   els.scramble.addEventListener('click', () => {
+    const d = dailyDone(); if (d) { navigator.clipboard.writeText(dailyText(d)).then(() => toast('Result copied'), () => {}); return; }
     if (currentScramble && !getSelection().toString()) navigator.clipboard.writeText(currentScramble).then(() => toast('Scramble copied'), () => {});
   });
   $('#btnTimerSettings').addEventListener('click', () => openOptions());
@@ -891,11 +917,16 @@ export function initTimer() {
   });
   $('#btnImportPaste').addEventListener('click', () => { $('#importText').hidden = false; $('#importPasteRow').hidden = false; $('#importText').focus(); });
   $('#btnImportGo').addEventListener('click', () => { if (doImport($('#importText').value)) { $('#importText').value = ''; $('#sessionDialog').close(); } });
+  const quiet = () => tState === 'idle' || tState === 'stopped';
+  document.addEventListener('sync-may', (e) => { if (!quiet()) e.preventDefault(); });
+  document.addEventListener('synced', () => { if (quiet() && (scrKey() !== currentScrambleEv || (subNow() === 'daily' && !!dailyDone() === !!currentScramble)) && !els.scramble.classList.contains('pending')) nextScramble(); }); // another event, or today's scramble done on another device
+  new MutationObserver(async () => { if ($('#sessionDialog').open) (await import('./sync/panel.js')).mount($('#syncBody'), { restore: doImport, download }); }).observe($('#sessionDialog'), { attributeFilter: ['open'] });
   initCstimer({ imported: renderSessions, busy: () => tState !== 'idle' && tState !== 'stopped' });
 
   // typing mode
   els.typeForm.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (dailyDone()) { toast('One go a day. The next scramble comes tomorrow.'); return; }
     const t = parseTyped(els.typeInput.value);
     if (!t) { toast('Couldn’t read that time'); return; }
     addSolve({ id: uid(), ms: t.ms, pen: t.pen, scr: currentScramble || '', ts: Date.now() });
@@ -921,6 +952,7 @@ export function initTimer() {
     renderSolves();
     renderSessions();
     if (tState === 'idle' || tState === 'stopped') showLast();
+    if (subNow() === 'daily' && !currentScramble && !dailyDone() && !els.scramble.classList.contains('pending')) nextScramble(); // today's time was deleted
   });
   document.addEventListener('sessions-changed', renderSessions);
   document.addEventListener('tab-changed', (e) => { if (e.detail !== 'timer') cancelTimer(); });

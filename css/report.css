@@ -1,0 +1,14 @@
+/* One recorded solve explained: step table, tips and replay. Timer and Stats pages. */
+.k-cross { --k: #5b8cff; } .k-f2l { --k: #3ecf8e; } .k-oll, .k-coll, .k-zbll, .k-1lll, .k-ll { --k: #f5b544; } .k-pll, .k-auf { --k: #e879b9; } .k-x { --k: var(--faint); }
+.t-steps th { color: var(--muted); font-weight: 500; font-size: 11.5px; text-align: right; padding: 1px 5px; }
+.t-steps td { padding: 2px 5px; text-align: right; white-space: nowrap; } .t-steps td:first-child { text-align: left; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+.t-steps .bar { width: 96px; min-width: 60px; } .t-steps .bar i { display: inline-block; height: 10px; vertical-align: middle; background: var(--k); } .t-steps .bar .w { opacity: .32; }
+.t-steps .bar { font-size: 0; text-align: left; } .t-steps .sum td { border-top: 1px solid var(--line); font-weight: 600; }
+.sd-cube { display: grid; gap: 10px; } .sd-cube[hidden] { display: none; }
+.sd-cube .t-steps { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.sd-alg { margin: 0; font: 13px/1.6 var(--mono); white-space: pre-wrap; background: var(--bg-2); border-radius: 8px; padding: 10px 12px; max-height: 30vh; overflow: auto; }
+.rp-cube { display: block; width: 100%; height: 240px; } .rp-bar { display: flex; align-items: center; gap: 8px; } .rp-bar input { flex: 1; } .rp-t { font: 12px var(--mono); color: var(--muted); }
+.k-fb { --k: #5b8cff; } .k-sb { --k: #3ecf8e; } .k-cmll { --k: #f5b544; } .k-lse { --k: #e879b9; }
+.sd-cube .t-steps [data-step] { cursor: pointer; } .sd-cube .t-steps [data-step]:hover td { background: var(--hover); } .sd-cube .t-steps .now td { background: var(--accent-soft); }
+.sd-tips { font-size: 13.5px; } .sd-tips[hidden] { display: none; } .sd-tips p { margin: 0; color: var(--muted); } .sd-tips p b { color: var(--text); } .sd-tips h3 { margin: 10px 0 2px; font-size: 13.5px; } .sd-tips ul { margin: 0; padding-left: 18px; } .sd-tips li { margin: 3px 0; } .sd-tips code, .st-tip code { font: 500 12.5px var(--mono); }
+.st-tip { text-align: center; font-size: 13.5px; margin-top: 7px; color: var(--text); cursor: default; } .st-tip b { font-weight: 600; color: var(--muted); margin-right: 4px; } .st-tip a { margin-left: 4px; }

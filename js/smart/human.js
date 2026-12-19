@@ -37,14 +37,15 @@ const SLICE_READ = ORI.map((o, i) => {
  * @param o.cross     physical face (0-5) that should point down if known (cross colour)
  * @param o.start     orientation index the hold started in, if known
  * @param o.rotCost   multiply the price of rotating the cube (blind solvers don't)
+ * @param o.lean      the price per turn of holding it another way up than `cross` says (0 for Roux: slices move the centres)
  * @param o.sliceMs   two opposite turns this close together can be one slice
  * @returns { start, moves: [{ face, amount, t0, t1, n }], end }  rotations are moves too; n = reported turns used
  */
-export function humanMoves(turns, { cross = null, start = null, rotCost = 1, sliceMs = 160, gyroWeight = 2.5, wide = true } = {}) {
+export function humanMoves(turns, { cross = null, start = null, rotCost = 1, sliceMs = 160, gyroWeight = 2.5, wide = true, lean: tilt = 0.35 } = {}) {
   const n = turns.length;
   const code = turns.map((x) => ({ p: F.indexOf(x.m[0]), d: x.m.length > 1 ? 1 : 0 }));
   const gyro = turns.map((x) => (x.q ? ORI.map((o) => Math.min(6, gyroWeight * (qangle(o.q, x.q) / 45) ** 2)) : null));
-  const lean = ORI.map((o) => (cross === null || o.u2p[3] === cross ? 0 : 0.35));
+  const lean = ORI.map((o) => (cross === null || o.u2p[3] === cross ? 0 : tilt));
   const cost = Array.from({ length: n + 1 }, () => new Float64Array(24).fill(Infinity)), from = Array.from({ length: n + 1 }, () => new Array(24).fill(null));
   for (let o = 0; o < 24; o++) cost[0][o] = start === null ? (cross === null || ORI[o].u2p[3] === cross ? 0 : 3) + (o ? 0.01 : 0) : o === start ? 0 : 1e6;
   for (let i = 0; i < n; i++) {

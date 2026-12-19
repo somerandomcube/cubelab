@@ -1,0 +1,110 @@
+/* Styles only the archived pages still use (FTO Practice, Memo Trainer, Camera Cube):
+   the old timer card layout and pill tab buttons. Uses the shared tokens from style.css. */
+
+.tab-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: 500 13.5px var(--font);
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn { white-space: nowrap; }
+a.tab-btn, a.tab-btn:hover { text-decoration: none; }
+.tab-btn.active { background: var(--panel-2); color: var(--text); }
+
+/* ---------- timer tab ---------- */
+.timer-top { margin-bottom: 16px; }
+
+.session-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+
+.scramble {
+  font: 500 19px/1.65 var(--mono);
+  letter-spacing: 0.5px;
+  word-spacing: 4px;
+  max-height: 120px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+.scramble.small { font-size: 14.5px; }
+.scramble.pending { color: var(--muted); font-style: italic; }
+
+.timer-grid {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.timer-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 380px;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+
+.timer-display {
+  font: 700 min(15vw, 118px) var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -2px;
+  line-height: 1;
+  transition: color 0.1s;
+}
+.timer-display.holding { color: var(--warn); }
+.timer-display.ready { color: var(--good); }
+.timer-display.running { color: var(--text); }
+
+.timer-hint { color: var(--muted); font-size: 13.5px; margin-top: 18px; }
+
+.side-col { display: flex; flex-direction: column; gap: 16px; }
+
+/* stats */
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+.stats-grid > div { display: flex; justify-content: space-between; align-items: baseline; }
+.stats-grid b { font: 700 15px var(--mono); }
+
+.preview-card { display: flex; flex-direction: column; }
+.preview-player { width: 100%; height: 260px; display: block; }
+
+/* solve list */
+.solves-list { display: flex; flex-direction: column; max-height: 320px; overflow-y: auto; }
+.solve-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.solve-row:hover { background: var(--hover); }
+.solve-n { color: var(--muted); font: 600 12px var(--mono); width: 34px; text-align: right; }
+.solve-time {
+  background: none;
+  border: none;
+  color: var(--text);
+  font: 700 16px var(--mono);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.solve-time:hover { color: var(--accent2); }
+.solve-actions { margin-left: auto; display: flex; gap: 6px; }
+.chip {
+  background: var(--line);
+  border: 1px solid var(--panel-border);
+  color: var(--muted);
+  font: 700 11px var(--font);
+  padding: 4px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.chip:hover { color: var(--text); }
+.chip.on { background: var(--warn); border-color: transparent; color: #fff; }
+.chip.danger:hover { background: rgba(248, 113, 113, 0.2); color: var(--warn); }
+

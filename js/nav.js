@@ -21,7 +21,9 @@ export const ARCHIVED = [
 const MAIN = [
   { id: 'timer',   label: 'Timer',    href: 'index.html' },
   { id: 'sprint',  label: 'BLD Sprint', href: 'sprint.html' },
+  { id: 'stats',   label: 'Stats',    href: 'stats.html' },
   { id: 'algs',    label: 'Algs',     href: 'algs.html' },
+  { id: 'match',   label: 'Match',    href: 'match.html' },
   { id: 'fto',     label: 'FTO Algs', href: 'lbt.html' },
   { id: 'bld',     label: 'BLD',      href: 'bld.html' },
   { id: 'roadmap', label: 'Roadmap',  href: 'roadmap.html' },
@@ -157,3 +159,6 @@ document.addEventListener('sprint-changed', () => {
 });
 
 render();
+
+// times and alg progress on every device (js/sync), once it's switched on
+try { if (localStorage.getItem('cubelab.times.sync.v1') && ['timer', 'stats', 'algs', 'match'].includes(document.querySelector('header.topbar')?.dataset.page)) import('./sync/times.js').then((m) => m.start()).catch(() => { /* sync is optional */ }); } catch { /* storage off */ }
