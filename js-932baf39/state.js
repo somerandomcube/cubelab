@@ -264,7 +264,7 @@ export function toast(msg, action) {
 // properties.sessionData is a JSON *string* { "1": { name, opt: { scrType }, rank, stat, date } }.
 
 // CubeLab's ts is when the solve ended; csTimer stores when it started (whole seconds).
-const csStart = (x) => Math.round((x.ts - x.ms) / 1000);
+export const csStart = (x) => Math.round((x.ts - x.ms) / 1000);
 const dupKey = (x) => `${csStart(x)}|${Math.round(x.ms)}`;
 
 const csPen = (pen) => (pen === 'dnf' ? -1 : pen === 2 ? 2000 : 0);
@@ -346,18 +346,22 @@ export function parseImportData(data) {
   });
 }
 
-// Merge imported sessions: same name + event → add the solves it doesn't have yet.
+// Merge imported sessions: same name + event (or the session id in imp.to) → add the solves it
+// doesn't have yet. `into` lists the session each one went to. Nothing changes if it can't be saved.
 export function mergeImport(sessions) {
   let added = 0, created = 0;
+  const into = [], undo = [];
   for (const imp of sessions) {
-    let id = store.order.find((x) => store.sessions[x].name === imp.name && store.sessions[x].event === imp.event);
+    let id = store.sessions[imp.to] ? imp.to : store.order.find((x) => store.sessions[x].name === imp.name && store.sessions[x].event === imp.event);
     if (!id) {
       // an empty session of the same event (e.g. the default 3×3) takes the import over
       id = store.order.find((x) => store.sessions[x].event === imp.event && !store.sessions[x].solves.length && store.sessions[x].name === eventById(imp.event).name);
-      if (id) store.sessions[id].name = imp.name;
-      else { id = 's' + uid(); store.sessions[id] = { name: imp.name, event: imp.event, solves: [] }; if (imp.sub) store.sessions[id].sub = imp.sub; store.order.push(id); created++; }
+      if (id) { const s = store.sessions[id], old = s.name; undo.push(() => { s.name = old; }); s.name = imp.name; }
+      else { id = 's' + uid(); store.sessions[id] = { name: imp.name, event: imp.event, solves: [] }; if (imp.sub) store.sessions[id].sub = imp.sub; store.order.push(id); created++; const made = id; undo.push(() => { delete store.sessions[made]; store.order = store.order.filter((x) => x !== made); }); }
     }
-    const list = store.sessions[id].solves;
+    into.push(id);
+    const list = store.sessions[id].solves, before = list.slice();
+    undo.push(() => list.splice(0, list.length, ...before));
     const seen = new Set(list.map(dupKey));
     for (const s of imp.solves) {
       const k = dupKey(s);
@@ -369,7 +373,8 @@ export function mergeImport(sessions) {
     list.sort((a, b) => a.ts - b.ts);
   }
   const saved = save();
+  if (!saved) { while (undo.length) undo.pop()(); added = created = 0; }
   emit('sessions-changed');
   emit('solves-changed');
-  return { added, created, saved };
+  return { added, created, saved, into };
 }

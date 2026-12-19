@@ -4,7 +4,7 @@
 //   move: { m: "R" | "R'", p, dir, t (ms, performance clock, smoothed by the cube's own clock), q, state }
 
 import * as C from '../camera/cube/cube.js';
-import { SmartCube, NeedMac, pickCube, smartSupported } from '../camera/smart/ble.js';
+import { SmartCube, NeedMac, pickCube, smartSupported, bluetoothState, bluetoothText, helperCan, NoHelper } from '../camera/smart/ble.js';
 import { qmul, qconj, qnorm, ORI, nearestOri } from './quat.js';
 
 const listeners = {};
@@ -60,8 +60,8 @@ function onMove(m, tc, t, state) {
 }
 
 function setStatus(status, extra = {}) { Object.assign(cube, { status }, extra); emit('status', cube); }
-export const supported = smartSupported;
-export { NeedMac };
+export const supported = () => smartSupported() || helperCan();
+export { NeedMac, NoHelper, bluetoothState, bluetoothText, helperCan };
 export const connected = () => cube.status === 'on';
 
 /** Opens the browser's Bluetooth chooser (must come from a click). Throws NeedMac when the address has to be typed. */

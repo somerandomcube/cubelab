@@ -34,7 +34,7 @@ export async function pickWithHelper() {
     else if (step) {
       const s = step; step = null;
       if (m.ev === 'error') s.reject(new Error(m.msg));
-      else if (m.ev === 'busy') s.reject(new Error('another CubeLab tab has the cube. Disconnect it there first'));
+      else if (m.ev === 'busy') s.reject(new Error('another tab has the cube. Disconnect it there first'));
       else if (m.ev === 'none') s.reject(new DOMException('no cube heard', 'NotFoundError'));
       else s.resolve(m);
     }

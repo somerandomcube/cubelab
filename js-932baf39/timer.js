@@ -891,7 +891,7 @@ export function initTimer() {
   });
   $('#btnImportPaste').addEventListener('click', () => { $('#importText').hidden = false; $('#importPasteRow').hidden = false; $('#importText').focus(); });
   $('#btnImportGo').addEventListener('click', () => { if (doImport($('#importText').value)) { $('#importText').value = ''; $('#sessionDialog').close(); } });
-  initCstimer({ imported: renderSessions });
+  initCstimer({ imported: renderSessions, busy: () => tState !== 'idle' && tState !== 'stopped' });
 
   // typing mode
   els.typeForm.addEventListener('submit', (e) => {

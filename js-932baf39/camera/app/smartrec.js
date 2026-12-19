@@ -8,7 +8,7 @@ import { colourModelToJSON } from '../track/colour.js';
 import { Capture } from './capture.js';
 import { ClipRecorder, recordingSupported } from './recorder.js';
 import { loadCalibration } from './store.js';
-import { SmartCube, NeedMac, pickCube, smartSupported } from '../smart/ble.js';
+import { SmartCube, NeedMac, pickCube, smartSupported, bluetoothState, bluetoothText, helperCan, NoHelper } from '../smart/ble.js';
 import { SmartSession } from '../smart/session.js';
 
 const $ = (s) => document.querySelector(s);
@@ -30,7 +30,8 @@ export function initSmart(st) {
   const sm = { cube: null, device: null, session: null, rec: null, saved: 0, turns: 0, busy: false, packets: [], checks: [] };
   st.smart = sm;
   const say = (t) => { $('#smMsg').textContent = t; };
-  if (!smartSupported()) { say('This browser can’t connect to a Bluetooth cube here. Use Edge or Chrome (then run Setup there too: it is saved per browser).'); $('#btnSmConnect').disabled = true; }
+  if (!smartSupported() && !helperCan()) { say('This browser can’t connect to a Bluetooth cube here. Use Edge or Chrome (then run Setup there too: it is saved per browser).'); $('#btnSmConnect').disabled = true; }
+  else bluetoothState().then((s) => { if (s !== 'ok') say(bluetoothText(s)); });
 
   function show() {
     const c = sm.cube, on = !!(c && c.open), state = on && c.log.state, solved = !!state && C.isSolved(state);
@@ -67,7 +68,9 @@ export function initSmart(st) {
       $('#smMacRow').classList.add('hidden'); $('#smMac').value = ''; $('#smMoves').textContent = '';
       say('Connected. Turn a face: the same turn should appear below. If it says “not solved” with a solved cube in your hands, press “It is solved”.');
     } catch (e) {
-      if (e instanceof NeedMac) {
+      if (e instanceof NoHelper) say('The cube helper isn’t running on this PC. Start “Cube helper”, then press Connect again.');
+      else if ((await bluetoothState()) === 'off') say(bluetoothText('off'));
+      else if (e instanceof NeedMac) {
         $('#smMacRow').classList.remove('hidden');
         say(`The browser doesn’t show this cube’s Bluetooth address, and the cube’s data can’t be read without it. Open a new tab at ${/Edg\//.test(navigator.userAgent) ? 'edge' : 'chrome'}://bluetooth-internals → Devices → Start scan, find “${e.device}”, type its address here and press Connect again. Only needed once.`);
       } else if (e.name === 'NotFoundError') say('No cube chosen. If it isn’t in the list, turn a face to wake it and close any other app that is connected to it.');
