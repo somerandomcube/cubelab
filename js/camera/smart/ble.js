@@ -1,18 +1,27 @@
-// Bluetooth side of a GAN gen4 smart cube (Web Bluetooth: Edge, Chrome). Everything stays between the
+// Bluetooth side of a GAN gen4 smart cube (Web Bluetooth: Edge, Chrome; the cube helper elsewhere). Everything stays between the
 // cube and this page. Packet decoding and the move log are in gan4.js.
 
 import { SERVICE, CHR_COMMAND, CHR_STATE, COMMANDS, GanCrypt, MoveLog, cleanMac, macFitsName, parsePacket } from './gan4.js';
+import { pickWithHelper, helperCan, NoHelper } from './helper.js';
+
+export { helperCan, NoHelper };
 
 export const smartSupported = () => !!(globalThis.navigator && navigator.bluetooth && navigator.bluetooth.requestDevice);
 
-/** Why Connect can't work here, in words, or '' when it can. Opera 122 has the functions but answers
- *  "Web Bluetooth API globally disabled" to every site, which looks just like an empty cube list. */
-export async function bluetoothProblem() {
-  const elsewhere = 'Open CubeLab in Edge or Chrome, on a computer or an Android phone.';
-  if (!smartSupported()) return `This browser can’t use Bluetooth. ${elsewhere}`;
-  try { if (await navigator.bluetooth.getAvailability()) return ''; } catch { return ''; }
-  return /OPR\//.test(navigator.userAgent) ? `Opera blocks Bluetooth for all websites, so it can’t find any cube. ${elsewhere}`
-    : 'Bluetooth is off or missing on this device. Switch it on, then try again.';
+/** 'ok', 'off' (no Bluetooth on this device), or 'blocked': no Web Bluetooth here. Opera 122 has the functions
+ *  but answers "Web Bluetooth API globally disabled" to every site, which looks just like an empty cube list. */
+export async function bluetoothState() {
+  if (!smartSupported()) return 'blocked';
+  try { if (await navigator.bluetooth.getAvailability()) return 'ok'; } catch { return 'ok'; }
+  return /OPR\//.test(navigator.userAgent) ? 'blocked' : 'off';
+}
+const EDGE = 'Open CubeLab in Edge or Chrome';
+/** What to tell someone in that state ('' when all is well). */
+export function bluetoothText(state) {
+  if (state === 'off') return 'Bluetooth is off or missing on this device. Switch it on, then try again.';
+  if (state !== 'blocked') return '';
+  const who = /OPR\//.test(navigator.userAgent) ? 'Opera blocks Bluetooth for all websites.' : 'This browser can’t use Bluetooth.';
+  return helperCan() ? `${who} Start the cube helper on this PC, then press Connect. Or use Edge, which needs no helper.` : `${who} ${EDGE}, on a computer or an Android phone.`;
 }
 
 const macKey = (name) => 'cubelab.smart.mac.' + name;
@@ -23,7 +32,10 @@ const forgetMac = (name) => { try { localStorage.removeItem(macKey(name)); } cat
 // GAN cubes advertise their address in the manufacturer data of company ids 0x0001, 0x0101 … 0xFF01
 const GAN_COMPANIES = Array.from({ length: 256 }, (_, i) => (i << 8) | 1);
 
+let how = null; // remembered once known, so the browser's own list opens straight from the click
 export async function pickCube() {
+  if (how !== 'ok') how = await bluetoothState();
+  if (how === 'blocked' && helperCan()) return pickWithHelper();
   return navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'GAN' }], optionalServices: [SERVICE], optionalManufacturerData: GAN_COMPANIES });
 }
 
@@ -57,7 +69,7 @@ export class SmartCube {
 
   async connect(typedMac = null) {
     const { device } = this;
-    const mac = (typedMac && cleanMac(typedMac)) || loadMac(this.name) || await advertisedMac(device);
+    const mac = (typedMac && cleanMac(typedMac)) || device.mac || loadMac(this.name) || await advertisedMac(device);
     if (!mac) throw new NeedMac(this.name);
     this.crypt = new GanCrypt(mac);
     if (!this._bound) { this._bound = true; device.addEventListener('gattserverdisconnected', () => { this.open = false; this.h.closed && this.h.closed(); }); }
@@ -79,6 +91,8 @@ export class SmartCube {
     for (let i = 0; i < 40 && this.log.last === null && this.open; i++) await new Promise((r) => setTimeout(r, 100));
     if (this.log.last === null) { forgetMac(this.name); this.close(); throw new NeedMac(this.name); }
     saveMac(this.name, mac);
+    // a real GAN i4 leaves the first battery question unanswered, right behind the other two
+    for (const ms of [1500, 6000]) setTimeout(() => { if (this.open && this.battery == null) this.send(COMMANDS.battery()).catch(() => {}); }, ms);
     return this;
   }
 
