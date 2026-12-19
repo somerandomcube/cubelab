@@ -5,6 +5,16 @@ import { SERVICE, CHR_COMMAND, CHR_STATE, COMMANDS, GanCrypt, MoveLog, cleanMac,
 
 export const smartSupported = () => !!(globalThis.navigator && navigator.bluetooth && navigator.bluetooth.requestDevice);
 
+/** Why Connect can't work here, in words, or '' when it can. Opera 122 has the functions but answers
+ *  "Web Bluetooth API globally disabled" to every site, which looks just like an empty cube list. */
+export async function bluetoothProblem() {
+  const elsewhere = 'Open CubeLab in Edge or Chrome, on a computer or an Android phone.';
+  if (!smartSupported()) return `This browser can’t use Bluetooth. ${elsewhere}`;
+  try { if (await navigator.bluetooth.getAvailability()) return ''; } catch { return ''; }
+  return /OPR\//.test(navigator.userAgent) ? `Opera blocks Bluetooth for all websites, so it can’t find any cube. ${elsewhere}`
+    : 'Bluetooth is off or missing on this device. Switch it on, then try again.';
+}
+
 const macKey = (name) => 'cubelab.smart.mac.' + name;
 const loadMac = (name) => { try { return cleanMac(localStorage.getItem(macKey(name))); } catch { return null; } };
 const saveMac = (name, mac) => { try { localStorage.setItem(macKey(name), mac); } catch { /* ignore */ } };

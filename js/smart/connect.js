@@ -13,7 +13,7 @@ function build() {
   dlg.innerHTML = `<div class="sd-head"><h2>Bluetooth cube</h2><button type="button" class="icon-btn" data-x aria-label="Close">✕</button></div>
     <p class="bt-say" role="status"></p>
     <form class="bt-mac" hidden><input class="text-input" placeholder="AB:12:34:56:78:9A" aria-label="Cube address" autocomplete="off" spellcheck="false" /><button class="btn primary" type="submit">Connect</button></form>
-    <div class="bt-row"><button type="button" class="btn primary" data-go>Connect a GAN cube</button><button type="button" class="btn" data-virt>Use the virtual cube</button></div>
+    <div class="bt-row"><button type="button" class="btn primary" data-go>Connect a GAN cube</button><a class="btn primary" data-edge hidden>Open in Edge</a><button type="button" class="btn" data-virt>Use the virtual cube</button></div>
     <div class="bt-row bt-live" hidden><button type="button" class="btn" data-straight title="Hold it white on top, green facing you">Straighten gyro</button><button type="button" class="btn" data-solved>My cube is solved</button><button type="button" class="btn danger" data-off>Disconnect</button></div>
     <details class="bt-keys"><summary>Virtual cube keys</summary><div></div></details>`;
   document.body.append(dlg);
@@ -25,7 +25,8 @@ function build() {
       await (mac ? hub.retryWithMac(mac) : hub.connectReal());
       say('Connected. Hold the cube white on top, green facing you, and press Straighten gyro.'); $('.bt-mac').hidden = true;
     } catch (e) {
-      if (e instanceof hub.NeedMac) {
+      if (await blocked()) { /* said why */ }
+      else if (e instanceof hub.NeedMac) {
         $('.bt-mac').hidden = false; $('.bt-mac input').focus();
         say(`The browser hides this cube’s address, and its data can’t be read without it. Open ${browser()}://bluetooth-internals in a new tab, go to Devices, press Start scan, find “${e.device}” and type its address here. You only do this once.`);
       } else if (e.name === 'NotFoundError') say('No cube chosen. Turn a layer to wake the cube, then try again.');
@@ -48,15 +49,24 @@ function build() {
   hub.on('status', () => dlg.open && paint()); hub.on('battery', () => dlg.open && paint());
 }
 const say = (t) => { $('.bt-say').textContent = t; };
+// Says so when this browser can't reach a cube at all. Windows opens microsoft-edge: links in Edge.
+async function blocked() {
+  const why = await hub.bluetoothProblem(), edge = !!why && /Windows/.test(navigator.userAgent) && !/Edg\//.test(navigator.userAgent) && !/^Bluetooth is off/.test(why);
+  if (why) say(why + (edge ? ' Times are saved per browser: to take yours along, export them here and import the file there.' : ''));
+  $('[data-edge]').hidden = !edge; $('[data-edge]').href = 'microsoft-edge:' + location.href.split('#')[0];
+  if (edge) $('[data-go]').hidden = true;
+  return !!why;
+}
 function paint() {
   const on = hub.connected();
-  $('.bt-live').hidden = !on; $('[data-go]').hidden = on && hub.cube.kind === 'gan'; $('[data-virt]').hidden = on && hub.cube.kind === 'virtual';
+  $('.bt-live').hidden = !on; $('[data-go]').hidden = (on && hub.cube.kind === 'gan') || !$('[data-edge]').hidden; $('[data-virt]').hidden = on && hub.cube.kind === 'virtual';
   $('.bt-keys').hidden = hub.cube.kind !== 'virtual';
   $('[data-go]').disabled = !hub.supported();
   $('h2').textContent = on ? `${hub.cube.name}${hub.cube.battery != null ? ` · ${hub.cube.battery}%` : ''}` : 'Bluetooth cube';
 }
 export function openConnect() {
   if (!dlg) build();
-  say(hub.connected() ? '' : hub.supported() ? 'Turn a layer to wake the cube, then press Connect.' : 'This browser can’t use Bluetooth. Open CubeLab in Chrome or Edge on a computer or an Android phone. The virtual cube works anywhere.');
+  say(hub.connected() ? '' : hub.supported() ? 'Turn a layer to wake the cube, then press Connect.' : '');
   $('.bt-mac').hidden = true; paint(); dlg.showModal();
+  if (!hub.connected()) blocked();
 }
