@@ -14,9 +14,15 @@ const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const at = (sorted, q) => { if (!sorted.length) return null; const i = q * (sorted.length - 1), k = Math.floor(i); return sorted[k] + (i - k) * ((sorted[k + 1] ?? sorted[k]) - sorted[k]); };
 const asc = (a) => [...a].sort((x, y) => x - y);
 
-/** waiting in a stretch of the cube's turns: { wait, turn } in ms; t0 = when the stretch starts */
-export function waiting(turns, t0 = 0, end = null) {
-  let wait = 0, p = t0; for (const x of turns) { if (x.t - p > PAUSE) wait += x.t - p; p = Math.max(p, x.t); }
+/** how long one turn takes you while your turns flow (ms): the mean gap between turns, pauses left out */
+export function ownTurn(turns) {
+  const q = []; for (let i = 1; i < turns.length; i++) { const g = turns[i].t - turns[i - 1].t; if (g >= 0 && g <= PAUSE) q.push(g); }
+  return q.length >= 5 ? mean(q) : PAUSE;
+}
+/** waiting in a stretch of the cube's turns: { wait, turn } in ms; t0 = when the stretch starts. A pause ends with a turn, and that
+ *  turn takes its own time (one = ownTurn): counting the whole gap as waiting made 6 turns a second look like 13.6. */
+export function waiting(turns, t0 = 0, end = null, one = ownTurn(turns)) {
+  let wait = 0, p = t0; for (const x of turns) { if (x.t - p > PAUSE) wait += x.t - p - one; p = Math.max(p, x.t); }
   const all = Math.max(0, (end ?? p) - t0); if (end !== null && end - p > PAUSE) wait += end - p;
   return { wait, turn: Math.max(0, all - wait) };
 }
@@ -57,9 +63,9 @@ export function studyOf(solve) {
 }
 async function study(solve) {
   const a = await analysisOf(solve); if (!a || !a.method || !a.solved) return null;
-  const S = await loadSets(), turns = turnsOf(solve), w = waiting(turns, 0, a.total), steps = []; let t0 = 0;
+  const S = await loadSets(), turns = turnsOf(solve), one = ownTurn(turns), w = waiting(turns, 0, a.total, one), steps = []; let t0 = 0;
   for (let i = 0; i < a.steps.length; i++) {
-    const s = a.steps[i], raw = turns.slice(s.from, s.to), end = raw.length ? raw[raw.length - 1].t : t0, sw = waiting(raw, t0), x = { label: s.label, kind: s.kind, pair: s.pair, moves: s.moves, n: s.n, time: end - t0, recog: Math.min(s.recog, end - t0), wait: sw.wait, turn: sw.turn, at: t0, from: s.from, to: s.to, case: null };
+    const s = a.steps[i], raw = turns.slice(s.from, s.to), end = raw.length ? raw[raw.length - 1].t : t0, sw = waiting(raw, t0, null, one), x = { label: s.label, kind: s.kind, pair: s.pair, moves: s.moves, n: s.n, time: end - t0, recog: Math.min(s.recog, end - t0), wait: sw.wait, turn: sw.turn, at: t0, from: s.from, to: s.to, case: null };
     x.exec = Math.max(0, x.time - x.recog);
     if (s.kind === 'f2l' && s.before) { const c = pairCase(s.before, (a.steps[i + 1] || {}).before || a.end, S.f2l); if (c) { x.slot = c.slot; x.case = c.id; } } else x.case = llCase(s);
     const cs = x.case && S[x.case.split('/')[0]].byId.get(x.case);
@@ -70,7 +76,7 @@ async function study(solve) {
     }
     steps.push(x); t0 = end;
   }
-  return { id: solve.id, ts: solve.ts, scr: solve.scr, method: a.method, cross: a.cross, total: a.total, stm: a.stm, tps: a.tps, wait: w.wait, turn: w.turn, fluency: a.total ? w.turn / a.total : 0, turnTps: w.turn ? a.stm / (w.turn / 1000) : 0, steps };
+  return { id: solve.id, ts: solve.ts, scr: solve.scr, method: a.method, cross: a.cross, total: a.total, stm: a.stm, tps: a.tps, turnMs: one, wait: w.wait, turn: w.turn, fluency: a.total ? w.turn / a.total : 0, turnTps: w.turn ? a.stm / (w.turn / 1000) : 0, steps };
 }
 const asc2 = (a) => [...a].sort();
 /** many solves, a few at a time so the page stays responsive: onStep(done, all) */
@@ -99,14 +105,15 @@ export function parts(st) {
   return out;
 }
 
-/** Means over many solves of one method, and how good your best quarter is. */
+/** Means over many solves of one method, and how good your best quarter is. whole = turns a second over the whole solve, what cubers
+ *  call tps; tps = the same without the waiting, so that looking ahead and turning fast can be told apart. */
 export function summary(list) {
   if (!list.length) return null; const method = list[0].method, P = list.map(parts);
   const rows = ROWS[method].map(([key, name]) => ({ key, name, recog: mean(P.map((p) => p[key].recog)), exec: mean(P.map((p) => p[key].exec)), n: mean(P.map((p) => p[key].n)) })).map((r) => ({ ...r, time: r.recog + r.exec, tps: r.exec ? r.n / (r.exec / 1000) : 0 }));
   const total = mean(list.map((s) => s.total)), moves = mean(list.map((s) => s.stm)), wait = mean(list.map((s) => s.wait)), turn = total - wait, tps = turn ? moves / (turn / 1000) : 0;
   // what each skill is worth: that one number as good as in your best quarter of solves, the other two as they are
   const few = at(asc(list.map((s) => s.stm)), 0.25), quick = at(asc(list.map((s) => s.turnTps)), 0.75), calm = at(asc(list.map((s) => s.wait)), 0.25);
-  return { method, n: list.length, total, moves, wait, turn, tps, fluency: total ? turn / total : 0, rows,
+  return { method, n: list.length, total, moves, wait, turn, tps, whole: total ? moves / (total / 1000) : 0, fluency: total ? turn / total : 0, rows,
     pillars: { wait: { now: wait, good: calm, save: Math.max(0, wait - calm) }, tps: { now: tps, good: quick, save: quick ? Math.max(0, turn - (moves / quick) * 1000) : 0 }, moves: { now: moves, good: few, save: Math.max(0, ((moves - few) / (tps || 1)) * 1000) } } };
 }
 
@@ -158,7 +165,7 @@ export function tips(st, usual = null, cross = null) {
   const keyFor = (s) => (s.kind === 'f2l' ? `f${s.pair[0]}` : s.kind), title = (s) => (s.kind === 'f2l' ? `pair ${s.pair.replace('+', ' and ')}` : s.kind === 'auf' ? 'the last U turn' : s.label.replace(/ \(.*| — .*/g, ''));
   for (const s of st.steps) {
     if (s.recog > PAUSE) { const ref = base ? base[keyFor(s)] : null, save = ref === null || ref === undefined ? s.recog * 0.5 : s.recog - ref; if (save > 300) out.push({ save, text: `${sec(s.recog)} s before ${title(s)}${ref !== null && ref !== undefined ? `, usually ${sec(ref)}` : ''}`, id: s.case || null }); }
-    const inner = s.wait - (s.recog > PAUSE ? s.recog : 0); if (inner > 600 && s.kind !== 'fb' && s.kind !== 'sb') out.push({ save: inner * 0.6, text: `${sec(inner)} s of pauses during ${title(s)}`, id: s.case || null });
+    const inner = s.wait - (s.recog > PAUSE ? s.recog - st.turnMs : 0); if (inner > 600 && s.kind !== 'fb' && s.kind !== 'sb') out.push({ save: inner * 0.6, text: `${sec(inner)} s of pauses during ${title(s)}`, id: s.case || null });
     if (s.case && s.over >= 3 && s.kind !== 'cmll') out.push({ save: s.over * turnMs, text: `${title(s)[0].toUpperCase()}${title(s).slice(1)} took ${s.n} turns, ${s.n - s.over} is possible`, id: s.case, alg: s.short });
   }
   const c = st.steps[0]; if (cross && c && c.kind === 'cross' && /^cross/.test(c.label) && c.n - cross.n >= 3) out.push({ save: (c.n - cross.n) * turnMs, text: `Cross took ${c.n} turns, ${cross.n} is possible`, alg: cross.alg });

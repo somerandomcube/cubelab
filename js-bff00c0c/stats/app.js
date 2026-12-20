@@ -51,7 +51,7 @@ async function studied(id) {
 }
 
 // ---------------------------------------------------------------- insights
-const PILLARS = { wait: ['Looking ahead', 'of a solve is spent turning'], tps: ['Turning speed', 'turns a second while you’re turning'], moves: ['Moves', 'turns in a solve'] };
+const PILLARS = { wait: ['Looking ahead', 'of a solve is spent turning'], tps: ['Turning speed', 'turns a second over the whole solve'], moves: ['Moves', 'turns in a solve'] };
 const HEAD = { wait: (u) => `Waiting costs you the most: ${sec(u.wait, 1)} s of a ${sec(u.total, 1)} s solve`, tps: () => 'Turning faster would help you the most', moves: () => 'Fewer turns would help you the most' };
 async function insights(id) {
   const d = await studied(id); if (d === undefined) return; if (!d) { $('view').innerHTML = NONE; return; }
@@ -59,15 +59,15 @@ async function insights(id) {
     $('view').innerHTML = `<div class="st-none"><h2>${d.list.length} solve${d.list.length === 1 ? '' : 's'} read so far</h2><p>Insights start after 5 finished solves with your Bluetooth cube${d.left ? `. ${d.left} couldn’t be read as CFOP, Roux or ZZ` : ''}.</p></div>`; return;
   }
   const u = summary(d.list), P = u.pillars, top = Object.entries(P).sort((a, b) => b[1].save - a[1].save)[0][0];
-  const val = { wait: `${Math.round(u.fluency * 100)}%`, tps: u.tps.toFixed(1), moves: u.moves.toFixed(0) };
-  const good = { wait: `waiting ${sec(P.wait.good, 1)} s instead of ${sec(P.wait.now, 1)}`, tps: `${P.tps.good.toFixed(1)} turns a second`, moves: `${P.moves.good.toFixed(0)} turns` };
+  const val = { wait: `${Math.round(u.fluency * 100)}%`, tps: u.whole.toFixed(1), moves: u.moves.toFixed(0) };
+  const best = 'In your best quarter of solves: ', good = { wait: `${best}waiting ${sec(P.wait.good, 1)} s instead of ${sec(P.wait.now, 1)}. Doing that`, tps: `With the waiting left out it’s ${u.tps.toFixed(1)}, and ${P.tps.good.toFixed(1)} in your best quarter of solves. Turning that fast`, moves: `${best}${P.moves.good.toFixed(0)} turns. Doing that` };
   $('view').innerHTML = `<section class="st-top"><h1>${HEAD[top](u)}</h1><p>${METHODS[d.method]} · average ${sec(u.total)} over ${u.n} recorded solves</p></section>
-    <section class="st-tiles">${['wait', 'tps', 'moves'].map((k) => `<div class="${k === top ? 'top' : ''}"><h3>${PILLARS[k][0]}</h3><b>${val[k]}</b><span>${PILLARS[k][1]}</span><p>In your best quarter of solves: ${good[k]}. Doing that every time saves <strong>${sec(P[k].save)} s</strong>.</p></div>`).join('')}</section>
+    <section class="st-tiles">${['wait', 'tps', 'moves'].map((k) => `<div class="${k === top ? 'top' : ''}"><h3>${PILLARS[k][0]}</h3><b>${val[k]}</b><span>${PILLARS[k][1]}</span><p>${good[k]} every time saves <strong>${sec(P[k].save)} s</strong>.</p></div>`).join('')}</section>
     <section><h2>Where the time goes</h2><div class="st-key"><span><i class="w"></i>waiting before the step</span><span><i class="t"></i>turning</span></div><div class="st-rows">${stepRows(u)}</div></section>
     <section id="goal"></section>
     <section id="next"><h2>Practise next</h2><p class="hint">Working it out…</p></section>
     <section><h2>Over time</h2><div class="st-charts" id="charts"></div></section>
-    <p class="st-foot">Waiting is any gap of more than ${sec(PAUSE)} s between two turns. A step’s waiting here is the pause before its first turn. Everything is compared with your own solves, not with other people.${d.left ? ` ${d.left} of ${d.left + d.all.length} solves couldn’t be read and are left out.` : ''}</p>`;
+    <p class="st-foot">Waiting is any gap of more than ${sec(PAUSE)} s between two turns, minus the time one turn takes you. A step’s waiting here is the pause before its first turn. Everything is compared with your own solves, not with other people.${d.left ? ` ${d.left} of ${d.left + d.all.length} solves couldn’t be read and are left out.` : ''}</p>`;
   goal(d.list, u); trends(d.list); await next(d, id);
 }
 function stepRows(u) {
@@ -110,7 +110,7 @@ function trends(list) {
   if (list.length < 10) { $('charts').innerHTML = '<p class="hint">The charts start after 10 solves.</p>'; return; }
   const N = Math.min(25, Math.max(5, Math.floor(list.length / 4))), roll = (f) => list.map((_, i) => (i + 1 < N ? null : mean(list.slice(i + 1 - N, i + 1).map(f)))).slice(N - 1);
   const when = (i) => `${new Date(list[i].ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, solve ${i + 1}`;
-  const C = [['Time', (s) => s.total / 1000, (v) => `${v.toFixed(2)} s`, (v) => v.toFixed(1)], ['Waiting', (s) => s.wait / 1000, (v) => `${v.toFixed(2)} s`, (v) => v.toFixed(1)], ['Turns a second', (s) => s.turnTps, (v) => v.toFixed(1), (v) => v.toFixed(1)], ['Turns', (s) => s.stm, (v) => v.toFixed(1), (v) => v.toFixed(0)]];
+  const C = [['Time', (s) => s.total / 1000, (v) => `${v.toFixed(2)} s`, (v) => v.toFixed(1)], ['Waiting', (s) => s.wait / 1000, (v) => `${v.toFixed(2)} s`, (v) => v.toFixed(1)], ['Turns a second', (s) => s.tps, (v) => v.toFixed(1), (v) => v.toFixed(1)], ['Turns', (s) => s.stm, (v) => v.toFixed(1), (v) => v.toFixed(0)]];
   $('charts').innerHTML = C.map(([n]) => `<div><h3>${n}</h3><div></div></div>`).join('') + `<p class="hint">Each point is the mean of ${N} solves.</p>`;
   [...$('charts').querySelectorAll('h3 + div')].forEach((el, k) => lineChart(el, { series: [{ name: C[k][0], values: roll(C[k][1]), color: 'var(--accent)' }], xName: (i) => when(i + N - 1), fmt: C[k][2], tickFmt: C[k][3], height: 150, label: C[k][0], trim: false }));
 }

@@ -3,14 +3,18 @@
 // something (a wide R or an L with a rotation), from which side you start, or which listed alg you use.
 
 import * as C from '../camera/cube/cube.js';
-import { ORI } from '../smart/quat.js';
+import { ORI, turnOri } from '../smart/quat.js';
 import { reported } from '../smart/human.js';
 
 const AX = { U: 0, D: 0, R: 1, L: 1, F: 2, B: 2 }, AUF = ['', 'U', 'U2', "U'"], q = (m) => (m.length > 1 ? 3 : 1);
-const FRONTS = ['', 'y', "y'", 'y2'].map((a) => ORI.findIndex((o) => o.alg === a)), ID = Uint8Array.from({ length: 54 }, (_, i) => i);
+const SIDE = ['', 'y', "y'", 'y2'], FRONTS = SIDE.map((a) => ORI.findIndex((o) => o.alg === a)), ID = Uint8Array.from({ length: 54 }, (_, i) => i);
 const turn = (s, m) => C.apply(s, m[0], m.length > 1 ? -1 : 1), through = (s, g) => { const o = new Uint8Array(54); for (let i = 0; i < 54; i++) o[i] = s[g[i]]; return o; };
 /** the U turn (0–3 quarter turns) that solves it, or -1 */
 export const finish = (s) => { for (let b = 0; b < 4; b++) if (C.isSolved(b ? C.apply(s, 'U', b) : s)) return b; return -1; };
+
+const INV = ['', "'", '2', ''], inHand = (f, hold) => 'URFDLB'[ORI[hold].p2u['URFDLB'.indexOf(f)]]; // a side of the cube → what you call it, holding it like that
+/** the rotation that brings yellow back on top, if an alg leaves it somewhere else */
+const upright = (hold) => (ORI[hold].u2p[0] === 0 ? '' : ['x', "x'", 'x2', 'z', "z'"].find((r) => ORI[turnOri(hold, r)].u2p[0] === 0) + ' ');
 
 /** quarter turns in a row → faces turned: R R is one, and so is each half of a slice */
 export function countMoves(turns) { let n = 0, was = null, same = 0; for (const t of turns) { const m = t.m || t; if (m === was && same < 2) same++; else { n++; was = m; same = 1; } } return n; }
@@ -30,12 +34,13 @@ function shape(alg) {
   while (list.length && /^[Uy]/.test(list[0].text)) list.shift(); // they only set the angle, which is worked out below
   const units = []; let pre = '';
   for (const x of list) { if (C.isRotation(x.move.face)) { pre += x.text + ' '; continue; } units.push({ text: pre + x.text, rot: pre, b: x.b }); pre = ''; }
-  const sides = FRONTS.map((ori) => { let o = ori, i = -1; const t = units.map(() => []); for (const x of list) { const r = reported([x.move], o); o = r.end; if (C.isRotation(x.move.face)) continue; t[++i] = r.turns.map((y) => y.m); } return t; });
+  // holds: how the cube lies in your hands at each turn, before and after the rotation written in front of it
+  const holds = [], sides = FRONTS.map((ori) => { let o = ori, i = -1, was = FRONTS[0]; const t = units.map(() => []), h = []; for (const x of list) { const r = reported([x.move], o); if (C.isRotation(x.move.face)) { o = r.end; continue; } h.push({ was, now: o }); o = was = r.end; t[++i] = r.turns.map((y) => y.m); } h.push({ was, now: was }); holds.push(h); return t; });
   // and the U turns at the end: stop where one U turn would finish it
   let s = C.solved(); for (const m of sides[0].flat().reverse()) s = turn(s, m.length > 1 ? m[0] : m + "'");
   let n = 0; while (n < units.length && finish(s) < 0) for (const m of sides[0][n++]) s = turn(s, m);
   units.length = n; for (const t of sides) t.length = n;
-  const out = { units: triggers(units), sides, gather: sides.map((t) => t.flat().reduce(turn, ID)) }; shapes.set(alg, out); return out;
+  const out = { units: triggers(units), sides, holds, gather: sides.map((t) => t.flat().reduce(turn, ID)) }; shapes.set(alg, out); return out;
 }
 
 // ---------------------------------------------------------------- triggers: the pieces your hands already know
@@ -58,7 +63,8 @@ function triggers(units) {
 /**
  * Every way these algs solve this state: from each of the four sides, with the U turns it needs.
  * The first one is for the first alg, held as you are, with the shortest U turns.
- * → [{ alg, front, units: [{ text, trig, need }], path: [state after 0, 1, 2 … units], turns }]  trig 0 = the U turn before, -1 = after
+ * What it says can be done as it stands from green in front: an alg from another side starts with its y.
+ * → [{ alg, front, units: [{ text, trig, need, hold }], path: [state after 0, 1, 2 … units], turns }]  trig 0 = the U turn before, -1 = after
  */
 export function waysFor(state, algs) {
   const out = [];
@@ -66,7 +72,7 @@ export function waysFor(state, algs) {
     let sh; try { sh = shape(alg); } catch { return; }
     for (let f = 0; f < 4; f++) for (let a = 0; a < 4; a++) {
       const s0 = a ? C.apply(state, 'U', a) : state, b = finish(through(s0, sh.gather[f])); if (b < 0) continue;
-      const u = []; if (a) u.push({ text: AUF[a], trig: 0, t: a === 3 ? ["U'"] : Array(a).fill('U') }); sh.units.forEach((x, i) => u.push({ ...x, t: sh.sides[f][i] })); if (b) u.push({ text: AUF[b], trig: -1, t: b === 3 ? ["U'"] : Array(b).fill('U') });
+      const u = []; const h = sh.holds[f], end = h[sh.units.length].was, up = upright(end); if (a) u.push({ text: AUF[a], trig: 0, hold: { was: FRONTS[0], now: FRONTS[0] }, t: a === 3 ? ["U'"] : Array(a).fill('U') }); sh.units.forEach((x, i) => u.push({ ...x, text: (f && !i ? SIDE[f] + ' ' : '') + x.text, hold: h[i], t: sh.sides[f][i] })); if (b) u.push({ text: up + AUF[b], trig: -1, hold: { was: end, now: up ? turnOri(end, up.trim()) : end }, t: b === 3 ? ["U'"] : Array(b).fill('U') });
       const path = [state]; for (const x of u) { path.push(x.t.reduce(turn, path[path.length - 1])); x.ax = AX[x.t[0][0]]; x.need = {}; for (const m of x.t) x.need[m[0]] = ((x.need[m[0]] || 0) + q(m)) % 4; }
       const turns = u.flatMap((x) => x.t); out.push({ alg, rank, front: f, units: u, path, turns, moves: countMoves(turns), cost: rank * 100 + (f ? 10 + f : 0) + [0, 1, 2, 1][a] + [0, 1, 2, 1][b] });
     }
@@ -74,19 +80,36 @@ export function waysFor(state, algs) {
   return out.sort((x, y) => x.cost - y.cost);
 }
 
-/** Where you are in those ways, turn by turn. */
+/**
+ * Where you are in those ways, turn by turn. again(state) gives the ways from another state: as long as you have
+ * only turned the top, nothing is wrong, the U turn you still need is just another one.
+ */
 export class Follow {
-  constructor(ways) { this.all = ways.map((way) => ({ way, at: 0, off: [], ok: true })); this.cur = this.all[0]; this.lost = false; }
-  move(m, state) {
+  constructor(ways, again = null) { this.again = again; this.top = this.pre = 0; this.lost = false; this._from(ways); }
+  _from(ways, like = null) { this.all = ways.map((way) => ({ way, at: 0, off: [], ok: true })); this.cur = (like && this.all.find((x) => x.way.alg === like.alg && x.way.front === like.front)) || this.all[0]; }
+  /** shown: the alg is on the screen. Then that one stays, until you have clearly started another one you know */
+  move(m, state, shown = false) {
+    if (this.top !== null) this.top = m[0] === 'U' ? (this.top + q(m)) % 4 : null;
     for (const x of this.all) step(x, m, state);
-    if (!this.cur.ok) { const r = this.all.filter((x) => x.ok).sort((a, b) => b.at - a.at || a.way.cost - b.way.cost)[0] || this.all.reduce((a, b) => (b.off.length < a.off.length || (b.off.length === a.off.length && b.at > a.at) ? b : a), this.cur); this.lost = !r.ok; this.cur = r; } else this.lost = false;
+    this.lost = false; if (this.cur.ok) { if (!this.cur.at && !this.cur.off.length) this.top = this.pre; return this.cur; }
+    if (this.top !== null && this.again) { this.pre = this.top; this._from(this.again(state), this.cur.way); return this.cur; }
+    const r = this.all.filter((x) => x.ok).sort((a, b) => b.at - a.at || a.way.cost - b.way.cost)[0];
+    if (r && (!shown || this.cur.off.length > 2)) { this.cur = r; return r; }
+    this.lost = true; if (!shown) this.cur = this.all.reduce((a, b) => (b.off.length < a.off.length || (b.off.length === a.off.length && b.at > a.at) ? b : a), this.cur);
     return this.cur;
   }
   get way() { return this.cur.way; } get at() { return this.cur.at; }
   /** in the middle of a half turn or a slice */
   get half() { return this.cur.ok && this.cur.off.length > 0; }
-  /** the turns that undo what went wrong */
-  undo() { return this.cur.off.slice().reverse().flatMap((g) => Object.entries(g.t).map(([f, a]) => f + ['', "'", '2', ''][a])); }
+  _undo(name = (f) => f) { return this.cur.off.slice().reverse().flatMap((g) => Object.entries(g.t).map(([f, a]) => name(f) + INV[a])); }
+  /** the turns that undo what went wrong, as you hold the cube there */
+  undo() {
+    const { way, at, off } = this.cur, u = way.units[Math.min(at, way.units.length - 1)], { was, now } = u.hold; let hold = now;
+    if (was !== now && off.length) { const f = Object.keys(off[0].t)[0], want = u.text.split(' ').pop()[0]; if (inHand(f, now) !== want && inHand(f, was) === want) hold = was; } // you forgot to rotate
+    return this._undo((f) => inHand(f, hold));
+  }
+  /** all the way back to the start, yellow on top and green in front */
+  back() { return [...this._undo(), ...this.cur.way.units.slice(0, this.cur.at).reverse().flatMap((u) => Object.entries(u.need).map(([f, a]) => f + INV[a])), ...(this.pre ? ['U' + INV[this.pre]] : [])]; }
 }
 function step(x, m, state) {
   const { path, units } = x.way;

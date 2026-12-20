@@ -2,7 +2,7 @@
 // the daily scramble, match rules and the sync merge. The solves are built from known algs (dev/sim-solves.js).
 import { test, assert, eq } from './harness.js';
 import { makeSolve, rng } from '/dev/sim-solves.js';
-import { studyOf, summary, goalSplits, caseStats, worthDrilling, tips } from '../../smart/study.js';
+import { studyOf, summary, goalSplits, caseStats, worthDrilling, tips, waiting, ownTurn } from '../../smart/study.js';
 import { loadSet } from '../../algs/data.js';
 
 async function tally(method, n, opts = {}) {
@@ -18,6 +18,11 @@ test('study: CFOP solves are read as CFOP with every case and alg', async () => 
 test('study: PLLs are named whatever colour the cross was', async () => { for (const holdAlg of ['', 'z2', 'x', "x'", 'z', "z'"]) { const t = await tally('cfop', 8, { holdAlg }); eq(t.right, t.cases, `hold ${holdAlg}`); } });
 test('study: ZZ and Roux solves are told apart from CFOP', async () => {
   const z = await tally('zz', 40), r = await tally('roux', 40); assert(z.method >= 39, `ZZ ${z.method} of 40`); eq(r.method, 40); eq(r.right, r.cases);
+});
+test('study: a turn at the end of a pause still takes its own time', () => {
+  // 10 turns, one every 100 ms, with a pause of half a second in front of the 6th: 1.4 s, of which 0.4 s is waiting and not 0.5
+  let t = 0; const turns = Array.from({ length: 10 }, (_, i) => ({ m: 'R', t: (t += i === 0 ? 0 : i === 5 ? 500 : 100) }));
+  eq(ownTurn(turns), 100); eq(waiting(turns, 0, t), { wait: 400, turn: 900 });
 });
 test('study: a case done as ZBLL is named', async () => { const t = await tally('cfop', 12, { zbll: true }); assert(t.right >= t.cases - 1, `${t.right} of ${t.cases}`); });
 test('study: goal splits add up to the goal, and a slow case rises to the top', async () => {

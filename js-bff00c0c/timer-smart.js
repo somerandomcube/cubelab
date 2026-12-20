@@ -128,25 +128,28 @@ async function paint() {
 async function awake(on) { try { if (on && !lock && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); else if (!on && lock) { await lock.release(); lock = null; } } catch { lock = null; } }
 
 // ---------------------------------------------------------------- the split line under the time
-let stripFor = null;
+let stripFor = null, stripAs = '';
+const asShown = (s) => `${s.pen === 'dnf'} ${s.bt ? s.bt.m.length : 0} ${s.ms}`;
 function hideStrip() { stripFor = null; const el = $('#solveStrip'); el.hidden = true; el.innerHTML = ''; }
 async function showStrip(solve) {
-  stripFor = solve.id; const el = $('#solveStrip');
+  const as = stripAs = asShown(solve); stripFor = solve.id; const el = $('#solveStrip'), gone = () => stripFor !== solve.id || stripAs !== as;
   let html = '';
   if (smart.blind) { const { blindLine } = await import('./smart/bldcheck.js'); html = await blindLine(solve).catch((e) => { console.error(e); return ''; }); } else {
     const a = solve.pen === 'dnf' ? null : await analysisOf(solve);
-    if (a) html = stripHtml(a);
+    html = a && a.steps.length ? stripHtml(a) : solve.pen === 'dnf' ? '' : `<div class="st-sum">${solve.bt ? 'No step times: this solve couldn’t be read' : 'No step times: some turns of this solve got lost'}</div>`;
   }
-  if (stripFor !== solve.id || !html) return;
-  el.innerHTML = html; el.hidden = false;
+  if (gone()) return;
+  el.innerHTML = html; el.hidden = !html; if (!html) return;
   el.onclick = (e) => { if (e.target.closest('a')) return; const i = x.solves().findIndex((s) => s.id === solve.id); if (i >= 0) document.querySelector(`#solvesList .cs-row[data-i="${i}"] .t`)?.click(); };
   if (smart.blind || solve.pen === 'dnf' || !x.opts.tips) return;
   const { tipsOf, tipHtml } = await import('./smart/report.js'), t = await tipsOf(solve, x.solves(), 1).catch((e) => { console.error(e); return null; });
-  if (t && t.list.length && stripFor === solve.id) el.insertAdjacentHTML('beforeend', `<div class="st-tip"><b>Biggest loss</b> ${tipHtml(t.list[0])}</div>`);
+  if (t && t.list.length && !gone()) el.insertAdjacentHTML('beforeend', `<div class="st-tip"><b>Biggest loss</b> ${tipHtml(t.list[0])}</div>`);
 }
+/** the solve under the time was corrected, deleted, or you went to another session */
+function checkStrip() { if (!stripFor) return; const s = x.solves().find((o) => o.id === stripFor); if (!s) hideStrip(); else if (asShown(s) !== stripAs) showStrip(s); }
 function stripHtml(a) {
   const groups = []; for (const s of a.steps) { const k = s.kind === 'auf' ? (groups.at(-1) || {}).k : s.kind, last = groups.at(-1); if (last && last.k === k) last.ms += s.time; else groups.push({ k, name: { f2l: 'F2L', lse: 'LSE', fb: '1st block', sb: '2nd block' }[k] || shortLabel(s.label), ms: s.time }); }
-  return `<div class="st-bar">${groups.map((g) => `<span class="k-${g.k}" style="flex:${Math.max(0.06, g.ms / a.total)}"><b>${esc(g.name)}</b> ${(g.ms / 1000).toFixed(2)}</span>`).join('')}</div><div class="st-sum">${a.stm} turns · ${a.tps.toFixed(1)} tps · ${(a.pause / 1000).toFixed(2)} s waiting</div>`;
+  return `<div class="st-bar">${groups.map((g) => `<span class="k-${g.k}" style="flex:${Math.max(6, Math.round(100 * g.ms / a.total))}"><b>${esc(g.name)}</b> ${(g.ms / 1000).toFixed(2)}</span>`).join('')}</div><div class="st-sum">${a.stm} turns · ${a.tps.toFixed(1)} tps · ${(a.pause / 1000).toFixed(2)} s between steps</div>`;
 }
 
 // ---------------------------------------------------------------- in the solve window
@@ -161,6 +164,7 @@ export function initSmart(ctx) {
   x = ctx; x.els.fix = $('#scrFix');
   guide = new Guide(onGuide);
   hub.on('move', onMove);
+  for (const e of ['solves-changed', 'session-changed']) document.addEventListener(e, checkStrip);
   hub.on('gyro', (q) => view && view.orient(q));
   // the cube's state changed without turns we know: turns were lost for good, or you said it is solved
   hub.on('state', (s) => {

@@ -27,7 +27,7 @@ export function bluetoothText(state) {
 
 const macKey = (name) => 'cubelab.smart.mac.' + name;
 const loadMac = (name) => { try { return cleanMac(localStorage.getItem(macKey(name))); } catch { return null; } };
-const saveMac = (name, mac) => { try { localStorage.setItem(macKey(name), mac); } catch { /* ignore */ } };
+const saveMac = (name, mac) => { try { if (loadMac(name) !== mac) localStorage.setItem(macKey(name), mac); } catch { /* ignore */ } };
 const forgetMac = (name) => { try { localStorage.removeItem(macKey(name)); } catch { /* ignore */ } };
 
 // GAN cubes advertise their address in the manufacturer data of company ids 0x0001, 0x0101 … 0xFF01
@@ -61,6 +61,9 @@ async function advertisedMac(device, timeoutMs = 4000) {
   } finally { ctl.abort(); }
 }
 
+/** What you typed as an address. The first four pairs are enough: the cube's name holds the last two. */
+const typedAddress = (text, name) => { const end = /_([0-9A-F]{4})$/i.exec(name || ''); return cleanMac(text) || (end && cleanMac(String(text).replace(/[^0-9a-f]/gi, '') + end[1])); };
+
 /** Thrown when the address has to be typed in. */
 export class NeedMac extends Error { constructor(name) { super('address needed'); this.device = name; } }
 
@@ -71,9 +74,12 @@ export class SmartCube {
   constructor(device, handlers) { this.device = device; this.h = handlers; this.log = new MoveLog(); this.name = device.name || 'GAN cube'; this.bad = 0; this.good = 0; }
 
   async connect(typedMac = null) {
-    const { device } = this;
-    const mac = (typedMac && cleanMac(typedMac)) || device.mac || loadMac(this.name) || await advertisedMac(device);
+    const { device } = this, typed = typedMac && typedAddress(typedMac, this.name), old = loadMac(this.name);
+    if (typedMac && !typed) throw new NeedMac(this.name);
+    const mac = typed || device.mac || old || await advertisedMac(device);
     if (!mac) throw new NeedMac(this.name);
+    // kept from the start: a connection that fails for another reason must not cost you typing it again
+    if (typed) saveMac(this.name, typed);
     this.crypt = new GanCrypt(mac);
     if (!this._bound) { this._bound = true; device.addEventListener('gattserverdisconnected', () => { this.open = false; this.h.closed && this.h.closed(); }); }
     clearInterval(this._timer);
@@ -92,10 +98,21 @@ export class SmartCube {
     await this.send(COMMANDS.hardware());
     await this.send(COMMANDS.facelets());
     await this.send(COMMANDS.battery());
-    // a wrong address decrypts to noise: the first state never arrives
-    for (let i = 0; i < 40 && this.log.last === null && this.open; i++) await new Promise((r) => setTimeout(r, 100));
-    if (this.log.last === null) { forgetMac(this.name); this.close(); throw new NeedMac(this.name); }
+    // a wrong address turns everything into noise (about 1 packet in 16 still looks like one of ours).
+    // No state is no proof: on a phone the first answer is sometimes late or lost, so ask again
+    const noise = (n) => this.bad >= n && this.bad > 4 * this.good;
+    for (let i = 1; i <= 80 && this.log.last === null && this.open && !noise(10); i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      if (i % 10 === 0 && this.log.last === null && this.open) this.send(COMMANDS.facelets()).catch(() => {});
+    }
+    if (this.log.last === null) {
+      const wrong = noise(3); this.close();
+      if (!wrong) throw new Error('the cube didn’t answer. Turn a layer and connect again.');
+      if (typed) { if (old && old !== typed) saveMac(this.name, old); else forgetMac(this.name); }
+      throw new NeedMac(this.name);
+    }
     saveMac(this.name, mac);
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // so the browser doesn't clear it when space runs low
     // a real GAN i4 leaves the first battery question unanswered, right behind the other two
     this._timer = setInterval(() => (this.open ? this._chase(performance.now()) : clearInterval(this._timer)), 100);
     for (const ms of [1500, 6000]) setTimeout(() => { if (this.open && this.battery == null) this.send(COMMANDS.battery()).catch(() => {}); }, ms);

@@ -30,11 +30,12 @@ function build() {
       await (mac ? hub.retryWithMac(mac) : hub.connectReal());
       say('Connected. Hold the cube white on top, green facing you, and press Straighten gyro.'); $('.bt-mac').hidden = true;
     } catch (e) {
+      if (!(e instanceof hub.NeedMac)) $('.bt-mac').hidden = true;
       if (e instanceof hub.NoHelper) say('The cube helper isn’t running on this PC. Start “Cube helper”, then press Connect again. Or use Edge, which needs no helper.');
       else if ((await hub.bluetoothState()) === 'off') say(hub.bluetoothText('off'));
       else if (e instanceof hub.NeedMac) {
         $('.bt-mac').hidden = false; $('.bt-mac input').focus();
-        say(`The browser hides this cube’s address, and its data can’t be read without it. Open ${browser()}://bluetooth-internals in a new tab, go to Devices, press Start scan, find “${e.device}” and type its address here. You only do this once.`);
+        say(`The browser hides this cube’s address, and its data can’t be read without it. Open ${browser()}://bluetooth-internals in a new tab, go to Devices, press Start scan, find “${e.device}” and type its address here (the first four pairs are enough). You only do this once.`);
       } else if (e.name === 'NotFoundError') say('No cube chosen. Turn a layer to wake the cube, then try again.');
       else say(`That didn’t work: ${e.message}`);
     }

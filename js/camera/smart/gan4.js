@@ -128,8 +128,8 @@ function turnsIn(b, o) {
   for (; o + 2 < b.length - 2; o += 2 + b[o + 1]) {   // the last two bytes are a checksum
     if (b[o] === 0x02 && b[o + 1] === 4) { if (moves.length) solved = moves[moves.length - 1].serial; else early = true; continue; }
     if (b[o] !== 0x01 || b[o + 1] !== 7 || o + 9 > b.length) break;
-    const face = [2, 32, 8, 1, 16, 4].indexOf(b[o + 8] & 0x3f), dir = b[o + 8] >> 6, serial = b[o + 6] | (b[o + 7] << 8);
-    if (early) { solved = (serial - 1) & M16; early = false; }
+    const face = [2, 32, 8, 1, 16, 4].indexOf(b[o + 8] & 0x3f), dir = b[o + 8] >> 6, serial = b[o + 6];   // (the next byte is always 0)
+    if (early) { solved = (serial - 1) & M8; early = false; }
     if (face < 0 || dir > 1) continue;                 // unreadable: its number goes missing, so it is asked for again
     moves.push({ serial, tc: (b[o + 2] | (b[o + 3] << 8) | (b[o + 4] << 16) | (b[o + 5] << 24)) >>> 0, m: 'URFDLB'[face] + (dir ? "'" : '') });
   }
@@ -157,7 +157,7 @@ export function parsePacket(b) {
     ep.push(66 - sum(ep)); eo.push(sum(eo) % 2);
     const perm = (a, n) => a.length === n && new Set(a).size === n && a.every((x) => x >= 0 && x < n);
     if (!perm(cp, 8) || !perm(ep, 12) || co.some((x) => x > 2)) return null;
-    return { type: 'state', serial: b[2] | (b[3] << 8), state: cubiesToState(cp, co, ep, eo) };
+    return { type: 'state', serial: b[2], state: cubiesToState(cp, co, ep, eo) };
   }
   if (type === 0xec) {
     const q = (o) => { const v = (b[o] << 8) | b[o + 1]; return (v & 0x8000 ? -1 : 1) * (v & 0x7fff) / 0x7fff; };
@@ -171,9 +171,11 @@ export function parsePacket(b) {
 }
 
 // ---------- ordered move log ----------
-const M16 = 0xffff;
-/** a − b for wrapping 16-bit serials, signed */
-const dist = (a, b) => { const d = (a - b) & M16; return d > 0x7fff ? d - 0x10000 : d; };
+// The cube numbers its turns 0 to 255 and then starts again at 0 (a real i4, seen 2026-12-20: 1478 turns, the high byte never
+// used). Read as a 16-bit number, every 256th turn looked 255 turns old and was thrown away, and with it the solve's recording.
+const M8 = 0xff;
+/** a − b for wrapping serials, signed */
+const dist = (a, b) => { const d = (a - b) & M8; return d > 0x7f ? d - 0x100 : d; };
 const QUARTERS = [...'URFDLB'].flatMap((f) => [[f, f, 1], [f + "'", f, -1]]);
 
 /** n quarter turns that lead from state a to state b (n up to 6), or null. Searched from both ends. */
@@ -220,7 +222,7 @@ export class MoveLog {
   _release(t) {
     const out = [];
     for (;;) {
-      const s = (this.last + 1) & M16, mv = this.wait.get(s);
+      const s = (this.last + 1) & M8, mv = this.wait.get(s);
       if (!mv) break;
       this.wait.delete(s); this.last = s;
       this.state = C.applyAlg(this.state, mv.m);
@@ -253,7 +255,7 @@ export class MoveLog {
     if (this.last === null) return null;
     let head = null;
     for (const s of this.wait.keys()) if (head === null || dist(s, head) < 0) head = s;
-    if (head === null && this.known && dist(this.known.serial, this.last) > 0) head = (this.known.serial + 1) & M16;
+    if (head === null && this.known && dist(this.known.serial, this.last) > 0) head = (this.known.serial + 1) & M8;
     return head === null ? null : { serial: head & 0xff, count: dist(head, this.last) };
   }
 
@@ -277,7 +279,7 @@ export class MoveLog {
       if (!want) return { moves: [], want: null };
       for (const h of p.moves) {
         const d = (h.serial8 - (this.last & 0xff)) & 0xff;        // how far past the last released move
-        const s = (this.last + d) & M16;
+        const s = (this.last + d) & M8;
         if (d > 0 && d < want.count && !this.wait.has(s)) { this.wait.set(s, { m: h.m, tc: null, tl: null }); this.asked = -Infinity; }
       }
     } else return { moves: [], want: null };
@@ -306,13 +308,13 @@ export class MoveLog {
     const n = this.known ? dist(this.known.serial, this.last) : 0, limit = TRIES[this.answers];
     if (n <= 0 || this.tries < Math.min(3, limit) || t - this.asked < ASK_AGAIN) return null;
     // one gap, then turns we do have: which turns fill it?
-    let gap = 0; while (gap < n && !this.wait.has((this.last + 1 + gap) & M16)) gap++;
+    let gap = 0; while (gap < n && !this.wait.has((this.last + 1 + gap) & M8)) gap++;
     let end = this.known.state, whole = true;
-    for (let k = n; k > gap; k--) { const w = this.wait.get((this.last + k) & M16); if (!w) { whole = false; break; } end = C.apply(end, w.m[0], w.m.length > 1 ? 1 : -1); }
+    for (let k = n; k > gap; k--) { const w = this.wait.get((this.last + k) & M8); if (!w) { whole = false; break; } end = C.apply(end, w.m[0], w.m.length > 1 ? 1 : -1); }
     const key = `${this.last} ${n} ${gap}`, found = whole && this.failed !== key && bridge(this.state, end, gap);
     if (whole && !found) this.failed = key;
     if (!found && this.tries < limit) return null;
-    if (found) { found.forEach((m, i) => this.wait.set((this.last + 1 + i) & M16, { m, tc: null, tl: null })); this.worked += found.length; return { moves: this._release(t), jumped: 0 }; }
+    if (found) { found.forEach((m, i) => this.wait.set((this.last + 1 + i) & M8, { m, tc: null, tl: null })); this.worked += found.length; return { moves: this._release(t), jumped: 0 }; }
     for (const s of this.wait.keys()) if (dist(s, this.known.serial) <= 0) this.wait.delete(s);
     this.last = this.known.serial; this.state = this.known.state; this.known = null; this.jumps++; this.tries = 0; this.asked = -Infinity; this.sure = true; this.doubt = false; this.tc = null; this.tLast = t;
     return { moves: this._release(t), jumped: n };

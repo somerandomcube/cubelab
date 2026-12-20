@@ -73,8 +73,8 @@ function historyPacket(all, req) {
 }
 test('smart: dropped move packets are recovered from the cube\'s history, in order, at every position', () => {
   const alg = "R U R' U' R' F R R U' R' U' R U R' F'".split(' ');
-  for (const first of [0, 250, 65530]) for (let gap = 1; gap <= 5; gap++) for (let at = 0; at + gap <= alg.length; at++) {
-    const all = alg.map((m, i) => ({ m, tc: 1000 + i * 100, serial: (first + 1 + i) & 0xffff }));
+  for (const first of [0, 100, 250]) for (let gap = 1; gap <= 5; gap++) for (let at = 0; at + gap <= alg.length; at++) {
+    const all = alg.map((m, i) => ({ m, tc: 1000 + i * 100, serial: (first + 1 + i) & 0xff }));
     const end = C.applyAlg(C.solved(), alg.join(' '));
     const log = new MoveLog(), got = [];
     log.push({ type: 'state', serial: first, state: C.solved() }, 0);
@@ -125,9 +125,9 @@ const movePacket = (ms, solvedAt = -1) => { const b = new Uint8Array(20); let o 
 function lossy({ seed, loss, history = true, first = 0, turns = 60, stateLoss = loss, reply = 70 }) {
   const r = rng(seed), alg = randomAlg(turns, r), all = []; let t = 500, state = C.solved();
   const log = new MoveLog(), got = [], later = []; let lastAt = 0, jumped = 0, asked = 0, agree = null;
-  alg.forEach((m, i) => { t += 60 + r() * 140 + (r() < 0.06 ? 900 : 0); all.push({ m, at: Math.round(t), tc: Math.round(t) + 4000, serial: (first + 1 + i) & 0xffff }); });
+  alg.forEach((m, i) => { t += 60 + r() * 140 + (r() < 0.06 ? 900 : 0); all.push({ m, at: Math.round(t), tc: Math.round(t) + 4000, serial: (first + 1 + i) & 0xff }); });
   const end = C.applyAlg(C.solved(), alg.join(' ')), T = all[all.length - 1].at, at = (time) => all.filter((m) => m.at <= time);
-  const stateNow = (time) => ({ type: 'state', serial: (first + at(time).length) & 0xffff, state: C.applyAlg(C.solved(), at(time).map((m) => m.m).join(' ')) });
+  const stateNow = (time) => ({ type: 'state', serial: (first + at(time).length) & 0xff, state: C.applyAlg(C.solved(), at(time).map((m) => m.m).join(' ')) });
   const take = (x, time) => { if (!x) return; got.push(...x.moves.map((m) => ({ ...m, seen: time }))); if (x.jumped) jumped += x.jumped; };
   log.push({ type: 'state', serial: first, state: C.solved() }, 0);
   let k = 0;
@@ -145,7 +145,7 @@ function lossy({ seed, loss, history = true, first = 0, turns = 60, stateLoss = 
 test('smart: over a bad connection every turn still arrives, in order, with a sensible time', () => {
   const late = []; let guessed = 0, gone = 0, off = [];
   for (let seed = 1; seed <= 120; seed++) {
-    const loss = [0, 0.05, 0.15, 0.3][seed % 4], first = [0, 240, 65500][seed % 3], x = lossy({ seed, loss, first });
+    const loss = [0, 0.05, 0.15, 0.3][seed % 4], first = [0, 240, 120][seed % 3], x = lossy({ seed, loss, first });
     assert(C.equal(x.log.state, x.end), `seed ${seed} loss ${loss}: wrong state`); eq(x.log.mismatches, 0); late.push(x.agree);
     if (loss === 0.3 && x.jumped) { gone++; continue; }   // hardly a connection at all: there the state is what counts
     if (x.log.worked) { assert(loss > 0.1 && C.equal(C.applyAlg(C.solved(), x.got.map((m) => m.m).join(' ')), x.end), `seed ${seed}: worked out wrong`); continue; }   // the same state another way
@@ -170,10 +170,19 @@ test('smart: a cube that never answers about its history: turns are worked out f
 });
 
 test('smart: the cube starts counting again (after a reset): turns keep coming', () => {
-  const log = new MoveLog(); log.push({ type: 'state', serial: 900, state: C.applyAlg(C.solved(), 'R U') }, 0);
+  const log = new MoveLog(); log.push({ type: 'state', serial: 90, state: C.applyAlg(C.solved(), 'R U') }, 0);
   for (const t of [1000, 2000]) log.push({ type: 'state', serial: 0, state: C.solved() }, t);
   const r = log.push({ type: 'moves', moves: [{ m: 'F', tc: 5, serial: 1 }] }, 2500);
   eq(r.moves.map((m) => m.m), ['F']); assert(C.equal(log.state, C.applyAlg(C.solved(), 'F')));
+});
+
+test('smart: the cube counts its turns to 255 and then from 0: none is taken for an old one', () => {
+  // what a real i4 sent on 2026-12-20, 12:17:20, around the restart
+  const hex = (s) => Uint8Array.from(s.match(/../g), (x) => parseInt(x, 16)), log = new MoveLog(), got = [];
+  log.push({ type: 'state', serial: 254, state: C.solved() }, 0);
+  ['0107c17c1700ff00410000000000000000007538', '0107607d1700000060000000000000000000721b', '0107b87d1700010004000000000000000000f348', '0107527e17000200420000000000000000004d3c'].forEach((p, i) => { const r = log.push(parsePacket(hex(p)), 100 * i); got.push(...r.moves.map((m) => m.m)); eq(r.want, null); });
+  eq(got.length, 4); eq(log.last, 2); assert(C.equal(log.state, C.applyAlg(C.solved(), got.join(' '))));
+  for (let i = 0; i < 600; i++) eq(log.push({ type: 'moves', moves: [{ m: 'R', tc: i, serial: (3 + i) % 256 }] }, 1000 + i).moves.length, 1, `turn ${i}`);
 });
 
 test('smart: one late old state does not undo anything', () => {
@@ -183,16 +192,16 @@ test('smart: one late old state does not undo anything', () => {
 });
 
 test('smart: packets with two events: two turns, a turn and "solved now", "solved now" and a turn', () => {
-  const a = { m: 'R', tc: 70000, serial: 300 }, b = { m: "L'", tc: 70020, serial: 301 };
-  let p = parsePacket(movePacket([a, b])); eq(p.moves.map((m) => [m.m, m.serial, m.tc]), [['R', 300, 70000], ["L'", 301, 70020]]); eq(p.solved, null);
-  p = parsePacket(movePacket([a], 300)); eq([p.moves.length, p.solved], [1, 300]);
-  const x = new Uint8Array(20); x.set([2, 4, 1, 2, 3, 4]); x.set(movePacket([b]).slice(0, 9), 6); p = parsePacket(x); eq([p.moves.map((m) => m.m), p.solved], [["L'"], 300]);
+  const a = { m: 'R', tc: 70000, serial: 255 }, b = { m: "L'", tc: 70020, serial: 0 };
+  let p = parsePacket(movePacket([a, b])); eq(p.moves.map((m) => [m.m, m.serial, m.tc]), [['R', 255, 70000], ["L'", 0, 70020]]); eq(p.solved, null);
+  p = parsePacket(movePacket([a], 255)); eq([p.moves.length, p.solved], [1, 255]);
+  const x = new Uint8Array(20); x.set([2, 4, 1, 2, 3, 4]); x.set(movePacket([b]).slice(0, 9), 6); p = parsePacket(x); eq([p.moves.map((m) => m.m), p.solved], [["L'"], 255]);
   eq(parsePacket(new Uint8Array(20)), null);
 });
 
 test('smart: the cube says "solved" and we disagree: its state is asked for at once', () => {
-  const log = new MoveLog(); log.push({ type: 'state', serial: 299, state: C.applyAlg(C.solved(), 'U') }, 0);
-  log.push(parsePacket(movePacket([{ m: 'R', tc: 70000, serial: 300 }], 300)), 1000); eq(log.due(1000), { state: true });
+  const log = new MoveLog(); log.push({ type: 'state', serial: 199, state: C.applyAlg(C.solved(), 'U') }, 0);
+  log.push(parsePacket(movePacket([{ m: 'R', tc: 70000, serial: 200 }], 200)), 1000); eq(log.due(1000), { state: true });
 });
 
 test('smart: turns between two states', () => {

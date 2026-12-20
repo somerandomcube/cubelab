@@ -35,7 +35,7 @@ export async function mountReport(el, solve, { lead = '', blind = false, others 
   el.querySelector('[data-copy]')?.addEventListener('click', () => { navigator.clipboard.writeText(`${solve.scr}\n\n${a.alg}`); toast('Copied'); });
   if (steps && solve.pen !== 'dnf') tipsOf(solve, others, 4).then((t) => {
     const box = el.querySelector('.sd-tips'); if (dead || !box || !t) return; const f = Math.round(t.study.fluency * 100);
-    box.innerHTML = `<p>You were turning for <b>${f}%</b> of this solve${t.usual ? ` (usually ${Math.round(t.usual.fluency * 100)}%)` : ''}, at <b>${t.study.turnTps.toFixed(1)}</b> turns a second while you did.</p>${t.list.length ? `<h3>What cost time</h3><ul>${t.list.map((x) => `<li>${tipHtml(x)}</li>`).join('')}</ul>` : '<p>Nothing stands out: every step was about as quick as usual.</p>'}`; box.hidden = false;
+    box.innerHTML = `<p>You were turning for <b>${f}%</b> of this solve${t.usual ? ` (usually ${Math.round(t.usual.fluency * 100)}%)` : ''} and waiting for the rest. <b>${t.study.tps.toFixed(1)}</b> turns a second over the whole solve, ${t.study.turnTps.toFixed(1)} with the waiting left out.</p>${t.list.length ? `<h3>What cost time</h3><ul>${t.list.map((x) => `<li>${tipHtml(x)}</li>`).join('')}</ul>` : '<p>Nothing stands out: every step was about as quick as usual.</p>'}`; box.hidden = false;
   }).catch((e) => console.error(e));
   return { destroy() { dead = true; if (replay) replay.destroy(); replay = null; } };
 }
