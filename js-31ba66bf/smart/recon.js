@@ -8,6 +8,7 @@ import { findRoux, findZZ, cmllAt } from './methods.js';
 import { toLLFrame, loadCaseTables, llKeys, homeColours } from '../camera/recon/cases.js';
 import { humanMoves, joinHalves, writeHuman, reported } from './human.js';
 import { ORI, nearestOri } from './quat.js';
+import { packGyro, unpackGyro } from './gyro.js';
 
 // "R120u95…": letter (lower case = anticlockwise) + ms since the previous turn
 export const packTurns = (turns) => { let p = 0; return turns.map((x) => { const t = Math.max(p, Math.round(x.t)), d = t - p; p = t; return (x.m.length > 1 ? x.m[0].toLowerCase() : x.m[0]) + d; }).join(''); };
@@ -26,6 +27,10 @@ export function unpackHold(s, turns) {
   let k = -1;
   return turns.map((x, i) => { while (k + 1 < marks.length && marks[k + 1][1] <= i) k++; return k >= 0 ? { ...x, q: ORI[marks[k][0]].q } : x; });
 }
+
+/** What is kept with a solve: m = the turns, h = how it was held, g = the same from moment to moment (gyro, see gyro.js) */
+export function packSolve(turns, gyro = []) { const g = packGyro(gyro); return { m: packTurns(turns), h: packHold(turns), ...(g ? { g } : {}) }; }
+export const gyroOf = (solve) => unpackGyro(solve.bt && solve.bt.g);
 
 /** The scrambled state with centres home: rotations and wide turns in the scramble are allowed. */
 export const scrambledState = (scramble) => C.normalizeOrientation(C.applyAlg(C.solved(), scramble));

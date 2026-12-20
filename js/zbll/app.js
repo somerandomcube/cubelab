@@ -137,12 +137,13 @@ async function connect(mac = null) {
   try { await connectReal(mac ?? (known ? '' : null)); $('mac').hidden = true; } // '' = the same cube again, without the browser's list
   catch (e) {
     const state = await bluetoothState();
+    if (!(e instanceof NeedMac)) $('mac').hidden = true;
     if (e instanceof NoHelper) say(bluetoothText('blocked'), true);
     else if (state === 'off') say(bluetoothText('off'), true);
     else if (e instanceof NeedMac) {
       $('mac').hidden = false; $('macIn').focus(); known = false;
-      say(mac ? 'That address didn’t work. Check it and try again.' : 'This browser hides the cube’s address, and its turns can’t be read without it. Type it once and this device remembers it.', !!mac);
-      $('macHow').innerHTML = `To find it: open <code>${browser()}://bluetooth-internals</code> in a new tab, go to Devices, start a scan and look for the GAN cube.`;
+      say(mac ? 'That address didn’t work. Check it and try again.' : 'This browser hides the cube’s address, and its turns can’t be read without it. Type it once and this browser remembers it.', !!mac);
+      $('macHow').innerHTML = `To find it: open <code>${browser()}://bluetooth-internals</code> in a new tab, go to Devices, start a scan and look for ${String(e.device).replace(/[<&]/g, '')}. The first four pairs are enough.`;
     } else if (e.name === 'NotFoundError') say('No cube chosen. Turn a layer to wake the cube, then try again.', true);
     else if (known) { known = false; $('go').textContent = 'Connect your cube'; say('Couldn’t reach it. Turn a layer, then pick the cube from the list.', true); }
     else say(`That didn’t work: ${e.message}`, true);
