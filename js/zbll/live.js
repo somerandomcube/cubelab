@@ -5,11 +5,7 @@
 import * as C from '../camera/cube/cube.js';
 import { scrambleTo } from '../smart/solve.js';
 import { createPlayer } from '../vendor.js';
-
-// The cube names its sides by centre colour (U = white). Held yellow on top, green in front, that side is down.
-const HELD = { U: 'D', D: 'U', R: 'L', L: 'R', F: 'F', B: 'B' };
-/** a turn as the cube reports it ↔ the same turn as you see it with yellow on top */
-export const held = (m) => HELD[m[0]] + m.slice(1);
+import { held } from './frame.js';
 
 const LONG = 40; // after this many turns the picture starts over from the state, so it never gets slow
 

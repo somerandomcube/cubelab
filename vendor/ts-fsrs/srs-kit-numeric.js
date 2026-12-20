@@ -1,0 +1,8 @@
+/**
+ * Bundled by jsDelivr using Rollup v4.68.6 and esbuild v0.28.2.
+ * Original file: /npm/@open-spaced-repetition/srs-kit@1.0.1/dist/esm/chrono/numeric/index.js
+ *
+ * Do NOT use SRI with dynamically generated files! More information: https://www.jsdelivr.com/using-sri-with-dynamic-files
+ */
+function o(e){return Number.isFinite(e)}Object.freeze(Object.create(null));function c(e){return{"~standard":{version:1,vendor:"@open-spaced-repetition/srs-kit",validate:e},parse(r){const s=e(r);if(s.issues)throw new m(s.issues);return s.value},safeParse(r){const s=e(r);return s.issues?{success:!1,issues:s.issues}:{success:!0,data:s.value}}}}var m=class n extends Error{issues;constructor(r){super(r.map(s=>s.message).join(`
+`)),this.name="SRSSchemaError",this.issues=r,Error?.captureStackTrace?.(this,n)}};const t=c(e=>o(e)?{value:e}:{issues:[{message:"Expected finite number"}]});function a(e){return c(e)}function i(e){return typeof e=="function"?a(e):e}function h(e){return{schema:{time:e.schema.time,...e.schema.config?{config:e.schema.config}:{},...e.schema.card?{card:e.schema.card}:{},...e.schema.revlog?{revlog:e.schema.revlog}:{}},normalize:i(e.normalize),defaultValue:e.defaultValue??{},create:e.create}}const u=a(e=>{const r=t["~standard"].validate(e.time);return r.issues?r:{value:{previous:0,current:r.value}}}),l=h({schema:{time:t},normalize:u,create(){return{now:f,difference:S,add:p}}}),f=()=>0,S=(e,r)=>r-e,p=(e,r)=>e+r;export{l as numericChrono,u as numericTimeNormalizer};

@@ -1,0 +1,25 @@
+/* Match page: two players, one scramble. */
+.mt-main { max-width: 1180px; margin: 0 auto; padding: 22px 20px 40px; width: 100%; } .mt-main h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; } .mt-lead { color: var(--muted); margin: 4px 0 18px; }
+.mt-rules { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; margin-bottom: 18px; } .mt-rules label { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13.5px; } .mt-save { cursor: pointer; }
+.mt-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; } .mt-modes .card { display: grid; gap: 12px; padding: 18px 20px; } .mt-modes h2 { margin: 0; font-size: 17px; } .mt-modes label { display: grid; gap: 5px; font-size: 13px; color: var(--muted); } .mt-modes .hint { margin: 0; } .mt-modes .btn { justify-self: start; }
+.mt-join { display: flex; gap: 8px; } .mt-join input { flex: 1; min-width: 0; font: 600 16px var(--mono); letter-spacing: .12em; text-transform: uppercase; } .mt-err { color: var(--amber); margin: 0; font-size: 13.5px; } .mt-err:empty { display: none; }
+
+.mt-main [hidden]:not(.mt-pen) { display: none !important; }
+.mt-bar { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13.5px; } #mtScr { text-align: center; margin: 14px auto; max-width: 900px; min-height: 1.5em; } #mtScr[hidden] { display: none; }
+.mt-wait { text-align: center; padding: 6vh 0 4vh; } .mt-wait[hidden] { display: none; } .mt-wait > b { display: block; font: 700 clamp(44px, 9vw, 84px)/1.1 var(--mono); letter-spacing: .1em; margin: 6px 0 10px .1em; } .mt-wait p { margin: 6px 0; color: var(--muted); }
+.mt-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .mt-two.off { opacity: .45; }
+.mt-p { background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius); padding: 14px 18px; min-height: min(46vh, 420px); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; user-select: none; -webkit-user-select: none; touch-action: manipulation; min-width: 0; }
+.mt-p header { display: flex; justify-content: space-between; align-items: baseline; width: 100%; gap: 12px; } .mt-p .nm { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mt-p .pts { font: 700 34px/1 var(--mono); }
+.mt-p footer { margin-top: auto; display: flex; justify-content: space-between; align-items: center; width: 100%; color: var(--muted); font-size: 13px; min-height: 30px; gap: 10px; }
+.mt-own { display: none; } .mt-p.cubed .mt-own { display: block; text-align: center; } .mt-cube { width: 100%; height: min(26vh, 240px); display: block; } .mt-cube[hidden] { display: none; }
+.mt-time { font: 700 clamp(46px, 8.5vw, 104px)/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.03em; margin: auto 0 0; } .mt-time.old { color: var(--faint); } .mt-p[data-st="holding"] .mt-time { color: var(--amber); } .mt-p[data-st="ready"] .mt-time { color: var(--good); } .mt-p[data-st="running"] { border-color: var(--accent); }
+.mt-say { color: var(--muted); font-size: 14px; min-height: 21px; } .mt-pen { display: flex; gap: 6px; } .mt-pen[hidden] { visibility: hidden; display: flex; } .mt-pen .on { border-color: var(--accent); color: var(--accent2); }
+.mt-end { text-align: center; padding: 22px 0 6px; } .mt-end[hidden] { display: none; } .mt-end h2 { margin: 0 0 10px; font-size: 26px; }
+.mt-table { margin: 18px auto 0; border-collapse: collapse; font-variant-numeric: tabular-nums; } .mt-table th { color: var(--muted); font-weight: 500; font-size: 12.5px; padding: 2px 18px; } .mt-table td { padding: 5px 18px; border-top: 1px solid var(--line); color: var(--muted); } .mt-table th:first-child, .mt-table td:first-child { text-align: right; } .mt-table .n { color: var(--faint); font-size: 12px; text-align: center; } .mt-table .won { color: var(--text); font-weight: 600; }
+
+/* phones: online you are on top; on one phone the players sit opposite each other */
+@media (max-width: 700px) {
+  .mt-main { padding: 12px 10px 24px; } .mt-two { grid-template-columns: 1fr; gap: 10px; } .mt-p { min-height: 34vh; padding: 10px 14px; } .mt-time { font-size: 17vw; } .mt-cube { height: 20vh; }
+  .playing .mt-two.local .mt-p[data-p="1"] { order: -1; transform: rotate(180deg); } .playing .mt-two.local .mt-own { display: block; text-align: center; font-size: 13px; } .playing .mt-two.local .mt-p { min-height: 40vh; }
+  .playing:has(.mt-two.local) #mtScr { display: none; }
+}
