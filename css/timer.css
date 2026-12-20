@@ -111,11 +111,13 @@ svg.line { fill: none !important; stroke: currentColor; stroke-width: 2; stroke-
 .cube-on .cst-zone { --dig: min(19vh, 12.5vw); }
 .cube-on .cst[data-size="l"] .cst-zone { --dig: min(24vh, 15vw); }
 .solve-strip { margin-top: 12px; width: min(620px, 84vw); cursor: pointer; } .solve-strip[hidden] { display: none; }
-.st-bar { display: flex; gap: 2px; border-radius: 7px; overflow: hidden; font: 500 13px var(--font); font-variant-numeric: tabular-nums; }
-.st-bar span { padding: 5px 8px; white-space: nowrap; overflow: hidden; background: var(--panel-2); min-width: 0; }
+.st-bar { display: flex; flex-wrap: wrap; gap: 2px; border-radius: 7px; overflow: hidden; font: 500 13px var(--font); font-variant-numeric: tabular-nums; }
+/* widths follow the times, but never less than the text: a fast cross was cut off */
+.st-bar span { padding: 5px 8px; white-space: nowrap; background: var(--panel-2); min-width: max-content; }
 .st-bar b { font-weight: 600; color: var(--muted); }
 .st-sum { text-align: center; color: var(--muted); font-size: 13px; margin-top: 5px; }
 .st-bar span { border-bottom: 3px solid var(--k, var(--faint)); }
+@media (max-width: 760px) { .st-bar { font-size: 12px; } .st-bar span { padding: 4px 5px; } }
 
 /* ---------- tools ---------- */
 .cst-tools { position: absolute; right: 0; bottom: 0; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 6px; z-index: 3; max-width: calc(100% - var(--side)); }

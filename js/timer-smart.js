@@ -146,7 +146,7 @@ async function showStrip(solve) {
 }
 function stripHtml(a) {
   const groups = []; for (const s of a.steps) { const k = s.kind === 'auf' ? (groups.at(-1) || {}).k : s.kind, last = groups.at(-1); if (last && last.k === k) last.ms += s.time; else groups.push({ k, name: { f2l: 'F2L', lse: 'LSE', fb: '1st block', sb: '2nd block' }[k] || shortLabel(s.label), ms: s.time }); }
-  return `<div class="st-bar">${groups.map((g) => `<span class="k-${g.k}" style="flex:${Math.max(0.06, g.ms / a.total)}"><b>${esc(g.name)}</b> ${(g.ms / 1000).toFixed(2)}</span>`).join('')}</div><div class="st-sum">${a.stm} turns · ${a.tps.toFixed(1)} tps · ${(a.pause / 1000).toFixed(2)} s waiting</div>`;
+  return `<div class="st-bar">${groups.map((g) => `<span class="k-${g.k}" style="flex:${Math.max(6, Math.round(100 * g.ms / a.total))}"><b>${esc(g.name)}</b> ${(g.ms / 1000).toFixed(2)}</span>`).join('')}</div><div class="st-sum">${a.stm} turns · ${a.tps.toFixed(1)} tps · ${(a.pause / 1000).toFixed(2)} s waiting</div>`;
 }
 
 // ---------------------------------------------------------------- in the solve window
