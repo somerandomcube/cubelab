@@ -5,10 +5,10 @@ import * as C from './camera/cube/cube.js';
 import * as hub from './smart/hub.js';
 import { openConnect } from './smart/connect.js';
 import { Guide, followHtml, fixHtml } from './smart/guide.js';
-import { packTurns, packHold, analysisOf } from './smart/recon.js';
+import { packSolve, analysisOf } from './smart/recon.js';
 import { missedTurns, oneAway } from './smart/missed.js';
 import { shortLabel } from './smart/steptable.js';
-import { toast } from './state.js';
+import { toast, roomy } from './state.js';
 
 const CUBE3 = new Set(['333', '333oh', '333bf']);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,6 +17,7 @@ let x = null, view = null, guide = null, turns = [], closing = null, lock = null
 let trail = [];        // every turn since the cube was last solved, scramble included
 let holes = false;     // turns of this solve got lost for good
 let said = false, idle = 0;
+const recorded = (turns, t0) => packSolve(turns, roomy() ? hub.gyroBetween(t0, t0 + turns[turns.length - 1].t) : []);
 
 const usable = () => !!x && hub.connected() && CUBE3.has(x.event());
 
@@ -38,7 +39,7 @@ export const smart = {
     clearTimeout(idle);
     if (!usable() || !turns.length) return;
     const pen = solve.pen, solved = C.isSolved(hub.cube.state), miss = solved || smart.blind ? null : whatItMissed();
-    const keep = () => { if (!holes) solve.bt = { m: packTurns(turns), h: packHold(turns) }; };
+    const keep = () => { if (!holes) solve.bt = recorded(turns, x.timer.t0()); };
     if (miss) { // you stopped the clock, and the cube is solved if it missed a turn: believe you
       for (const g of miss) if (g.at !== null) putBack(g);
       if (smart.turnStarts()) solve.ms = Math.round(turns[turns.length - 1].t);
@@ -94,7 +95,7 @@ function onMove(e) {
   }
   if (closing && performance.now() < closing.until && e.t <= closing.at + 60) {
     closing.turns.push({ m: e.m, t: Math.max(closing.turns[closing.turns.length - 1].t, e.t - closing.t0), q: e.q });
-    if (C.isSolved(e.state)) { x.patch(closing.id, { pen: closing.pen, ...(holes ? {} : { bt: { m: packTurns(closing.turns), h: packHold(closing.turns) } }) }); closing = null; toast('Solved: the last turns came in late'); }
+    if (C.isSolved(e.state)) { x.patch(closing.id, { pen: closing.pen, ...(holes ? {} : { bt: recorded(closing.turns, closing.t0) }) }); closing = null; toast('Solved: the last turns came in late'); }
   }
   if (smart.ready && smart.turnStarts() && !smart.blind && t.canStart()) { t.start(e.t); turns.push({ m: e.m, t: 0, q: e.q }); return; }
   if (guide) guide.move(e.m, e.state);

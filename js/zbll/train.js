@@ -86,7 +86,7 @@ export class Trainer {
   _again(note) { this.note = note; this.retry = false; this.failed = this.hinted = false; this.saved = null; this._setup(); }
   _guided(g) { this.g = g; if (g.ready && (this.phase === 'setup' || this.phase === 'back')) { this._arm(this.state, this.at ?? performance.now()); return; } this.change(); }
   _arm(state, t) {
-    this.phase = 'look'; this.start = state; this.ways = waysFor(state, ranked(this.cs)); this.follow = new Follow(this.ways); this.turns = []; this.readyAt = t; this.shown = 0; this.wrong = null;
+    const list = ranked(this.cs); this.phase = 'look'; this.start = state; this.ways = waysFor(state, list); this.follow = new Follow(this.ways, (s) => waysFor(s, list)); this.turns = []; this.readyAt = t; this.shown = 0; this.wrong = null;
     this.note = ''; if (this.retry || this.item.kind === 'repeat' || this.item.kind === 'mix') this.timer = setTimeout(() => { if (this.phase === 'look') this.hint(); }, this.times.start); const nx = this.queue[0]; this.guide.prepare(['show', 'repeat'].includes(this.item.kind) || !nx ? this.item.id : nx.id); this.change();
   }
   // ---------------------------------------------------------------- the cube
@@ -95,7 +95,8 @@ export class Trainer {
     this.state = state; this.at = t;
     if (this.phase === 'setup' || this.phase === 'back') { this.guide.move(m, state); return; }
     if (this.phase !== 'look' && this.phase !== 'run') return;
-    clearTimeout(this.timer); this.turns.push({ m, t }); this.phase = 'run'; const was = this.follow.way; this.follow.move(m, state); if (this.follow.way !== was && this.shown) this._reach();
+    clearTimeout(this.timer); this.turns.push({ m, t }); this.phase = 'run'; const f = this.follow, was = f.way, pre = f.pre; f.move(m, state, this.shown > 0 || this.item.kind === 'show');
+    if (this.shown && f.way !== was) { if (f.pre !== pre) this.shown += (f.way.units[0].trig === 0) - (was.units[0].trig === 0); else this._reach(); }
     if (C.isSolved(state)) { this._done(); return; }
     if (this.turns.length === 4 && same(this.turns)) { this.turns = []; this.phase = 'look'; this.hint(); return; } // the same side four times: "help"
     if (this.item.kind !== 'show' && this.follow.lost && countMoves(this.turns) > Math.max(this.ways[0].moves, this.follow.way.moves) + SPARE) { this._fail('Too many turns.'); return; }
@@ -116,7 +117,7 @@ export class Trainer {
   /** show the trigger you're at, and one more each time after that */
   hint() {
     if (this.phase !== 'look' && this.phase !== 'run') return; if (this.item.kind === 'show') return; clearTimeout(this.timer);
-    this.hinted = true; if (this.item.kind === 'try') { this.item.kind = 'show'; if (this.follow.lost) this._fail(''); else this.change(); return; }
+    this.hinted = true; if (this.item.kind === 'try') { this.item.kind = 'show'; if (this.follow.lost || this.follow.way.rank || this.follow.way.front) this._fail(''); else this.change(); return; } // the lesson is your own alg, from green in front
     if (this.follow.lost) { this._fail('That went somewhere else.'); return; }
     const u = this.follow.way.units, next = u.findIndex((x, i) => i >= Math.max(this.follow.at, this.shown)); if (next < 0) return;
     let to = next; while (to < u.length && u[to].trig === u[next].trig) to++; if (u[next].trig === 0) { const t = u[to] && u[to].trig; while (to < u.length && u[to].trig === t) to++; } // a U turn alone says little
@@ -127,8 +128,7 @@ export class Trainer {
   // ---------------------------------------------------------------- how it went
   _fail(note) {
     clearTimeout(this.timer); const k = this.item.kind; this.failed = true; this.note = note; if (k === 'try') this.item.kind = 'show'; else if (k !== 'show' && !this.retry) this._record();
-    this.retry = k !== 'try' && k !== 'show'; const undo = this.follow.undo(), x = this.follow.cur, all = x.way.units.slice(0, x.at).reverse().flatMap((u) => Object.entries(u.need).map(([f, a]) => f + ['', "'", '2', ''][a]));
-    this._setup({ to: this.start, undo: [...undo, ...all] });
+    this.retry = k !== 'try' && k !== 'show'; this._setup({ to: this.start, undo: this.follow.back() });
   }
   _done() {
     clearTimeout(this.timer); const x = this.item, clean = !this.failed && !this.hinted && !this.retry; let ok = clean; if (!this.retry) ok = this._record() > 1 && clean;

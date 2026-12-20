@@ -22,11 +22,26 @@ let dev = null, basis = null, raw = null, clock = null;
 
 // ---------------------------------------------------------------- gyro
 // The sensor's axes → the cube's: x stays, sensor z is the cube's up, sensor y points away from you.
+// What it said lately is kept, so a finished solve can look up how the cube was held (gyroBetween).
+let past = [];
+function point(q, t = performance.now()) { cube.q = q; past.push({ t, q }); if (past.length > 12000) past = past.slice(-8000); emit('gyro', q); }
+/** how the cube was held from t0 to t1 (performance clock): [{ t: ms since t0, q }], starting with where it was at t0 */
+export function gyroBetween(t0, t1) {
+  let i = past.length; while (i > 0 && past[i - 1].t > t0) i--;
+  const out = [];
+  for (const x of past.slice(Math.max(0, i - 1))) {
+    if (x.t > t1) break;
+    const t = Math.max(0, x.t - t0), b = out[out.length - 1];
+    if (b && t - b.t > 300) out.push({ t: t - 120, q: b.q }); // nothing heard for a while: it lay still, it didn't drift slowly
+    out.push({ t, q: x.q });
+  }
+  return cube.hasGyro ? out : [];
+}
 const toBody = ([w, x, y, z]) => [w, x, z, -y];
 /** You say the cube points white up, green towards you right now (or another known way). */
 export function recentre(ori = 0) {
   if (!raw) return false;
-  basis = qmul(raw, qconj(ORI[ori].q)); cube.q = ORI[ori].q; emit('gyro', cube.q);
+  basis = qmul(raw, qconj(ORI[ori].q)); point(ORI[ori].q);
   return true;
 }
 /** Nudge the zero so the cube sits exactly on the nearest of the 24 ways (drift correction). */
@@ -34,13 +49,12 @@ export function settle(maxDeg = 35) { if (!cube.q) return false; const n = neare
 /** The cube was really in hold `real` when the gyro said hold `seen`: turn the zero by the difference. */
 export function nudge(seen, real) {
   if (!basis || !raw || seen === real) return false;
-  basis = qnorm(qmul(basis, qconj(qmul(ORI[real].q, qconj(ORI[seen].q))))); cube.q = qnorm(qmul(qconj(basis), raw)); emit('gyro', cube.q); return true;
+  basis = qnorm(qmul(basis, qconj(qmul(ORI[real].q, qconj(ORI[seen].q))))); point(qnorm(qmul(qconj(basis), raw))); return true;
 }
-function onGyro(q) {
+function onGyro(q, t) {
   raw = qnorm(toBody(q));
   if (!basis) { basis = raw; }
-  cube.q = qnorm(qmul(qconj(basis), raw)); cube.hasGyro = true;
-  emit('gyro', cube.q);
+  cube.hasGyro = true; point(qnorm(qmul(qconj(basis), raw)), t);
 }
 
 // ---------------------------------------------------------------- moves
@@ -73,7 +87,7 @@ export async function connectReal(mac = null) {
   const me = dev, mine = () => dev === me && me.sc === sc; // an earlier connection to the same cube has nothing to say any more
   const sc = new SmartCube(dev.device, {
     move: (mv, t) => { if (mine()) onMove(mv.m, mv.tc, t, mv.state, mv.te); },
-    gyro: (q) => { if (mine()) onGyro(q); },
+    gyro: (q, t) => { if (mine()) onGyro(q, t); },
     state: (log) => { if (mine() && log.state) { const same = C.equal(cube.state, log.state); cube.state = log.state; if (!same) emit('state', cube.state); } },
     info: (c) => { if (!mine()) return; cube.battery = c.battery ?? cube.battery; if (c.model) cube.name = c.model; emit('battery', cube); },
     closed: () => { if (mine() && cube.status === 'on') { setStatus('off', { kind: null, q: null, hasGyro: false }); } },
@@ -117,7 +131,7 @@ class Virtual {
   play(alg, t = performance.now(), reported) {
     const r = reported(alg, this.ori);
     for (const x of r.turns) onMove(x.m, null, t, null);
-    this.ori = r.end; cube.q = ORI[this.ori].q; emit('gyro', cube.q);
+    this.ori = r.end; point(ORI[this.ori].q, t);
   }
   stop() { document.removeEventListener('keydown', this.key, true); }
 }
@@ -131,5 +145,5 @@ export async function connectVirtual() {
 }
 /** Turn the virtual cube by an alg in your own frame (tests, and the on-screen buttons). */
 export const virtualTurn = (alg, t) => { if (dev && dev.virtual) dev.virtual.play(alg, t); };
-export const virtualHold = (ori) => { if (dev && dev.virtual) { dev.virtual.ori = ori; cube.q = ORI[ori].q; emit('gyro', cube.q); } };
+export const virtualHold = (ori) => { if (dev && dev.virtual) { dev.virtual.ori = ori; point(ORI[ori].q); } };
 

@@ -4,7 +4,8 @@
 import * as C from '../camera/cube/cube.js';
 import * as hub from '../smart/hub.js';
 import { Guide, followHtml, fixHtml } from '../smart/guide.js';
-import { packTurns, packHold } from '../smart/recon.js';
+import { packSolve } from '../smart/recon.js';
+import { roomy } from '../state.js';
 import { checkBlind } from '../smart/bldcheck.js';
 import { openConnect } from '../smart/connect.js';
 
@@ -40,7 +41,7 @@ export class CubeRun {
   _move(e) {
     if (this.start && !this.until && this.ready && !this.running()) this.start(e.t);
     if (this.running()) {
-      if (!this.valid) return;
+      if (!this.valid) return; this.from = this.t0();
       this.turns.push({ m: e.m, t: Math.max(0, Math.round(e.t - this.t0())), q: e.q });
       if (this.turns.length === 1) this.first(e.t);
       if (C.isSolved(e.state)) this.solved(e.t);
@@ -53,7 +54,7 @@ export class CubeRun {
   result(memoMs = 0) {
     if (!this.valid || !this.turns.length) return null;
     if (!this.until) { this.ended = performance.now(); this.until = this.ended + 2000; } // the last turns can come in late; what you turn after the stop doesn't count
-    try { return { bt: { m: packTurns(this.turns), h: packHold(this.turns) }, check: checkBlind({ scramble: this.scr, turns: this.turns, memoMs }) }; } catch (e) { console.error(e); return null; }
+    try { return { bt: packSolve(this.turns, roomy() ? hub.gyroBetween(this.from, this.from + this.turns[this.turns.length - 1].t) : []), check: checkBlind({ scramble: this.scr, turns: this.turns, memoMs }) }; } catch (e) { console.error(e); return null; }
   }
   destroy() { this._drop(); this.off.forEach((f) => f()); }
 }
