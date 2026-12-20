@@ -247,7 +247,7 @@ $('#toCheck').onclick = () => show('check');
 
 // ---------- 5. move check ----------
 $('#btnCheck').onclick = () => {
-  $('#btnCheck').disabled = true; $('#toDone').classList.add('hidden');
+  $('#btnCheck').disabled = true; $('#toDone').classList.add('hidden'); $('#btnCheckSkip').classList.add('hidden');
   st.fe.colour = st.fit.model;
   st.cam = analysisCam(st.pose.Rwc, st.pose.z0);
   st.fe.cam = st.cam;
@@ -346,6 +346,7 @@ function finishCheck(tr) {
   items.push([st.check.tracked >= 0.9 ? 'good' : 'ok', `Cube tracked in ${pct(st.check.tracked)} of frames; ${mr.eps === null ? '' : `about ${pct(mr.eps)} of sticker reads disagreed with the decoded state.`}`]);
   verdict($('#checkVerdict'), items);
   $('#toDone').classList.toggle('hidden', !st.check.pass);
+  $('#btnCheckSkip').classList.toggle('hidden', st.check.pass);   // a cube the tracker can't follow yet is the one to film
 }
 
 $('#btnCheckSave').onclick = saveCheckDebug;
@@ -365,6 +366,7 @@ $('#toDone').onclick = () => {
   summary(loadCalibration(), ok);
   show('done');
 };
+$('#btnCheckSkip').onclick = () => { $('#toDone').onclick(); setMode('train'); };
 function summary(cal, saved = true) {
   if (!cal) { verdict($('#doneSummary'), [['bad', 'Not saved (browser storage unavailable).']]); return; }
   const q = cal.quality || {};
