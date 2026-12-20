@@ -25,7 +25,7 @@ export function switchTab(name) {
 }
 
 let recon = null;
-const reconReady = () => (recon ||= import('./recon.js').then((m) => { m.initRecon(); return m; }));
+export const reconReady = () => (recon ||= import('./recon.js').then((m) => { m.initRecon(); return m; }));
 
 const fromHash = () => switchTab(location.hash.slice(1) || 'timer');
 

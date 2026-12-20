@@ -186,7 +186,7 @@ export function openDrill({ set, cases, onClose = () => {} }) {
     else if ('turned' in d) { slip = -1; hub.nudge(st.hold, fixTo); nextCube(); }
     else if ('skip' in d) nextCube(); else if ('show' in d) { if (!st.missed) { st.missed = true; const k = st; done({ c: k.c, slot: k.slot, ok: false }); st = k; } nextCube(st); }
     else if ('again' in d) { const x = last; if (!x) return; if (mode === 'cube') { picker.back.push({ c: x.c, n: 0 }); nextCube(); } else { picker.back.push({ c: x.c, n: 0 }); ahead = null; nextSpace(); } }
-    else if ('miss' in d) missed(); else if ('add' in d) { const s = set.id === 'f2l' || set.id === 'wv' ? last.slot || 0 : undefined; addOwn(last.c, last.did, s); last.canAdd = false; side(); } else if (d.opt) answer(+d.opt); else if (d.i) { last = session[+d.i]; side(); }
+    else if ('miss' in d) missed(); else if ('add' in d) { const s = set.id === 'f2l' ? last.slot || 0 : undefined; addOwn(last.c, last.did, s); last.canAdd = false; side(); } else if (d.opt) answer(+d.opt); else if (d.i) { last = session[+d.i]; side(); }
   });
   $('[data-order]').addEventListener('change', (e) => { A.order = e.target.value; save(); picker = new Picker(cases, A.order); ahead = null; e.target.blur(); start(); });
   $('[data-auf]')?.addEventListener('change', (e) => { A.auf = e.target.checked; save(); e.target.blur(); start(); });

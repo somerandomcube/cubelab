@@ -1,5 +1,5 @@
 // Shared bits for the Sprint page widgets.
-export { toast } from '../state.js';
+export { toast, copyText } from '../state.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const kbd = (k) => `<kbd>${esc(k)}</kbd>`;

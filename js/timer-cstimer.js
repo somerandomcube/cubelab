@@ -1,7 +1,7 @@
 // Timer page: the "csTimer account" part of the Export and import window, the import dialog, and the
 // automatic import that follows it.
 
-import { store, parseImportData, mergeImport, eventById, csStart, toast } from './state.js';
+import { store, parseImportData, mergeImport, eventById, csStart, toast, copyText } from './state.js';
 import {
   account, unlink, rememberId, noteImport, validId, uploads, download, bookmarklet, receiveLink,
   setAuto, autoId, seenStarts, markSeen, uploadsItself, askAutoUpload,
@@ -235,7 +235,7 @@ export function initCstimer({ imported = () => {}, busy = () => false } = {}) {
     if (t.id === 'csImportWca') { e.preventDefault(); importFromWca(); }
     else if (t.id === 'csUnlink') { e.preventDefault(); if (confirm('Unlink your csTimer WCA account from CubeLab? Your imported times stay.')) unlink(); }
     else if (t.id === 'csBookmark') { e.preventDefault(); toast('Drag this button to your bookmarks bar, then click it on cstimer.net'); }
-    else if (t.id === 'csCopyBm') { e.preventDefault(); navigator.clipboard.writeText(bookmarklet(pageUrl())).then(() => toast('Bookmark code copied')); }
+    else if (t.id === 'csCopyBm') { e.preventDefault(); copyText(bookmarklet(pageUrl()), 'Bookmark code copied'); }
     else if (t.id === 'csImportId') {
       e.preventDefault();
       const id = $('#csId').value.trim();

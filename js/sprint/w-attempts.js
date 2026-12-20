@@ -6,7 +6,7 @@
 import { SplitTimer, fmtRun, nextScramble, prefetch } from './clock.js';
 import { attempts, attemptsOn, logAttempt, removeAttempt, updateAttempt, memoFor, isOk, effMs, memoMs, real } from './data.js';
 import { CAUSES, causeLabel, COMP, MEMO_METHODS, fmtDay } from './plan.js';
-import { esc, btn, onAct, secs, bindZone, toast } from './ui.js';
+import { esc, btn, onAct, secs, bindZone, toast, copyText } from './ui.js';
 import { createPlayer } from '../vendor.js';
 import { CubeRun, cubeBtn, cubeOn, liveCube, on as onCube } from './cube.js';
 import { reportHtml, checkSolve } from '../smart/bldcheck.js';
@@ -91,10 +91,14 @@ export function mountAttempts(el, block, ctx) {
   const roundUsed = () => today().filter((x) => x.bld.kind === 'comp').reduce((a, x) => a + x.ms, 0);
   const roundOver = () => block.mode === 'comp' && roundUsed() >= limit;
 
+  let asked = 0;
   async function load() {
+    const me = ++asked;
     st = 'loading';
     draw();
-    scr = await nextScramble(ev);
+    const got = await nextScramble(ev);
+    if (me !== asked) return;
+    scr = got;
     method = four ? null : memoFor(block.mode, k);
     st = 'ready';
     res = null;
@@ -365,7 +369,7 @@ export function mountAttempts(el, block, ctx) {
 
   const acts = {
     newscr: load,
-    copy: () => { navigator.clipboard.writeText(scr.alg); toast('Scramble copied'); },
+    copy: () => copyText(scr.alg, 'Scramble copied'),
     pen: (b) => setPen(b.dataset.v),
     cause: (b) => { res.cause = b.dataset.v; res.touched = true; draw(); },
     save, discard,

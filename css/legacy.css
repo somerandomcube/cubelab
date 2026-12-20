@@ -38,6 +38,7 @@ a.tab-btn, a.tab-btn:hover { text-decoration: none; }
   gap: 16px;
   margin-bottom: 16px;
 }
+@media (max-width: 860px) { .timer-grid { grid-template-columns: minmax(0, 1fr); } }
 
 .timer-zone {
   display: flex;

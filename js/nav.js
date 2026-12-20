@@ -70,6 +70,14 @@ function sprintBadge() {
   } catch { return ''; }
 }
 
+// where the menu is wider than the screen, the page you're on is in view
+function showActive() {
+  const nav = document.querySelector('.topbar .nav'), a = nav?.querySelector('.active'); if (!a) return;
+  const n = nav.getBoundingClientRect(), r = a.getBoundingClientRect();
+  nav.scrollLeft += r.left + r.width / 2 - n.left - n.width / 2;
+}
+addEventListener('load', showActive); // once more when every button is in the bar
+
 function render() {
   const bar = document.querySelector('header.topbar');
   if (!bar) return;
@@ -91,6 +99,7 @@ function render() {
       <button class="icon-btn" id="navSettings" title="Settings" aria-label="Settings">${GEAR}</button>
     </div>`;
   bar.querySelector('#navSettings').addEventListener('click', openSettings);
+  showActive();
   // archived sub-pages linked from page-level menus (BLD: Speffz)
   for (const a of document.querySelectorAll('.size-switch a[href="speffz.html"]')) a.hidden = !s.archived.speffz;
   // an archived page opened directly says so
@@ -138,7 +147,7 @@ function openSettings() {
       </section>
       <p class="sd-note">Scrambles and puzzle images by <a href="https://js.cubing.net" target="_blank" rel="noopener">cubing.js</a>.
         L3T cases from <a href="https://github.com/mihlefeld/Alg-Trainers" target="_blank" rel="noopener">mihlefeld's FTO L3T Trainer</a> (GPL-3.0).
-        Everything you save stays in this browser.</p>
+        Everything you save stays in this browser, unless you switch sync on.</p>
     </form>`;
   dlg.querySelectorAll('input[name="theme"]').forEach((r) => r.addEventListener('change', () => {
     const cur = siteSettings(); cur.theme = r.value; saveSettings(cur); applyTheme(r.value);

@@ -1,11 +1,12 @@
 // Reconstruction tab: pick a previous solve, watch the scramble on a 3D player,
 // type in your solution and play it back CubeDB / alg.cubing.net-style.
 
-import { store, session, sessionEvent, sessionList, fmtSolve, updateSolve, toast } from './state.js';
-import { switchTab } from './main.js';
+import { store, session, sessionEvent, sessionList, fmtSolve, updateSolve, toast, copyText } from './state.js';
+import { switchTab, activeTab } from './main.js';
 import { createPlayer } from './vendor.js';
 
 const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let els = {};
 let selEvent = null;
@@ -13,6 +14,19 @@ let selSolveId = null;
 
 function solveList() {
   return session(selEvent).solves;
+}
+
+// sessions come, go and get new names on the timer and through sync
+function renderSessions() {
+  els.session.innerHTML = sessionList().map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  if (!store.sessions[selEvent]) { selEvent = store.current; selSolveId = null; }
+  els.session.value = selEvent;
+}
+// only when it's on screen: a long session takes a moment to draw
+function refresh() {
+  if (activeTab() !== 'recon') return;
+  renderSessions();
+  if (selSolveId && !solveList().some((x) => x.id === selSolveId)) selectSolve(null); else renderList();
 }
 
 function renderList() {
@@ -90,11 +104,10 @@ function updateLink(s) {
 }
 
 export function openSolve(eventId, solveId) {
-  selEvent = eventId;
-  els.session.value = eventId;
-  renderList();
-  selectSolve(solveId);
   switchTab('recon');
+  selEvent = eventId;
+  renderSessions();
+  selectSolve(solveId);
 }
 
 export function initRecon() {
@@ -111,9 +124,8 @@ export function initRecon() {
     link: $('#reconAlgLink'),
   };
 
-  els.session.innerHTML = sessionList().map((s) => `<option value="${s.id}">${s.name}</option>`).join('');
   selEvent = store.current;
-  els.session.value = selEvent;
+  renderSessions();
 
   els.session.addEventListener('change', () => {
     selEvent = els.session.value;
@@ -137,14 +149,10 @@ export function initRecon() {
   $('#btnReconCopy').addEventListener('click', () => {
     const s = solveList().find((x) => x.id === selSolveId);
     if (!s) return;
-    navigator.clipboard.writeText(`${s.scr}\n\n${els.moves.value.trim()}`);
-    toast('Scramble + solution copied');
+    copyText(`${s.scr}\n\n${els.moves.value.trim()}`, 'Scramble + solution copied');
   });
 
-  document.addEventListener('tab-changed', (e) => {
-    if (e.detail === 'recon') renderList();
-  });
-  document.addEventListener('solves-changed', () => renderList());
+  for (const ev of ['tab-changed', 'solves-changed', 'sessions-changed']) document.addEventListener(ev, refresh);
 
   renderList();
   selectSolve(null);

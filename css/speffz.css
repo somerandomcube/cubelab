@@ -45,7 +45,7 @@ kbd {
 .stage { width: min(340px, 82vw); touch-action: none; user-select: none; cursor: grab; }
 .stage:active { cursor: grabbing; }
 .stage.wide { width: min(420px, 92vw); }
-.icon-btn {
+.stage-wrap .icon-btn {
   position: absolute;
   top: 0;
   right: 0;
@@ -58,7 +58,7 @@ kbd {
   font-size: 17px;
   cursor: pointer;
 }
-.icon-btn:hover { color: var(--text); background: var(--panel-border); }
+.stage-wrap .icon-btn:hover { color: var(--text); background: var(--panel-border); }
 
 .cube-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .cube-svg .body { fill: #07090e; stroke: #07090e; stroke-width: 7; stroke-linejoin: round; }

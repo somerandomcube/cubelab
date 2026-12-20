@@ -4,7 +4,7 @@
 
 import { FTOViewer } from './viewer.js';
 import { SPLITS, STAGE_ORDER, STAGE_LONG } from './practice-splits.js';
-import { fmtClock, fmtSolve, aoN, bestOf, meanOf, effMs, uid, toast } from '../state.js';
+import { fmtClock, fmtSolve, aoN, bestOf, meanOf, effMs, uid, toast, copyText } from '../state.js';
 
 const $ = (id) => document.getElementById(id);
 const splitById = (id) => SPLITS.find((s) => s.id === id) || SPLITS[0];
@@ -276,7 +276,7 @@ function renderSolves() {
     t.title = s.scr || '(no scramble)';
     t.addEventListener('click', () => {
       if (!s.scr) return;
-      navigator.clipboard?.writeText(s.scr).then(() => toast('Scramble copied'), () => toast(s.scr));
+      copyText(s.scr, 'Scramble copied');
     });
     const patch = (p) => { Object.assign(s, p); save(); afterEdit(); };
     row.querySelector('[data-a="p2"]').addEventListener('click', () => patch({ pen: s.pen === 2 ? 0 : 2 }));
@@ -346,7 +346,7 @@ $('btnNew').addEventListener('click', (e) => { e.currentTarget.blur(); loadScram
 $('btnCopy').addEventListener('click', (e) => {
   e.currentTarget.blur();
   if (!current) return;
-  navigator.clipboard?.writeText(current.alg).then(() => toast('Scramble copied'), () => toast('Copy failed'));
+  copyText(current.alg, 'Scramble copied');
 });
 els.chkGrip.checked = !!store.grip;
 els.chkGrip.addEventListener('change', () => {

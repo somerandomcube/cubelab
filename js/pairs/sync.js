@@ -72,8 +72,14 @@ async function readGist() {
   const f = g.files && g.files[FILE];
   if (!f) return {};
   let text = f.content;
-  if (f.truncated) text = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
-  try { return JSON.parse(text).words || {}; } catch { return {}; }
+  if (f.truncated) {
+    const r = await fetch(f.raw_url, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`GitHub didn’t send the shared words (${r.status}). Nothing was changed.`);
+    text = await r.text();
+  }
+  if (!text.trim()) return {};
+  // read as empty, it would be overwritten with only the words of this device
+  try { return JSON.parse(text).words || {}; } catch { throw new Error('The shared words can’t be read. Nothing was changed.'); }
 }
 
 function explain(e) {

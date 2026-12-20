@@ -3,7 +3,7 @@
 
 import { FACES, COLORS, COLOR_NAMES, SOLVED, stateAfter, invertAlg, validate } from './facelets.js';
 import { CubeEditor } from './cube3d.js';
-import { session, fmtSolve, toast } from './state.js';
+import { sessionList, fmtSolve, toast, copyText } from './state.js';
 import { getCurrentScramble } from './timer.js';
 import { createPlayer } from './vendor.js';
 
@@ -61,6 +61,7 @@ function startWorker() {
       console.warn('solver worker failed', err);
       worker = null;
       workerReady = false;
+      $('#btnSolve').disabled = false;
       setStatus('Solver failed to load (offline?) — will retry on Solve', 'err');
     };
   } catch (e) {
@@ -128,12 +129,12 @@ function refreshScrambleSelect() {
     opt.textContent = '⏱ Current timer scramble';
     sel.appendChild(opt);
   }
-  const solves = session('333').solves;
-  solves.slice(-30).reverse().forEach((s, idx) => {
+  const solves = sessionList().filter((x) => x.event === '333' && !x.sub).flatMap((x) => x.solves.map((s, i) => ({ s, n: i + 1 })));
+  solves.sort((a, b) => b.s.ts - a.s.ts).slice(0, 30).forEach(({ s, n }) => {
     if (!s.scr) return;
     const opt = document.createElement('option');
     opt.value = s.scr;
-    opt.textContent = `#${solves.length - idx} · ${fmtSolve(s)} · ${s.scr.slice(0, 30)}…`;
+    opt.textContent = `#${n} · ${fmtSolve(s)} · ${s.scr.slice(0, 30)}…`;
     sel.appendChild(opt);
   });
 }
@@ -175,8 +176,7 @@ export function activateSolver() {
     e.target.value = '';
   });
   $('#btnCopySolution').addEventListener('click', () => {
-    navigator.clipboard.writeText($('#solutionText').textContent);
-    toast('Solution copied');
+    copyText($('#solutionText').textContent, 'Solution copied');
   });
 
   // dev hooks for automated testing

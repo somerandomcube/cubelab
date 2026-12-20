@@ -103,7 +103,7 @@ function renderSide() {
           <p class="hint">${t.length} solves · mean of last ${Math.min(12, t.length)}: <b>${avg}</b> · best ${t.length ? fmt(Math.min(...t)) : '–'}</p>
           <button class="btn ghost sm" id="trAgain">Drill again next</button></div>
       </div>`;
-    $('trAgain').onclick = () => { queue.unshift(last); if (mode === 'train') { current = last; last = null; renderScramble(); renderSide(); } else $('trStatus').textContent = `${prev.name} comes up next.`; };
+    $('trAgain').onclick = () => { if (mode === 'recap') queue.unshift(last); if (mode !== 'recap') { current = last; last = null; renderScramble(); renderSide(); } else $('trStatus').textContent = `${prev.name} comes up next.`; };
   }
   $('trList').innerHTML = session.slice(-30).reverse().map((x, i) => {
     const c = api.cases()[x.id];

@@ -259,6 +259,20 @@ export function toast(msg, action) {
   el._t = setTimeout(() => el.classList.remove('show'), action ? 5000 : 2600);
 }
 
+/** puts a text on the clipboard and says whether that worked */
+export async function copyText(text, done = 'Copied') {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch { // refused, or a page opened over plain http
+    const t = document.createElement('textarea'), was = document.activeElement;
+    t.value = text; t.style.cssText = 'position:fixed;left:0;top:0;opacity:0';
+    (document.querySelector('dialog[open]') || document.body).append(t); t.select();
+    try { ok = document.execCommand('copy'); } catch { /* no other way */ }
+    t.remove(); was?.focus?.({ preventScroll: true });
+  }
+  toast(ok ? done : 'This browser didn’t let me copy it');
+  return ok;
+}
+
 // ------------------------------------------------------------------ csTimer import / export
 //
 // csTimer's export file is JSON: "session1".."sessionN" hold arrays of solves

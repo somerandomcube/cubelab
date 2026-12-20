@@ -7,7 +7,7 @@ import { SplitTimer, fmtRun, nextScramble, prefetch } from './clock.js';
 import { ftoSolves, ftoOn, logFto } from './data.js';
 import { fmtDay } from './plan.js';
 import { rolling, bestOf } from './w-attempts.js';
-import { esc, btn, onAct, toast } from './ui.js';
+import { esc, btn, onAct, copyText } from './ui.js';
 import { updateSolve, deleteSolve } from '../state.js';
 import { createPlayer } from '../vendor.js';
 
@@ -53,10 +53,14 @@ export function mountSolves(el, block, ctx) {
     return ftoSolves();
   };
 
+  let asked = 0;
   async function load() {
+    const me = ++asked;
     scr = null;
     draw();
-    scr = await nextScramble('fto');
+    const got = await nextScramble('fto');
+    if (me !== asked) return;
+    scr = got;
     draw();
     if (player) player.setAttribute('alg', scr.alg);
   }
@@ -279,7 +283,7 @@ export function mountSolves(el, block, ctx) {
 
   const acts = {
     newscr: load,
-    copy: () => { navigator.clipboard.writeText(scr.alg); toast('Scramble copied'); },
+    copy: () => copyText(scr.alg, 'Scramble copied'),
     openview: openView,
     closeview: closeView,
     detail: (b) => openDetail(b.dataset.id),

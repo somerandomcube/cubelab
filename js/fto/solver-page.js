@@ -4,6 +4,7 @@
 
 import * as C from './core.js';
 import { FTOViewer } from './viewer.js';
+import { copyText } from '../state.js';
 import { BLANK, STAGES, STAGE_SLOTS, movesFor, prefixes } from './optimal.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -353,7 +354,7 @@ $('#btnPlay').addEventListener('click', () => {
     stepForward();
   }, 40);
 });
-$('#btnCopySolution').addEventListener('click', () => navigator.clipboard?.writeText($('#solutionText').textContent));
+$('#btnCopySolution').addEventListener('click', () => copyText($('#solutionText').textContent, 'Solution copied'));
 
 // ------------------------------------------------------------- solve/stop
 $('#btnSolve').addEventListener('click', () => (running ? running.stop() : solve()));

@@ -2,6 +2,7 @@
 
 import * as C from './core.js';
 import { FTOViewer } from './viewer.js';
+import { copyText } from '../state.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -187,7 +188,7 @@ $('btnApply').onclick = () => {
     setSolveStatus(`⚠ ${e.message}`);
   }
 };
-$('btnCopyScramble').onclick = () => navigator.clipboard?.writeText($('scrambleText').value);
+$('btnCopyScramble').onclick = () => $('scrambleText').value.trim() && copyText($('scrambleText').value, 'Scramble copied');
 
 // random-move scramble without immediate cancellations (X X, or X Y X with X∥Y)
 function randomMoves(n) {
@@ -328,7 +329,7 @@ $('btnPlay').onclick = () => {
     stepForward();
   }, 40);
 };
-$('btnCopySolution').onclick = () => solution && navigator.clipboard?.writeText(solution.notation || C.formatMoves(solution.moves));
+$('btnCopySolution').onclick = () => solution && copyText(solution.notation || C.formatMoves(solution.moves), 'Solution copied');
 
 $('chkLabels').onchange = (e) => { viewer.labels = e.target.checked; };
 window.__fto = { viewer }; // dev/debug handle
@@ -338,6 +339,7 @@ window.__fto = { viewer }; // dev/debug handle
 // ---------------------------------------------------------------------------
 solver.onReady = (stats) => {
   $('initStatus').textContent = `solver ready (${stats.buildMs} ms)`;
+  setTimeout(() => { $('initStatus').hidden = true; }, 2500); // it lies over the page on a phone
   setSolveStatus('Solver ready. Scramble, then Solve.');
   refreshControls();
 };
