@@ -1,6 +1,6 @@
 // One block of the 3×3 Sprint, full screen: solves, crosses, or F2L without stopping. With a smart cube
 // nothing has to be pressed: follow the scramble, look, turn. It stops by itself and the next scramble is
-// already there. Without one, Space does it (F2L without stopping needs the cube).
+// already there; U4 goes on from the end screen. Without one, Space does it (F2L without stopping needs the cube).
 
 import * as C from '../camera/cube/cube.js';
 import { SplitTimer, fmtRun, nextScramble, prefetch } from '../sprint/clock.js';
@@ -8,6 +8,7 @@ import { CubeRun, cubeBtn, cubeOn, liveCube, openConnect, on as onCube } from '.
 import * as hub from '../smart/hub.js';
 import { autoText, onAuto } from '../smart/auto.js';
 import { oneAway } from '../smart/missed.js';
+import { onRound, roundHint, roundDots } from '../smart/round.js';
 import { scrambledState } from '../smart/recon.js';
 import { studyOf, tips } from '../smart/study.js';
 import { shortestCross, mountReport } from '../smart/report.js';
@@ -151,7 +152,7 @@ export function openRun({ block, k, focus, num, steps, next, onNext, onClose }) 
       const list = day(k).cross.filter((x) => x.n !== null && x.best !== null && !x.again), over = (x) => (x.n === null || x.best === null || x.again ? null : x.n - x.best), was = before(k, 'cross', over);
       if (list.length) { big = `+${mean(list.map(over)).toFixed(1)}`; lines.push('turns over the shortest cross, on average.'); if (was !== null) lines.push(`Earlier days: +${was.toFixed(1)}.`); } else { big = sec(mean(day(k).cross.map((x) => x.ms))); lines.push('is your mean cross time.'); }
     } else { const list = day(k).flow, was = before(k, 'flow', (x) => x.n); big = list.length ? mean(list.map((x) => x.n)).toFixed(1) : '–'; lines.push('stops in an F2L, on average.'); if (was !== null) lines.push(`Earlier days: ${was.toFixed(1)}.`); }
-    const nx = next(); return `<div class="s3-sum"><h2>${esc(block.title)}: done</h2><div class="s3-big">${big}</div>${lines.map((l) => `<p>${l}</p>`).join('')}<div class="btn-row center">${btn('next', nx ? `Next: ${esc(nx.title)}` : 'Finish', { key: 'Space', cls: 'primary' })}${btn('more', 'Do more')}</div></div>`;
+    const nx = next(); return `<div class="s3-sum"><h2>${esc(block.title)}: done</h2><div class="s3-big">${big}</div>${lines.map((l) => `<p>${l}</p>`).join('')}<div class="btn-row center">${btn('next', nx ? `Next: ${esc(nx.title)}` : 'Finish', { key: cubeOn() ? 'U4' : 'Space', cls: 'primary' })}${btn('more', 'Do more')}</div>${cubeOn() ? roundHint() : ''}</div>`;
   }
   function picture() { // the live cube, or the scrambled cube as a picture
     const box = $('.tv-img'); if (live) { live.destroy(); live = null; } if (still) { still.destroy(); still = null; } box.innerHTML = ''; if (sum) return; if (cubeOn()) { live = liveCube(box); return; } if (!scr) return;
@@ -174,18 +175,19 @@ export function openRun({ block, k, focus, num, steps, next, onNext, onClose }) 
   const busy = () => timer.running || timer.armed || !!insp || !!wait;
   function close() { if (!alive) return; alive = false; clearTimeout(wait); clearInterval(inspT); insp = 0; timer.cancel(); run.destroy(); offs.forEach((f) => f()); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); if (live) live.destroy(); if (still) still.destroy(); if (report) report.destroy(); if (lock) lock.release(); el.remove(); document.body.classList.remove('tv-open', 'timing'); }
   function leave(then) { close(); then(); }
+  const goOn = () => leave(next() ? onNext : onClose);
   const offs = [onAct(el, {
-    close: () => leave(onClose), next: () => leave(next() ? onNext : onClose), skip: () => leave(onNext), more: () => { sum = false; last = null; redraw(); picture(); if (scr) run.load(scr.alg); else load(); },
+    close: () => leave(onClose), next: goOn, skip: () => leave(onNext), more: () => { sum = false; last = null; redraw(); picture(); if (scr) run.load(scr.alg); else load(); },
     cube: (b) => { b.blur(); openConnect(); }, new: (b) => { b.blur(); if (!busy()) { last = null; load(); zone(); } }, copy: () => scr && copyText(scr.alg, 'Scramble copied'), again: (b) => { b.blur(); load(last.redo); last = null; zone(); },
     detail: (b) => open(b.dataset.id), pen: (b) => { const v = b.dataset.v; updateSolve(detail.sid, detail.id, { pen: v === 'dnf' ? 'dnf' : +v }); open(detail.id); redraw(); }, del: () => { if (!confirm(`Delete this solve (${time(detail)})?`)) return; deleteSolve(detail.sid, detail.id); $('.tv-detail').close(); if (count(k, block.id) < block.n) sum = false; redraw(); picture(); },
-  }), onCube('status', () => { if (!alive) return; if (insp && !run.ready) { insp = 0; clearInterval(inspT); document.body.classList.remove('timing'); } picture(); if (!timer.running) { redraw(); if (cubeOn() && scr) run.load(scr.alg); } }), onCube('battery', () => { if (alive) $('.s3-cube').innerHTML = cubeBtn(); }), onAuto(() => { const p = $('[data-auto]'); if (p) p.textContent = autoText(); })];
+  }), onRound(goOn, { when: () => alive && sum, step: (n) => roundDots(el, n) }), onCube('status', () => { if (!alive) return; if (insp && !run.ready) { insp = 0; clearInterval(inspT); document.body.classList.remove('timing'); } picture(); if (!timer.running) { redraw(); if (cubeOn() && scr) run.load(scr.alg); } }), onCube('battery', () => { if (alive) $('.s3-cube').innerHTML = cubeBtn(); }), onAuto(() => { const p = $('[data-auto]'); if (p) p.textContent = autoText(); })];
   el.addEventListener('change', (e) => { const o = e.target.dataset.opt; if (!o) return; if (o === 'insp') S.insp[block.id] = e.target.checked; else S.pair = e.target.checked; save(); e.target.blur(); zone(); if (run.ready && looking() && !insp && !sum) look(); });
   const z = $('.zone'), own = (e) => e.button > 0 || e.target.closest('button, a, input, label, code');
   z.addEventListener('pointerdown', (e) => { if (own(e)) return; e.preventDefault(); press(); }); z.addEventListener('pointerup', (e) => { if (own(e)) return; e.preventDefault(); release(); }); z.addEventListener('pointercancel', () => { looked = false; if (timer.armed) timer.cancel(); });
   function onKey(e) {
     if (document.querySelector('dialog[open]') || isTyping(e) || e.altKey || e.ctrlKey || e.metaKey) return; const down = e.type === 'keydown';
     if (e.code === 'Escape') { if (!down) return; e.preventDefault(); if (timer.running || timer.armed || (insp && !run.ready)) cancel(); else leave(onClose); return; }
-    if (e.code === 'Space') { e.preventDefault(); if (sum) { if (down) fresh = !e.repeat || fresh; else if (fresh) leave(next() ? onNext : onClose); return; } fresh = false; if (down && !e.repeat) press(); if (!down) release(); return; }
+    if (e.code === 'Space') { e.preventDefault(); if (sum) { if (down) fresh = !e.repeat || fresh; else if (fresh) goOn(); return; } fresh = false; if (down && !e.repeat) press(); if (!down) release(); return; }
     if (timer.running && down && !e.repeat) { e.preventDefault(); timer.down(); }
   }
   window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);

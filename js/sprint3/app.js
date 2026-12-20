@@ -12,7 +12,8 @@ import { A, rec, statusOf } from '../algs/store.js';
 import { picture, fronts } from '../algs/draw.js';
 import { openDrill } from '../algs/drill.js';
 import { lineChart } from '../stats/chart.js';
-import { cubeBtn, openConnect, on as onCube } from '../sprint/cube.js';
+import { cubeBtn, cubeOn, openConnect, on as onCube } from '../sprint/cube.js';
+import { onRound, roundHint, roundDots } from '../smart/round.js';
 import { esc, btn, onAct } from '../sprint/ui.js';
 import { store, avgMs, effMs, toast } from '../state.js';
 
@@ -76,7 +77,7 @@ function session() {
   $('session').innerHTML = `<div class="sess-head"><div><div class="lbl">Today</div><h2>${f ? `Focus: ${lower(f)}` : 'Today’s session'}</h2><p class="dim">${f ? esc(FOCUS[f].say) : num ? '' : few ? `${few} of your solves could be read so far. From 5 on, the session is built around what costs you the most time.` : 'Do a few solves with your smart cube and the session gets built around what costs you the most time.'}</p></div>
       <div class="seg-ctl s3-len" role="group" aria-label="How long">${Object.entries(LENGTHS).map(([id, l]) => `<button type="button" class="${id === len ? 'on' : ''}" aria-pressed="${id === len}" data-act="len" data-v="${id}">${l}</button>`).join('')}</div></div>
     <div class="s3-blocks">${list.map((b) => { const s = stateOf(K, b), c = count(K, b.id); return `<div class="s3-block ${s}${nx && nx.id === b.id ? ' next' : ''}"><span class="s3-tick">${s === 'done' ? '✓' : s === 'skipped' ? '–' : ''}</span><div><b>${esc(b.title)}</b><p>${esc(b.what)}</p><small>${c ? `${c} of ${b.n} ${b.unit}` : `${b.n} ${b.unit}`} · about ${b.min} min</small></div><div class="s3-do">${nx && nx.id === b.id ? '' : btn('start', s === 'done' ? 'More' : s === 'part' ? 'Carry on' : 'Start', { cls: 'sm ghost', attrs: `data-id="${b.id}"` })}${/open|part/.test(s) ? btn('skip', 'Skip', { cls: 'sm ghost', attrs: `data-id="${b.id}"` }) : ''}</div></div>`; }).join('')}</div>
-    <div class="s3-go">${nx ? btn('start', `${any ? 'Carry on' : 'Start'}: ${esc(nx.title)}`, { cls: 'primary xl', attrs: `data-id="${nx.id}"` }) : `<p class="s3-fin">Done for today.${endLine()}</p>`}</div>`;
+    <div class="s3-go">${nx ? btn('start', `${any ? 'Carry on' : 'Start'}: ${esc(nx.title)}`, { cls: 'primary xl', attrs: `data-id="${nx.id}"` }) + (cubeOn() ? roundHint() : '') : `<p class="s3-fin">Done for today.${endLine()}</p>`}</div>`;
 }
 // what the day brought, once it's over
 function endLine() {
@@ -115,7 +116,8 @@ onAct(document.querySelector('main'), {
   start: (b) => start(b.dataset.id), skip: (b) => { day(K).skip[b.dataset.id] = 1; save(); paint(); }, cube: (b) => { b.blur(); openConnect(); },
   focus: (b) => { day(K).focus = b.dataset.v; save(); paint(); }, len: (b) => { S.len = day(K).len = b.dataset.v; save(); paint(); },
 });
-for (const e of ['status', 'battery']) onCube(e, () => { if (!open) now(); });
+for (const e of ['status', 'battery']) onCube(e, () => { if (!open) { now(); session(); } });
+onRound(() => start(nextOpen().id), { when: () => !open && !!nextOpen(), step: (n) => roundDots($('session'), n) });
 document.addEventListener('solves-changed', () => { if (open) stale = true; else paint(); });
 document.addEventListener('sync-may', (e) => { if (open) e.preventDefault(); });
 setInterval(() => { if (!open && dayKey() !== K) { K = dayKey(); read().then(paint); paint(); } }, 30000);
