@@ -1,6 +1,7 @@
 // Train → Smart cube session: films your solves while a Bluetooth smart cube writes down every turn, so
 // the clips come with their true moves. Keep scrambling and solving; each time the cube is solved again
-// the clip is saved (two files: the video and the cube's log) and the next one starts. The smart cube is
+// the clip is saved (two files: the video and the cube's log) and the next one starts. They go straight into
+// a folder you pick once; a sound says it was saved, so you never have to look up. The smart cube is
 // only the answer sheet — tracking itself never needs one. Nothing is uploaded.
 
 import * as C from '../cube/cube.js';
@@ -10,6 +11,8 @@ import { ClipRecorder, recordingSupported } from './recorder.js';
 import { loadCalibration } from './store.js';
 import { SmartCube, NeedMac, pickCube, smartSupported, bluetoothState, bluetoothText, helperCan, NoHelper } from '../smart/ble.js';
 import { SmartSession } from '../smart/session.js';
+import { newScramble } from '../../scramble.js';
+import { fmtClock, avgMs } from '../../state.js';
 
 const $ = (s) => document.querySelector(s);
 const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
@@ -26,8 +29,12 @@ export function initLabels() {
 
 const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); };
 
+let actx = null;
+const beep = (...hz) => { try { actx ||= new AudioContext(); hz.forEach((f, i) => { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * 0.2; o.frequency.value = f; g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.19); }); } catch { /* no sound here */ } };
+const alarm = () => beep(440, 330, 440, 330);
+
 export function initSmart(st) {
-  const sm = { cube: null, device: null, session: null, rec: null, saved: 0, turns: 0, busy: false, packets: [], checks: [] };
+  const sm = { cube: null, device: null, session: null, rec: null, saved: 0, turns: 0, busy: false, packets: [], checks: [], dir: null, times: [] };
   st.smart = sm;
   const say = (t) => { $('#smMsg').textContent = t; };
   if (!smartSupported() && !helperCan()) { say('This browser can’t connect to a Bluetooth cube here. Use Edge or Chrome (then run Setup there too: it is saved per browser).'); $('#btnSmConnect').disabled = true; }
@@ -41,7 +48,10 @@ export function initSmart(st) {
     $('#btnSmReset').classList.toggle('hidden', !on || !!sm.session);
     $('#btnSmGo').disabled = sm.busy || (!sm.session && !(on && solved));
     $('#btnSmGo').textContent = sm.session ? 'Stop session' : 'Start session';
-    $('#smCount').textContent = sm.saved ? `${sm.saved} clip${sm.saved === 1 ? '' : 's'} saved, ${sm.turns} turns with true moves` : '';
+    $('#smCount').textContent = sm.saved ? `${sm.saved} clip${sm.saved === 1 ? '' : 's'} saved, ${sm.turns} turns with true moves` + (sm.lastFps ? ` · last one ${sm.lastFps.toFixed(0)} fps` : '') : '';
+    const T = sm.times, ao = (n) => (T.length >= n ? `ao${n} ${fmtClock(avgMs(T, n))}` : '');
+    $('#smTimes').textContent = T.length ? [`${T.length} timed`, `last ${fmtClock(T[T.length - 1])}`, ao(5), ao(12), ao(100)].filter(Boolean).join(' · ') : '';
+    $('#smScramble').textContent = (sm.session && sm.session.scramble) || '';
   }
 
   const handlers = {
@@ -53,7 +63,7 @@ export function initSmart(st) {
     // decoded packets are kept too (turns, history, states), so a mistake in the log can still be repaired later
     packet: (b, t) => { if (sm.session && (b[0] === 0x01 || b[0] === 0xd1 || b[0] === 0xed)) sm.packets.push([Math.round(t * 10) / 10, hex(b)]); },
     state: show, info: show,
-    closed: () => { show(); if (sm.session) { stop('The cube disconnected, so the session was stopped; the last clip is saved.'); } else say('The cube disconnected. Turn a face to wake it, then connect again.'); },
+    closed: () => { show(); if (sm.session) { alarm(); stop('The cube disconnected, so the session was stopped. Turn a face, press Connect cube, then Start session.'); } else say('The cube disconnected. Turn a face to wake it, then connect again.'); },
   };
 
   async function connect() {
@@ -78,6 +88,26 @@ export function initSmart(st) {
     } finally { $('#btnSmConnect').disabled = false; show(); }
   }
 
+  /** The folder the clips go into, asked for once per visit. null: save them as downloads. Throws AbortError when you cancel. */
+  async function pickFolder() {
+    if (typeof showDirectoryPicker !== 'function') return null;
+    if (sm.dir && (await sm.dir.queryPermission({ mode: 'readwrite' })) === 'granted') return sm.dir;
+    try { return await showDirectoryPicker({ id: 'cubelab-clips', mode: 'readwrite' }); } catch (e) { if (e.name === 'AbortError') throw e; return null; }
+  }
+  async function keep(blob, name) {
+    if (!sm.dir) { download(blob, name); return; }
+    try {
+      const w = await (await sm.dir.getFileHandle(name, { create: true })).createWritable();
+      await w.write(blob); await w.close();
+    } catch (e) { alarm(); say(`Couldn’t write to the folder “${sm.dir.name}” (${e.message}). Is that disk full? This clip was offered as a download instead.`); download(blob, name); }
+  }
+  async function nextScramble() {
+    const s = sm.session; s.aim(null); show();
+    const alg = await newScramble('333').then((x) => x.alg, () => null);
+    if (sm.session === s && !s.scramble) { s.aim(alg); show(); }
+  }
+  async function awake(on) { try { if (on) sm.lock = await navigator.wakeLock.request('screen'); else if (sm.lock) { await sm.lock.release(); sm.lock = null; } } catch { /* then the screen may switch off */ } }
+
   const newRecorder = () => new ClipRecorder({ width: st.cap.aw, height: st.cap.ah, ...st.cap.clipRate(5_000_000) }).start();
 
   async function start() {
@@ -88,6 +118,7 @@ export function initSmart(st) {
     if (st.drills && st.drills.rec) { say('Stop the drill recording first.'); return; }
     sm.busy = true; show();
     try {
+      try { sm.dir = await pickFolder(); } catch { say('Pick a folder for the clips (make one on a disk with room: about 30 MB per solve), then they save themselves.'); return; }
       if (!st.cap.stream) {
         const devs = await st.cap.devices();
         const d = devs.find((x) => x.label === cal.device) || devs[Capture.preferred(devs)];
@@ -101,8 +132,8 @@ export function initSmart(st) {
       sm.session = new SmartSession();
       sm.session.begin(performance.now(), sm.cube.log.state);
       st.cap.onCanvas = (canvas, t) => { if (sm.rec) sm.rec.add(canvas, t); };
-      sm.timer = setInterval(tick, 100);
-      say('Recording. Scramble and solve as you normally do, as many as you like; hold each solved cube still for a second and the clip saves itself. The first time, allow the browser to download several files.');
+      sm.timer = setInterval(tick, 100); sm.seen = { frames: 0, t: performance.now() }; awake(true); nextScramble();
+      say('Recording. Scramble and solve as you normally do, as many as you like; hold each solved cube still until you hear the beep: that clip is saved. Several low beeps mean something is wrong, look here then.' + (sm.dir ? '' : ' Allow the browser to download several files.'));
     } finally { sm.busy = false; show(); }
   }
 
@@ -110,7 +141,10 @@ export function initSmart(st) {
     const c = sm.session && sm.session.clip;
     if (!c) return;
     $('#smTime').textContent = `${((performance.now() - c.t0) / 1000).toFixed(0)} s · ${c.moves.length} turns · ${sm.rec ? sm.rec.frames : 0} frames`;
-    const why = sm.session.due(performance.now());
+    const now = performance.now(), n = sm.rec ? sm.rec.frames : 0, seen = sm.seen;
+    if (n < seen.frames) seen.frames = n;   // the next clip has begun
+    if (n > seen.frames) { if (seen.off) say('The picture is back. Recording.'); sm.seen = { frames: n, t: now }; } else if (!seen.off && now - seen.t > 2500) { seen.off = true; alarm(); say('No picture is coming in: check the phone and its cable. Solves are not being filmed right now.'); }
+    const why = sm.session.due(now);
     if (why && !sm.cutting) cut(why).catch((e) => say('Couldn’t save a clip: ' + e.message));
   }
 
@@ -119,27 +153,32 @@ export function initSmart(st) {
     sm.cutting = true;
     try {
       const next = await newRecorder();
-      const done = sm.session.clip, rec = sm.rec, packets = sm.packets;
+      const done = sm.session.clip, ms = why === 'solved' ? sm.session.time() : null, rec = sm.rec, packets = sm.packets;
       sm.rec = next; sm.packets = [];
       sm.session.begin(performance.now(), sm.cube.log.state);
-      await save(done, rec, packets, why);
+      if (why === 'solved') nextScramble();
+      await save(done, rec, packets, why, ms);
     } finally { sm.cutting = false; }
   }
 
-  async function save(c, rec, packets, why) {
-    const clip = await rec.stop();
+  async function save(c, rec, packets, why, ms = null) {
+    if (rec.frames < 10) { rec.cancel(); alarm(); say('That solve wasn’t filmed (no picture came in), so nothing was saved for it.'); return; }
+    const secs = (performance.now() - c.t0) / 1000, clip = await rec.stop();
     const cal = sm.cal, when = new Date().toISOString(), stamp = when.slice(0, 19).replace(/[:T]/g, '-'), log = sm.cube.log;
     const json = {
       kind: 'camera-cube-smart', v: 1, when, ended: why, ...readLabels(), smartCube: sm.cube.model || sm.cube.name, note: $('#drillNote').value.trim(),
       // moves: m = turn by centre colour (white U, green F), tc = the cube's clock, tl = arrival on the page's clock (ms); tc null = recovered from the cube's history
-      startMoves: c.startMoves, moves: c.moves, gyro: c.gyro, endState: C.toFaceletString(c.state), endSolved: C.isSolved(c.state),
+      // scramble: the one on screen; scrambledAt: the solve starts with this move (null: another scramble was done); ms: its time
+      scramble: c.scramble, scrambledAt: c.scrambledAt, ms, startMoves: c.startMoves, moves: c.moves, gyro: c.gyro, endState: C.toFaceletString(c.state), endSolved: C.isSolved(c.state),
       // worked: turns worked out from the cube's state; jumps: turns lost for good (then the moves here are not complete)
       mismatches: log.mismatches + log.jumps, recovered: log.recovered, worked: log.worked, jumps: log.jumps, packets,
-      frames: clip.frames, dropped: clip.dropped, clipT0: clip.t0, fps: st.cap.fps(), size: [clip.width, clip.height], src: st.cap.settings(), flip: st.flip,
+      frames: clip.frames, dropped: clip.dropped, clipT0: clip.t0, fps: st.cap.fps(), load: st.cap.load(), ua: navigator.userAgent, size: [clip.width, clip.height], src: st.cap.settings(), flip: st.flip,
       placement: cal.placement, pose: { Rwc: cal.Rwc, z0: cal.z0 }, fovY: cal.fovY, colour: colourModelToJSON(cal.colour),
     };
-    download(new Blob([JSON.stringify(json)], { type: 'application/json' }), `camera-smart-${stamp}.json`);
-    setTimeout(() => download(clip.blob, `camera-smart-${stamp}.webm`), 300);
+    await keep(clip.blob, `camera-smart-${stamp}.webm`);   // the log comes last: where it is, the video is whole
+    if (!sm.dir) await new Promise((r) => setTimeout(r, 300));
+    await keep(new Blob([JSON.stringify(json)], { type: 'application/json' }), `camera-smart-${stamp}.json`);
+    beep(880); if (ms) sm.times.push(ms); sm.lastFps = clip.frames / secs;
     sm.saved++; sm.turns += c.moves.length; sm.lastSaved = json; sm.lastBlob = clip.blob;
     show();
   }
@@ -149,7 +188,7 @@ export function initSmart(st) {
     if (!s) return;
     sm.busy = true; show();
     while (sm.cutting) await new Promise((r) => setTimeout(r, 50));
-    clearInterval(sm.timer);
+    clearInterval(sm.timer); awake(false);
     st.cap.onCanvas = null; st.cap.recordOnly = false; st.mode = null;
     const c = s.clip, rec = sm.rec;
     sm.session = null; sm.rec = null;

@@ -8,35 +8,34 @@ import * as C from '../camera/cube/cube.js';
 import * as hub from '../smart/hub.js';
 import { openConnect } from '../smart/connect.js';
 import { autoConnect, autoText, onAuto } from '../smart/auto.js';
-
-let cubeMode = () => false; // is a drill open that wants the cube?
-import { ORI, REL, qangle } from '../smart/quat.js';
-import { humanMoves, joinHalves, writeHuman, reported } from '../smart/human.js';
+import { ORI, REL } from '../smart/quat.js';
+import { humanMoves, joinHalves, writeHuman } from '../smart/human.js';
 import { scrambleTo, warmUp } from '../smart/solve.js';
 import { sideways, holdFor } from '../smart/sets.js';
-import { deal, showState, lastAuf, pathOf, canon, canonOf, trim, splitAuf } from './data.js';
+import { deal, showState, lastAuf, pathOf, canon, canonOf, trim } from './data.js';
 import { A, save, algsOf, mainAlg, log, undo, times, needsAlg, addOwn, Picker } from './store.js';
 import { picture, isoSvg, fronts } from './draw.js';
+import { toPhysical, turnIn, turnsIn, pickHold, whereOff } from './hold.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const sec = (ms) => (ms === null || ms === undefined ? '–' : (ms / 1000).toFixed(2)), F = 'URFDLB', TOUCH = matchMedia('(hover: none)').matches, rnd = (n) => Math.floor(Math.random() * n);
+const sec = (ms) => (ms === null || ms === undefined ? '–' : (ms / 1000).toFixed(2)), TOUCH = matchMedia('(hover: none)').matches, rnd = (n) => Math.floor(Math.random() * n);
 export const MODES = [['cube', 'Smart cube'], ['space', 'Scramble + spacebar'], ['quiz', 'Recognise']];
 export const ORDERS = [['smart', 'Smart order'], ['odds', 'Like real solves'], ['random', 'Random'], ['once', 'Each once']];
 
-/** own-frame state → how the cube itself would look when held in `ori` (for the 3D view) */
-export function toPhysical(s, ori) { const g = C.ROTATIONS[ori].gather, m = ORI[ori].u2p, out = new Uint8Array(54); for (let i = 0; i < 54; i++) out[g[i]] = m[s[i]]; return out; }
-const turnIn = (ori, p) => F[ORI[ori].p2u[p]]; // a physical layer, named the way you hold it
+let cubeMode = () => false; // is a drill open that wants the cube?
+const wantsCube = () => cubeMode();
 
-export function openDrill({ set, cases, onClose = () => {} }) {
+/** goal: stop by itself after so many done right (a block of the 3×3 Sprint); back: what the way back is called; onClose(session, goal reached) */
+export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () => {} }) {
   const el = document.createElement('div'); el.className = 'al-drill';
-  el.innerHTML = `<div class="ad-top"><button type="button" class="btn ghost sm" data-back title="Esc">← ${esc(set.name)}</button><span class="ad-n">${cases.length === 1 ? esc(cases[0].name) : `${cases.length} cases`}</span>
+  el.innerHTML = `<div class="ad-top"><button type="button" class="btn ghost sm" data-back title="Esc">← ${esc(back)}</button><span class="ad-n"></span>
       <div class="seg-ctl" role="radiogroup" aria-label="How to practise">${MODES.map(([id, l]) => `<button type="button" role="radio" data-mode="${id}">${l}</button>`).join('')}</div>
       <select class="select sm" data-order aria-label="Order">${ORDERS.map(([id, l]) => `<option value="${id}">${l}</option>`).join('')}</select>
       ${set.id === 'pll' || set.id === 'zbll' ? '<label class="ad-opt" title="Off: the next case comes as soon as the alg is done"><input type="checkbox" data-auf /> finish the last U turn</label>' : ''}
       <button type="button" class="btn ghost sm ad-cube" data-cube></button></div>
     <div class="ad-body"><aside class="ad-side"><div class="ad-last"></div><div class="ad-sum"></div><div class="ad-list"></div></aside><main class="ad-stage"></main></div>`;
   document.body.append(el); document.body.classList.add('al-drilling');
-  const $ = (s) => el.querySelector(s), stage = $('.ad-stage');
+  const $ = (s) => el.querySelector(s), stage = $('.ad-stage'), right = () => session.filter((x) => x.ok).length, met = () => !!goal && right() >= goal;
   let mode = A.mode === 'cube' && !hub.connected() && !hub.supported() ? 'space' : A.mode, picker = new Picker(cases, A.order), st = null, view = null, session = [], last = null, seq = 0, hold = 0, raf = 0, alive = true, tNext = 0, tWrong = 0, slip = -1, fixTo = 0;
   $('[data-order]').value = A.order; if ($('[data-auf]')) $('[data-auf]').checked = A.auf;
 
@@ -52,7 +51,7 @@ export function openDrill({ set, cases, onClose = () => {} }) {
     const ok = session.filter((x) => x.ok), timed = ok.filter((x) => !x.shown && x.total !== null), mean = (f) => (timed.length ? timed.reduce((a, x) => a + f(x), 0) / timed.length : null);
     $('.ad-sum').innerHTML = session.length ? `<span><b>${session.length}</b> done</span>${session.length - ok.length ? `<span class="bad"><b>${session.length - ok.length}</b> missed</span>` : ''}<span>mean <b>${sec(mean((x) => x.total))}</b></span>${mode === 'cube' ? `<span>see it <b>${sec(mean((x) => x.recog ?? 0))}</b></span><span>turn it <b>${sec(mean((x) => x.exec))}</b></span>` : ''}` : '';
     $('.ad-list').innerHTML = session.slice().reverse().slice(0, 60).map((x, i) => `<button type="button" class="ad-row${x.ok ? '' : ' miss'}${x === last ? ' on' : ''}" data-i="${session.length - 1 - i}"><span>${esc(x.c.short)}</span><b>${x.ok ? sec(x.total) : 'missed'}</b><i>${x.recog !== null && x.recog !== undefined ? `${sec(x.recog)} + ${sec(x.exec)}` : x.shown ? 'alg shown' : ''}</i></button>`).join('');
-    lastBox();
+    $('.ad-n').textContent = goal ? `${set.name} · ${Math.min(goal, right())} of ${goal}` : cases.length === 1 ? cases[0].name : `${cases.length} cases`; lastBox();
   }
   function lastBox() {
     const x = last, box = $('.ad-last'); if (!x) { box.innerHTML = '<p class="hint">Each case shows up here when you’ve done it.</p>'; return; }
@@ -64,7 +63,7 @@ export function openDrill({ set, cases, onClose = () => {} }) {
   }
   function done(x) {
     const before = times(x.c.id).best; last = { total: x.exec === null || x.exec === undefined ? null : (x.recog || 0) + x.exec, ...x }; last.pb = last.ok && !last.shown && last.total !== null && before !== null && last.total < before;
-    log(x.c.id, x); session.push(last); if (!x.ok) picker.again(x.c, 3); side();
+    log(x.c.id, x); session.push(last); if (!x.ok) picker.again(x.c, 3); side(); if (met() && x.ok) setTimeout(close, mode === 'space' ? 1500 : 900);
   }
 
   // ------------------------------------------------------------ smart cube
@@ -80,15 +79,9 @@ export function openDrill({ set, cases, onClose = () => {} }) {
     });
   }
   const say = (t, cls = '') => { const s = stage.querySelector('.ad-say'); if (s) { s.innerHTML = t; s.className = `ad-say ${cls}`; } };
-  function chooseHold() {
-    const f = fronts(A.cross); if (hub.cube.kind === 'virtual') { if (!f.includes(hold)) hold = holdFor(A.cross); hub.virtualHold(hold); return hold; }
-    if (!hub.straight()) { hold = holdFor(A.cross); hub.recentre(hold, true); return hold; } // just connected: probably held the usual way, the first alg you finish tells
-    if (hub.cube.q) { const d = f.map((o) => [qangle(ORI[o].q, hub.cube.q), o]).sort((a, b) => a[0] - b[0]); hold = d[0][1]; return hold; }
-    if (!f.includes(hold)) hold = holdFor(A.cross); return hold;
-  }
   function nextCube(same = null) {
     if (!alive || mode !== 'cube' || !hub.connected()) return; clearTimeout(tNext); clearTimeout(tWrong);
-    const c = same ? same.c : picker.next(), shown = same ? true : needsAlg(c.id), d = dealCase(c, { plain: shown, same }), o = chooseHold();
+    const c = same ? same.c : picker.next(), shown = same ? true : needsAlg(c.id), d = dealCase(c, { plain: shown, same }), o = hold = pickHold(hold, A.cross);
     st = { ...d, shown, hold: o, states: ORI.map(() => d.state), path: pathOf(d.state, d.tokens), at: 0, turns: [], t0: performance.now(), missed: !!(same && same.missed), over: false };
     if (view) { view.set(toPhysical(d.state, o)); view.orient(hub.cube.q || ORI[o].q, true); }
     tokens(); say(''); clock();
@@ -113,16 +106,11 @@ export function openDrill({ set, cases, onClose = () => {} }) {
     }
     let at = -1; for (const k of fronts(A.cross)) for (let i = st.path.length - 1; i > at; i--) if (C.equal(st.path[i], st.states[k])) at = i;
     if (at >= 0) { st.at = at; st.since = n; st.off = false; } else st.off = n - (st.since || 0) > 2; if (st.shown) tokens();
-    clearTimeout(tWrong); tWrong = setTimeout(() => { if (st && !st.over && st.turns.length === n && n > 5) say(`Not solved. ${whereOff() || ''} Turn any layer all the way round to see the alg and start it again.`, 'bad'); }, 1400);
+    clearTimeout(tWrong); tWrong = setTimeout(() => { if (st && !st.over && st.turns.length === n && n > 5) say(`Not solved. ${went()} Turn any layer all the way round to see the alg and start it again.`, 'bad'); }, 1400);
   }
-  // how far the turns follow one of the case's algs, whichever way it's held
-  function bestRead() {
-    let best = { len: 0 }; for (const o of fronts(A.cross)) { const mine = canon(st.turns.map((x) => turnIn(o, F.indexOf(x.m[0])) + x.m.slice(1))); while (mine.length && /^U\d$/.test(mine[0])) mine.shift(); for (const a of algsOf(st.c)) { const b = canonOf(a.alg); let k = 0; while (k < mine.length && k < b.length && mine[k] === b[k]) k++; if (k > best.len) best = { len: k, alg: a.alg, of: b.length }; } } return best;
-  }
-  const tokensAt = (alg, groups) => { const list = splitAuf(alg).alg.split(' '); let k = 0; while (k < list.length && trim(canon(reported(list.slice(0, k + 1).join(' '), 0).turns.map((x) => x.m))).length <= groups) k++; return [list.slice(0, k), list.slice(k)]; };
-  function whereOff() { const b = bestRead(); if (b.len < 3) return ''; const [did, left] = tokensAt(b.alg, b.len); return left.length ? `Right up to <b>${esc(did.join(' '))}</b>, then it goes <b>${esc(left.slice(0, 3).join(' '))}</b>.` : ''; }
+  const went = () => whereOff(st.turns, algsOf(st.c), A.cross);
   function stuck() {
-    clearTimeout(tWrong); const note = whereOff(); if (!st.missed) { st.missed = true; const keep = st; done({ c: st.c, slot: st.slot, ok: false, recog: null, exec: null }); st = keep; }
+    clearTimeout(tWrong); const note = went(); if (!st.missed) { st.missed = true; const keep = st; done({ c: st.c, slot: st.slot, ok: false, recog: null, exec: null }); st = keep; }
     nextCube(st); say(`${note ? note + ' ' : ''}Here’s the alg. Do it now.`);
   }
   // right alg, but a quarter turn away from how the gyro says you hold it: your angle or the gyro is off.
@@ -136,7 +124,7 @@ export function openDrill({ set, cases, onClose = () => {} }) {
   function finish(o) {
     if (o === st.hold) slip = -1;
     clearTimeout(tWrong); st.over = true; const t = st.turns, t1 = t[0].t, end = t[t.length - 1].t, wait = t1 - st.t0, recog = wait > 15000 ? null : Math.max(0, wait), exec = end - t1; st.total = (recog || 0) + exec;
-    const mine = trim(canon(t.map((x) => turnIn(o, F.indexOf(x.m[0])) + x.m.slice(1)))).join(), hit = algsOf(st.c).find((a) => canonOf(a.alg).join() === mine);
+    const mine = trim(canon(turnsIn(o, t))).join(), hit = algsOf(st.c).find((a) => canonOf(a.alg).join() === mine);
     const read = joinHalves(humanMoves(t, { start: o, gyroWeight: o === st.hold ? 2.5 : 0 }).moves); let p = 0, q = read.length; while (p < q && read[p].face === 'U') p++; while (q > p && read[q - 1].face === 'U') q--;
     const did = writeHuman(read.slice(p, q)), plain = hit ? hit.alg : did;
     if (!st.missed || st.shown) done({ c: st.c, slot: st.slot, ok: true, shown: st.shown, recog, exec, alg: plain || null, did: hit && hit.alg === st.main ? '' : did, canAdd: !hit && did.split(' ').length > 3, stop: stopAt(read.slice(p, q), exec) });
@@ -205,7 +193,7 @@ export function openDrill({ set, cases, onClose = () => {} }) {
   window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey); el.addEventListener('pointerdown', touch); el.addEventListener('pointerup', touch);
   const offs = [hub.on('move', onMove), hub.on('gyro', (q) => { if (view && mode === 'cube') view.orient(q); }), hub.on('battery', paintCube), hub.on('status', () => { paintCube(); if (mode === 'cube') start(); }), onAuto(() => { const p = stage.querySelector('[data-auto]'); if (p) p.textContent = autoText(); })];
   let lock = null; navigator.wakeLock?.request('screen').then((l) => { if (alive) lock = l; else l.release(); }).catch(() => {});
-  function close() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(tNext); clearTimeout(tWrong); offs.forEach((f) => f()); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); if (view) view.destroy(); if (lock) lock.release(); el.remove(); document.body.classList.remove('al-drilling', 'timing'); save(true); onClose(session); }
-  start(); cubeMode = () => alive && mode === 'cube'; autoConnect({ when: () => cubeMode() });
+  function close() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(tNext); clearTimeout(tWrong); offs.forEach((f) => f()); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); if (view) view.destroy(); if (lock) lock.release(); el.remove(); document.body.classList.remove('al-drilling', 'timing'); save(true); onClose(session, met()); }
+  start(); cubeMode = () => alive && mode === 'cube'; autoConnect({ when: wantsCube });
   return { close, get state() { return st; }, get mode() { return mode; } };
 }

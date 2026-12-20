@@ -40,9 +40,11 @@ async function look() {
 }
 const again = (ms = 0) => { next = performance.now() + ms; tick(); };
 
-/** Switch it on for this page. when: is a cube any use right now? busy: is a solve running that mustn't lose the cube to another tab? */
-export function autoConnect({ when = () => true, busy = () => false } = {}) {
-  const first = !opt; opt = { when, busy }; if (!first) { again(); return; }
+const always = () => true, never = () => false, whens = new Set(), busies = new Set();
+/** Switch it on for this page. when: is a cube any use right now? busy: is a solve running that mustn't lose the cube to another tab?
+ *  Several parts of a page can ask; one that wants the cube is enough. */
+export function autoConnect({ when = always, busy = never } = {}) {
+  const first = !opt; whens.add(when); busies.add(busy); opt = { when: () => [...whens].some((f) => f()), busy: () => [...busies].some((f) => f()) }; if (!first) { again(); return; }
   hub.on('status', (c) => {
     // quiet for minutes and then gone: it fell asleep, so don't call it right back
     if (c.status === 'off') again(was && performance.now() - Math.max(c.lastMove, c.since) > 60000 ? 15000 : 300); else { if (c.status === 'on') ctl = null; tick(); } // found: from here nothing may call this search off

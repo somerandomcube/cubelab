@@ -20,14 +20,15 @@ export const cubeBtn = () => `<button type="button" class="btn ghost sm sx-cube$
 
 /** One scramble → one run. */
 export class CubeRun {
-  /** start(t): the first turn on a finished scramble, return true if that starts the run; change(): redraw the scramble; first(t): first turn; solved(t): the cube is solved; late(): more turns came in after the stop */
-  constructor({ change, first, solved, start = null, late = () => {}, running, t0 }) {
-    Object.assign(this, { change, first, solved, start, late, running, t0, g: null, scr: '', turns: [], valid: false, mine: false, until: 0 }); runs.add(this); // mine: the run began with the cube on this scramble
+  /** start(t): the first turn on a finished scramble, return true if that starts the run; change(): redraw the scramble; first(t): first turn; solved(t): the cube is solved; late(): more turns came in after the stop;
+   *  goal(state): what counts as solved (a cross, say); blind: check a 3BLD go */
+  constructor({ change, first, solved, start = null, late = () => {}, running, t0, goal = C.isSolved, blind = true }) {
+    Object.assign(this, { change, first, solved, start, late, running, t0, goal, blind, g: null, scr: '', turns: [], valid: false, mine: false, until: 0 }); runs.add(this); // mine: the run began with the cube on this scramble
     this.guide = new Guide((g) => { const was = this.g && this.g.ready; this.g = g; if (g.ready && !was) hub.settle(); this.change(); });
     this.off = [
       hub.on('move', (e) => this._move(e)),
       // turns were lost for good: no verdict from what is left, but a solved cube still stops the clock
-      hub.on('state', (s) => { if (this.running()) { this.valid = false; if (this.mine && C.isSolved(s)) this.solved(performance.now()); } else if (this.scr) this.load(this.scr); }),
+      hub.on('state', (s) => { if (this.running()) { this.valid = false; if (this.mine && this.goal(s)) this.solved(performance.now()); } else if (this.scr) this.load(this.scr); }),
       hub.on('status', (c) => { if (c.status === 'off') this._drop(); this.change(); }),
     ];
   }
@@ -46,7 +47,7 @@ export class CubeRun {
       if (!this.valid) return; this.from = this.t0();
       this.turns.push({ m: e.m, t: Math.max(0, Math.round(e.t - this.t0())), q: e.q });
       if (this.turns.length === 1) this.first(e.t);
-      if (C.isSolved(e.state)) this.solved(e.t);
+      if (this.goal(e.state)) this.solved(e.t);
       return;
     }
     if (this.until && performance.now() < this.until && e.t <= this.ended + 60) { this.turns.push({ m: e.m, t: this.turns.length ? this.turns[this.turns.length - 1].t + 60 : 0, q: e.q }); this.late(); return; }
@@ -56,7 +57,7 @@ export class CubeRun {
   result(memoMs = 0) {
     if (!this.valid || !this.turns.length) return null;
     if (!this.until) { this.ended = performance.now(); this.until = this.ended + 2000; } // the last turns can come in late; what you turn after the stop doesn't count
-    try { return { bt: packSolve(this.turns, roomy() ? hub.gyroBetween(this.from, this.from + this.turns[this.turns.length - 1].t) : []), check: checkBlind({ scramble: this.scr, turns: this.turns, memoMs }) }; } catch (e) { console.error(e); return null; }
+    try { return { bt: packSolve(this.turns, roomy() ? hub.gyroBetween(this.from, this.from + this.turns[this.turns.length - 1].t) : []), check: this.blind ? checkBlind({ scramble: this.scr, turns: this.turns, memoMs }) : null }; } catch (e) { console.error(e); return null; }
   }
   destroy() { runs.delete(this); this._drop(); this.off.forEach((f) => f()); }
 }
