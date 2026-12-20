@@ -3,13 +3,15 @@
 
 import * as main from './hub.js';
 import { VIRTUAL_KEYS } from './hub.js';
+import { autoOn, autoText, onAuto, stayOff } from './auto.js';
 
 // the "It is solved" button next to a scramble (guide.js), on every page
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-cube-solved]'); if (b) { b.blur(); main.markSolved(); } });
 
 /** The window for one cube module (hub.js, or a second copy of it for a second cube) → a function that opens it. */
 export function connectWindow(hub, { virtual = true, title = 'Bluetooth cube' } = {}) {
-let dlg = null;
+let dlg = null, going = false;
+const auto = () => hub === main && autoOn(); // only the page's own cube is looked for by itself
 const $ = (s) => dlg.querySelector(s);
 const browser = () => (/Edg\//.test(navigator.userAgent) ? 'edge' : /OPR\//.test(navigator.userAgent) ? 'opera' : 'chrome');
 
@@ -25,10 +27,11 @@ function build() {
   const by = {}; for (const [k, m] of Object.entries(VIRTUAL_KEYS)) (by[m] ||= []).push(k.toUpperCase());
   $('.bt-keys div').innerHTML = Object.entries(by).map(([m, k]) => `<span><kbd>${k.join('/')}</kbd> ${m}</span>`).join('');
   const go = async (mac) => {
+    going = true;
     say(state === 'blocked' ? 'Looking for the cube. Keep turning a layer…' : 'Connecting…'); dlg.classList.add('busy');
     try {
       await (mac ? hub.retryWithMac(mac) : hub.connectReal());
-      say('Connected. Hold the cube white on top, green facing you, and press Straighten gyro.'); $('.bt-mac').hidden = true;
+      say(HOLD); $('.bt-mac').hidden = true;
     } catch (e) {
       if (!(e instanceof hub.NeedMac)) $('.bt-mac').hidden = true;
       if (e instanceof hub.NoHelper) say('The cube helper isn’t running on this PC. Start “Cube helper”, then press Connect again. Or use Edge, which needs no helper.');
@@ -39,7 +42,7 @@ function build() {
       } else if (e.name === 'NotFoundError') say('No cube chosen. Turn a layer to wake the cube, then try again.');
       else say(`That didn’t work: ${e.message}`);
     }
-    dlg.classList.remove('busy'); paint();
+    going = false; dlg.classList.remove('busy'); paint();
   };
   dlg.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (e.target === dlg || (b && 'x' in b.dataset)) { dlg.close(); return; }
@@ -49,18 +52,20 @@ function build() {
     else if ('virt' in d) { await hub.connectVirtual(); dlg.close(); }
     else if ('straight' in d) say(hub.recentre() ? 'Gyro straightened.' : 'No gyro data yet. Move the cube a little and try again.');
     else if ('solved' in d) say((await hub.markSolved()) ? 'Set to solved.' : 'The cube didn’t take it. Turn a layer and try again.');
-    else if ('off' in d) { hub.disconnect(); say(''); }
+    else if ('off' in d) { if (hub === main) { stayOff(); say('Disconnected. It stays off until you press Connect.'); } else { hub.disconnect(); say(''); } }
     paint();
   });
   $('.bt-mac').addEventListener('submit', (e) => { e.preventDefault(); go($('.bt-mac input').value.trim()); });
-  hub.on('status', () => dlg.open && paint()); hub.on('battery', () => dlg.open && paint());
+  hub.on('status', (c) => { if (!dlg.open) return; if (c.status === 'on' && !going) { say(c.kind === 'gan' ? HOLD : ''); $('.bt-mac').hidden = true; } paint(); }); if (hub === main) onAuto(() => { if (dlg.open && !going && !hub.connected() && autoText()) say(autoText()); });
+  hub.on('battery', () => dlg.open && paint());
 }
 const say = (t) => { $('.bt-say').textContent = t; };
+const HOLD = 'Connected. Hold the cube white on top, green facing you, and press Straighten gyro.';
 let state = 'ok';
 // Says so when this browser can't reach a cube by itself. Windows opens microsoft-edge: links in Edge.
 async function check() {
   state = await hub.bluetoothState();
-  if (state !== 'ok') say(hub.bluetoothText(state));
+  if (auto() && autoText()) say(autoText()); else if (state !== 'ok') say(hub.bluetoothText(state));
   $('[data-edge]').href = 'microsoft-edge:' + location.href.split('#')[0];
   paint();
 }
@@ -73,7 +78,7 @@ function paint() {
 }
 return function openConnect() {
   if (!dlg) build();
-  say(hub.connected() ? '' : hub.supported() ? 'Turn a layer to wake the cube, then press Connect.' : '');
+  say(hub.connected() ? '' : auto() && autoText() ? autoText() : hub.supported() ? 'Turn a layer to wake the cube, then press Connect.' : '');
   $('.bt-mac').hidden = true; paint(); dlg.showModal();
   if (!hub.connected()) check();
 }

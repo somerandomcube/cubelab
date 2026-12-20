@@ -280,6 +280,7 @@ const startMemo = () => { if (smart.ready && (tState === 'idle' || tState === 's
 // what the Bluetooth cube asks for (timer-smart.js decides when)
 const fromCube = {
   running: () => tState === 'running',
+  busy: () => tState !== 'idle' && tState !== 'stopped',
   t0: () => t0,
   scrambled() { // the scramble is on the cube
     if ((tState !== 'idle' && tState !== 'stopped') || opts.input === 'typing' || !smart.turnStarts()) return;

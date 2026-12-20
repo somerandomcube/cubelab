@@ -11,19 +11,25 @@ export class NoHelper extends Error { constructor() { super('the cube helper isn
 
 export const helperCan = () => /Windows/.test(globalThis.navigator ? navigator.userAgent : '');
 
-const open = () => new Promise((resolve, reject) => {
+const open = (signal) => new Promise((resolve, reject) => {
   let ws; try { ws = new WebSocket(URL_); } catch { reject(new NoHelper()); return; }
+  if (signal) signal.addEventListener('abort', () => ws.close()); // the line this search had is closed with it
   ws.onopen = () => resolve(ws); ws.onerror = () => reject(new NoHelper());
 });
 const toHex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 const fromHex = (h) => Uint8Array.from(h.match(/../g) || [], (x) => parseInt(x, 16));
 
-/** Finds the cube (up to half a minute: it only answers while it's awake). */
-export async function pickWithHelper() {
-  const ws = await open();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Asks a CubeLab tab in the background to let go of the cube (js/smart/auto.js listens there). */
+const askTabs = () => { try { const c = new BroadcastChannel('cubelab.cube'); c.postMessage('want'); c.close(); } catch { /* then you close it yourself */ } };
+
+/** Finds the cube (up to half a minute: it only answers while it's awake). With a signal it goes on until that stops it;
+ *  looking() runs once the helper is there. */
+export async function pickWithHelper(signal = null, looking = () => {}) {
+  const ws = await open(signal); looking();
   const device = new EventTarget(), state = new EventTarget(), writes = new Map();
   let n = 0, step = null; // step: the answer being waited for
-  const ask = (op) => new Promise((resolve, reject) => { step = { resolve, reject }; ws.send(JSON.stringify({ op })); });
+  const ask = (op) => new Promise((resolve, reject) => { if (ws.readyState !== 1) { reject(new Error('the cube helper stopped')); return; } step = { resolve, reject }; ws.send(JSON.stringify({ op })); });
   const gone = () => { for (const w of writes.values()) w.reject(new Error('the cube disconnected')); writes.clear(); if (step) step.reject(new Error('the cube helper stopped')); step = null; device.dispatchEvent(new Event('gattserverdisconnected')); };
   ws.onclose = gone;
   ws.onmessage = (e) => {
@@ -34,12 +40,17 @@ export async function pickWithHelper() {
     else if (step) {
       const s = step; step = null;
       if (m.ev === 'error') s.reject(new Error(m.msg));
-      else if (m.ev === 'busy') s.reject(new Error('another tab has the cube. Disconnect it there first'));
+      else if (m.ev === 'busy') s.reject(Object.assign(new Error('another tab has the cube. Disconnect it there first'), { name: 'Busy' }));
       else if (m.ev === 'none') s.reject(new DOMException('no cube heard', 'NotFoundError'));
       else s.resolve(m);
     }
   };
-  let hit; try { hit = await ask('find'); } catch (e) { ws.close(); throw e; }
+  let hit = null;
+  for (let busy = 0; !hit;) {
+    try { hit = await ask('find'); } catch (e) {
+      if (e.name === 'Busy' && busy++ < 5) { askTabs(); await sleep(700); } else if (!(signal && e.name === 'NotFoundError')) { ws.close(); throw e; }
+    }
+  }
   const command = { writeValueWithResponse: (b) => new Promise((resolve, reject) => {
     if (ws.readyState !== 1) { reject(new Error('the cube disconnected')); return; }
     writes.set(++n, { resolve, reject }); ws.send(JSON.stringify({ op: 'write', id: n, hex: toHex(new Uint8Array(b.buffer || b, b.byteOffset || 0, b.byteLength)) }));

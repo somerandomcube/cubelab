@@ -6,6 +6,7 @@ import { newScramble, preload } from '../scramble.js';
 import * as C from '../camera/cube/cube.js';
 import * as hub1 from '../smart/hub.js';
 import { openConnect, connectWindow } from '../smart/connect.js';
+import { autoConnect } from '../smart/auto.js';
 import { Guide, followHtml, fixHtml } from '../smart/guide.js';
 import { oneAway } from '../smart/missed.js';
 import { packSolve } from '../smart/recon.js';
@@ -110,23 +111,26 @@ const stopAll = () => { for (const p of P) p.cancel(); };
 // ---------------------------------------------------------------- one player
 function player(i) {
   const p = {
-    i, el: null, st: 'idle', t0: 0, held: 0, turns: [], hub: null, offs: [], guide: null, set: false, view: null, saved: null, cool: 0, say: '', $: (s) => p.el.querySelector(s),
-    reset() { clearTimeout(p.held); p.st = 'idle'; p.turns = []; p.set = false; if (p.el) p.look(); },
-    cancel() { clearTimeout(p.held); if (p.st !== 'idle') { p.st = 'idle'; p.turns = []; p.look(); } },
+    i, el: null, st: 'idle', t0: 0, held: 0, turns: [], hub: null, offs: [], guide: null, set: false, view: null, saved: null, cool: 0, say: '', byCube: false, aside: false, // aside: the cube connected in the middle of a go started without it: leave that one alone
+    $: (s) => p.el.querySelector(s),
+    reset() { clearTimeout(p.held); p.st = 'idle'; p.aside = false; p.turns = []; p.set = false; if (p.el) p.look(); },
+    cancel() { clearTimeout(p.held); if (p.st !== 'idle') { p.st = 'idle'; p.turns = []; p.look(); p.back(); } },
+    /** that go is over: from here the cube counts */
+    back() { if (!p.aside) return; p.aside = false; if (round() && !round().res[i]) p.deal(round().scr); p.look(); },
     /** may this player start now? */
     can: () => !!round() && !round().res[i] && over() === null && G.on && performance.now() > p.cool,
     down() {
       if (p.st === 'running') { p.stop(performance.now()); return; } if (p.st !== 'idle' || !p.can()) return;
       if (p.cubed()) { p.tell(p.set ? 'starts on your first turn' : 'scramble your cube first'); return; }
-      p.st = 'holding'; p.look(); p.held = setTimeout(() => { if (p.st === 'holding') { p.st = 'ready'; p.look(); news(p, 'ready'); } }, HOLD);
+      p.st = 'holding'; p.byCube = false; p.look(); p.held = setTimeout(() => { if (p.st === 'holding') { p.st = 'ready'; p.look(); news(p, 'ready'); } }, HOLD);
     },
-    up() { clearTimeout(p.held); if (p.st === 'ready') p.start(performance.now()); else if (p.st === 'holding') { p.st = 'idle'; p.look(); } },
-    start(at) { p.st = 'running'; p.t0 = at; p.turns = []; p.say = ''; p.look(); news(p, 'running'); cancelAnimationFrame(tick); tick = requestAnimationFrame(run); },
+    up() { clearTimeout(p.held); if (p.st === 'ready') p.start(performance.now()); else if (p.st === 'holding') { p.st = 'idle'; p.look(); p.back(); } },
+    start(at, byCube = false) { p.st = 'running'; p.byCube = byCube; p.t0 = at; p.turns = []; p.say = ''; p.look(); news(p, 'running'); cancelAnimationFrame(tick); tick = requestAnimationFrame(run); },
     stop(at) {
       const cube = p.cubed(), solved = !cube || C.isSolved(p.hub.cube.state), ms = Math.max(10, Math.round(at - p.t0)), pen = solved ? 0 : oneAway(p.hub.cube.state) ? 2 : 'dnf', n = G.rounds.length - 1, r = { ms, pen };
-      p.st = 'idle'; p.set = false; p.cool = performance.now() + 500; send({ t: 'res', i: n, r }); if (i === G.me && O.save) record(p, r, n, cube); result(i, r, n); p.tell(solved ? '' : pen === 2 ? 'one turn away: +2' : 'the cube isn’t solved: DNF');
+      p.st = 'idle'; p.set = p.aside = false; p.cool = performance.now() + 500; send({ t: 'res', i: n, r }); if (i === G.me && O.save) record(p, r, n, cube); result(i, r, n); p.tell(solved ? '' : pen === 2 ? 'one turn away: +2' : 'the cube isn’t solved: DNF');
     },
-    cubed: () => !!(p.hub && p.hub.connected() && CUBE.has(G.event)),
+    cubed: () => !!(p.hub && !p.aside && p.hub.connected() && CUBE.has(G.event)),
     tell(t) { p.say = t; p.look(); },
     deal(scr) { const c = p.cubed(), own = p.$('.mt-own'); own.className = 'scramble small mt-own'; own.textContent = scr; p.$('.scr-fix').innerHTML = ''; p.el.classList.toggle('cubed', c); if (c) { p.guide ||= new Guide((g) => follow(p, g)); p.guide.load(scr, p.hub.cube.state); } else if (p.guide) { p.guide.seq++; p.guide.target = null; p.guide.path = null; p.guide.moves = []; } },
     look() {
@@ -155,12 +159,12 @@ function sit(p, hub) {
   on('move', (e) => {
     if (p.view) p.view.turn(e.m); send({ t: 'm', m: e.m }); if (!p.cubed()) return;
     if (p.st === 'running') { p.turns.push({ m: e.m, t: Math.max(0, e.t - p.t0), q: e.q }); if (C.isSolved(e.state)) p.stop(e.t); return; }
-    if (p.set && p.st === 'idle' && p.can()) { p.start(e.t); p.turns.push({ m: e.m, t: 0, q: e.q }); return; }
+    if (p.set && p.st === 'idle' && p.can()) { p.start(e.t, true); p.turns.push({ m: e.m, t: 0, q: e.q }); return; }
     if (p.guide) p.guide.move(e.m, e.state);
   });
   on('gyro', (q) => { if (p.view) p.view.orient(q); const now = performance.now(); if (net && now - sent > 80) { sent = now; send({ t: 'g', q: q.map((x) => Math.round(x * 1000) / 1000) }); } });
   on('state', (s) => { if (p.view) p.view.set(s); send({ t: 'cube', on: true, state: Array.from(s) }); if (p.cubed() && p.st === 'running') { if (C.isSolved(s)) p.stop(performance.now()); } else if (p.cubed() && round() && !round().res[p.i]) p.deal(round().scr); });
-  on('status', (c) => { if (c.status === 'connecting') return; if (c.status === 'off' && p.st === 'running') p.tell('cube disconnected: press any key to stop'); show(p, hub.connected()); cubeNews(); if (round() && !round().res[p.i] && p.st !== 'running') { p.set = false; p.deal(round().scr); p.look(); } paint(); });
+  on('status', (c) => { if (c.status === 'connecting') return; if (c.status === 'on') p.aside = p.st !== 'idle' && !p.byCube; if (c.status === 'off' && p.st === 'running' && p.byCube) p.tell('cube disconnected: press any key to stop'); else if (c.status === 'on' && p.st === 'running') p.tell(''); show(p, hub.connected()); cubeNews(); if (round() && !round().res[p.i] && p.st !== 'running') { p.set = false; p.deal(round().scr); p.look(); } paint(); });
   if (hub.connected()) show(p, true);
 }
 async function show(p, on) {
@@ -207,4 +211,5 @@ document.addEventListener('sync-may', (e) => { if (G) e.preventDefault(); });
 addEventListener('pagehide', () => { if (online()) send({ t: 'bye' }); });
 addEventListener('beforeunload', (e) => { if (G && G.rounds.some((r) => r.res.some(Boolean)) && over() === null) e.preventDefault(); });
 addEventListener('hashchange', () => { if (!G) setup(); }); // an invite link opened in this tab
+autoConnect({ when: () => !!G && CUBE.has(G.event), busy: () => P.some((p) => p.st !== 'idle') });
 preload(); setup();

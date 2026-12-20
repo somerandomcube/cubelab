@@ -7,6 +7,9 @@
 import * as C from '../camera/cube/cube.js';
 import * as hub from '../smart/hub.js';
 import { openConnect } from '../smart/connect.js';
+import { autoConnect, autoText, onAuto } from '../smart/auto.js';
+
+let cubeMode = () => false; // is a drill open that wants the cube?
 import { ORI, REL, qangle } from '../smart/quat.js';
 import { humanMoves, joinHalves, writeHuman, reported } from '../smart/human.js';
 import { scrambleTo, warmUp } from '../smart/solve.js';
@@ -67,7 +70,7 @@ export function openDrill({ set, cases, onClose = () => {} }) {
   // ------------------------------------------------------------ smart cube
   function cubeStage() {
     if (!hub.connected()) {
-      stage.innerHTML = `<div class="ad-empty"><h2>Connect your cube</h2><p>The case shows up on screen and you do the alg on the cube in your hands, whatever state it’s in. Nothing to scramble, and the next case comes by itself.</p><div class="btn-row center"><button type="button" class="btn primary" data-cube>Connect a cube</button><button type="button" class="btn" data-mode="space">No smart cube</button></div></div>`; view = null; return;
+      stage.innerHTML = `<div class="ad-empty"><h2>Connect your cube</h2><p>The case shows up on screen and you do the alg on the cube in your hands, whatever state it’s in. Nothing to scramble, and the next case comes by itself.</p><p class="hint" data-auto>${autoText()}</p><div class="btn-row center"><button type="button" class="btn primary" data-cube>Connect a cube</button><button type="button" class="btn" data-mode="space">No smart cube</button></div></div>`; view = null; return;
     }
     stage.innerHTML = '<canvas class="ad-view" aria-label="The case, held like your cube"></canvas><div class="ad-tokens"></div><div class="ad-time"></div><div class="ad-say"></div><div class="ad-foot"><button type="button" class="btn ghost sm" data-show>Show the alg</button><button type="button" class="btn ghost sm" data-skip>Skip</button></div>';
     import('../smart/view3d.js').then(({ CubeView }) => {
@@ -79,6 +82,7 @@ export function openDrill({ set, cases, onClose = () => {} }) {
   const say = (t, cls = '') => { const s = stage.querySelector('.ad-say'); if (s) { s.innerHTML = t; s.className = `ad-say ${cls}`; } };
   function chooseHold() {
     const f = fronts(A.cross); if (hub.cube.kind === 'virtual') { if (!f.includes(hold)) hold = holdFor(A.cross); hub.virtualHold(hold); return hold; }
+    if (!hub.straight()) { hold = holdFor(A.cross); hub.recentre(hold, true); return hold; } // just connected: probably held the usual way, the first alg you finish tells
     if (hub.cube.q) { const d = f.map((o) => [qangle(ORI[o].q, hub.cube.q), o]).sort((a, b) => a[0] - b[0]); hold = d[0][1]; return hold; }
     if (!f.includes(hold)) hold = holdFor(A.cross); return hold;
   }
@@ -103,6 +107,7 @@ export function openDrill({ set, cases, onClose = () => {} }) {
     // one layer all the way round: "I'm stuck"
     if (n >= 4 && st.turns.slice(-4).every((x) => x.m === e.m)) { stuck(); return; }
     const o = [st.hold, ...fronts(A.cross)].find((k) => set.done(st.states[k], A.auf)); if (o !== undefined) {
+      if (!hub.straight()) { hub.recentre(o); finish(o); return; }
       if (o === st.hold || !hub.cube.q) { finish(o); return; }
       if (!set.done(st.states[st.hold], false)) { turned(o); return; } // only the last U turn is missing: an N or H perm looks done from another side
     }
@@ -198,9 +203,9 @@ export function openDrill({ set, cases, onClose = () => {} }) {
   };
   const touch = (e) => { if (mode !== 'space' || e.pointerType === 'mouse' || e.target.closest('button, select, .ad-side, .ad-top')) return; e.preventDefault(); if (e.type === 'pointerdown') press(); else release(); };
   window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey); el.addEventListener('pointerdown', touch); el.addEventListener('pointerup', touch);
-  const offs = [hub.on('move', onMove), hub.on('gyro', (q) => { if (view && mode === 'cube') view.orient(q); }), hub.on('battery', paintCube), hub.on('status', () => { paintCube(); if (mode === 'cube') start(); })];
+  const offs = [hub.on('move', onMove), hub.on('gyro', (q) => { if (view && mode === 'cube') view.orient(q); }), hub.on('battery', paintCube), hub.on('status', () => { paintCube(); if (mode === 'cube') start(); }), onAuto(() => { const p = stage.querySelector('[data-auto]'); if (p) p.textContent = autoText(); })];
   let lock = null; navigator.wakeLock?.request('screen').then((l) => { if (alive) lock = l; else l.release(); }).catch(() => {});
   function close() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(tNext); clearTimeout(tWrong); offs.forEach((f) => f()); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); if (view) view.destroy(); if (lock) lock.release(); el.remove(); document.body.classList.remove('al-drilling', 'timing'); save(true); onClose(session); }
-  start();
+  start(); cubeMode = () => alive && mode === 'cube'; autoConnect({ when: () => cubeMode() });
   return { close, get state() { return st; }, get mode() { return mode; } };
 }

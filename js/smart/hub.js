@@ -1,10 +1,10 @@
 // One smart cube per page: the real one over Bluetooth, or the virtual one (keyboard and mouse).
 // Everything that uses a cube listens here, so it never matters which one is connected.
-//   on('status' | 'move' | 'gyro' | 'state' | 'battery', fn) → unsubscribe
+//   on('status' | 'move' | 'gyro' | 'state' | 'battery', fn) → unsubscribe ('hand': you start connecting by hand, 'cube' or 'virtual', or that ended, '')
 //   move: { m: "R" | "R'", p, dir, t (ms, performance clock, smoothed by the cube's own clock), q, state }
 
 import * as C from '../camera/cube/cube.js';
-import { SmartCube, NeedMac, pickCube, smartSupported, bluetoothState, bluetoothText, helperCan, NoHelper } from '../camera/smart/ble.js';
+import { SmartCube, NeedMac, pickCube, findKnown, smartSupported, bluetoothState, bluetoothText, helperCan, NoHelper } from '../camera/smart/ble.js';
 import { qmul, qconj, qnorm, ORI, nearestOri } from './quat.js';
 
 const listeners = {};
@@ -18,7 +18,7 @@ export const cube = {
   q: null,           // where the cube points now (world: x right, y up, z towards you), null without a gyro
   hasGyro: false, since: 0, lastMove: 0,
 };
-let dev = null, basis = null, raw = null, clock = null;
+let dev = null, basis = null, raw = null, clock = null, sure = false, hands = 0; // sure: somebody has said how the cube is held; until then the gyro's zero is a guess
 
 // ---------------------------------------------------------------- gyro
 // The sensor's axes → the cube's: x stays, sensor z is the cube's up, sensor y points away from you.
@@ -38,14 +38,17 @@ export function gyroBetween(t0, t1) {
   return cube.hasGyro ? out : [];
 }
 const toBody = ([w, x, y, z]) => [w, x, z, -y];
-/** You say the cube points white up, green towards you right now (or another known way). */
-export function recentre(ori = 0) {
+/** You say the cube points white up, green towards you right now (or another known way). guess: only likely */
+export function recentre(ori = 0, guess = false) {
   if (!raw) return false;
+  if (!guess) sure = true;
   basis = qmul(raw, qconj(ORI[ori].q)); point(ORI[ori].q);
   return true;
 }
-/** Nudge the zero so the cube sits exactly on the nearest of the 24 ways (drift correction). */
-export function settle(maxDeg = 35) { if (!cube.q) return false; const n = nearestOri(cube.q); return n.deg < maxDeg && recentre(n.i); }
+/** do we know how the cube is held? */
+export const straight = () => cube.kind !== 'gan' || !raw || sure;
+/** The scramble is done, so you hold it white up, green towards you. A zero we know is only nudged: onto the nearest of the 24 ways. */
+export function settle(maxDeg = 35) { if (!cube.q) return false; if (!straight()) return recentre(); const n = nearestOri(cube.q); return n.deg < maxDeg && recentre(n.i); }
 /** The cube was really in hold `real` when the gyro said hold `seen`: turn the zero by the difference. */
 export function nudge(seen, real) {
   if (!basis || !raw || seen === real) return false;
@@ -78,12 +81,30 @@ export const supported = () => smartSupported() || helperCan();
 export { NeedMac, NoHelper, bluetoothState, bluetoothText, helperCan };
 export const connected = () => cube.status === 'on';
 
+/** nothing connected, and nobody is connecting by hand */
+export const free = () => cube.status === 'off' && !hands;
+/** What you do by hand comes first: 'hand' stops the search that runs by itself (auto.js) and says when it may go on. */
+async function byHand(what, f) { hands++; emit('hand', what); try { return await f(); } finally { hands--; if (!hands) emit('hand', ''); } }
+
 /** Opens the browser's Bluetooth chooser (must come from a click). Throws NeedMac when the address has to be typed.
  *  mac: a typed address, or '' to reach the last cube again without the chooser. */
-export async function connectReal(mac = null) {
+export const connectReal = (mac = null) => byHand('cube', async () => {
   // '' = the same cube again without the list; a line to the cube helper can't be used twice
   if (!dev || dev.virtual || mac === null || (dev.device.stale && dev.device.stale())) { const picked = await pickCube(); disconnect(); dev = { device: picked }; }
   setStatus('connecting', { kind: 'gan', name: dev.device.name || 'GAN cube' });
+  try { await open(mac); } catch (e) { setStatus('off', { kind: null }); throw e; }
+});
+/** The cube this browser had before, without a click. Nothing shows until it's there. false: this browser needs a click for it.
+ *  looking() runs when the search is really on. */
+export async function connectKnown(signal, looking) {
+  const old = dev && dev.device, device = await findKnown(old, signal, looking);
+  if (!device) return false;
+  if (device !== old) dev = { device };
+  const me = dev, stop = () => me.sc && me.sc.close(); signal.addEventListener('abort', stop);
+  try { if (signal.aborted) { device.gatt.disconnect(); throw signal.reason; } cube.name = device.name || 'GAN cube'; await open(null, signal); } finally { signal.removeEventListener('abort', stop); }
+  return true;
+}
+async function open(mac, signal = null) {
   const me = dev, mine = () => dev === me && me.sc === sc; // an earlier connection to the same cube has nothing to say any more
   const sc = new SmartCube(dev.device, {
     move: (mv, t) => { if (mine()) onMove(mv.m, mv.tc, t, mv.state, mv.te); },
@@ -92,9 +113,9 @@ export async function connectReal(mac = null) {
     info: (c) => { if (!mine()) return; cube.battery = c.battery ?? cube.battery; if (c.model) cube.name = c.model; emit('battery', cube); },
     closed: () => { if (mine() && cube.status === 'on') { setStatus('off', { kind: null, q: null, hasGyro: false }); } },
   });
-  me.sc = sc; basis = null; raw = null; clock = null;
-  try { await sc.connect(mac); } catch (e) { setStatus('off', { kind: null }); throw e; }
-  setStatus('on', { since: performance.now(), state: sc.log.state || cube.state });
+  me.sc = sc; basis = null; raw = null; clock = null; sure = false;
+  await sc.connect(mac); if (signal && signal.aborted) { sc.close(); throw signal.reason; }
+  setStatus('on', { kind: 'gan', since: performance.now(), state: sc.log.state || cube.state });
   emit('state', cube.state);
 }
 /** Try again on the same cube with the address typed in, without the chooser. */
@@ -135,14 +156,14 @@ class Virtual {
   }
   stop() { document.removeEventListener('keydown', this.key, true); }
 }
-export async function connectVirtual() {
+export const connectVirtual = () => byHand('virtual', async () => {
   const { reported } = await import('./human.js');
   disconnect();
   const v = new Virtual(), play = v.play.bind(v); v.play = (alg, t) => play(alg, t, reported);
   dev = { virtual: v }; cube.state = C.solved(); cube.lastMove = 0; cube.q = ORI[0].q;
   setStatus('on', { kind: 'virtual', name: 'Virtual cube', battery: null, hasGyro: true, since: performance.now() });
   emit('state', cube.state);
-}
+});
 /** Turn the virtual cube by an alg in your own frame (tests, and the on-screen buttons). */
 export const virtualTurn = (alg, t) => { if (dev && dev.virtual) dev.virtual.play(alg, t); };
 export const virtualHold = (ori) => { if (dev && dev.virtual) { dev.virtual.ori = ori; point(ORI[ori].q); } };

@@ -4,6 +4,7 @@
 import * as C from './camera/cube/cube.js';
 import * as hub from './smart/hub.js';
 import { openConnect } from './smart/connect.js';
+import { autoConnect, autoOn } from './smart/auto.js';
 import { Guide, followHtml, fixHtml } from './smart/guide.js';
 import { packSolve, analysisOf } from './smart/recon.js';
 import { missedTurns, oneAway } from './smart/missed.js';
@@ -17,20 +18,23 @@ let x = null, view = null, guide = null, turns = [], closing = null, lock = null
 let trail = [];        // every turn since the cube was last solved, scramble included
 let holes = false;     // turns of this solve got lost for good
 let said = false, idle = 0;
+let mine = false;      // the cube is part of this go: it was scrambled, or connected when the clock started
+let aside = 0;         // it connected in the middle of a go you started without it: leave that one alone
+let wasOn = false, away = false; // away: it was gone for a moment during this solve
 const recorded = (turns, t0) => packSolve(turns, roomy() ? hub.gyroBetween(t0, t0 + turns[turns.length - 1].t) : []);
 
-const usable = () => !!x && hub.connected() && CUBE3.has(x.event());
+const usable = () => !!x && !aside && hub.connected() && CUBE3.has(x.event());
 
 export const smart = {
   ready: false, get blind() { return !!x && x.event() === '333bf'; }, openConnect,
   /** does turning the cube start and stop the timer? */
   turnStarts: () => usable() && x.opts.startBy === 'turn' && x.opts.input !== 'typing',
   load(alg) {
-    this.ready = false; x.els.fix.hidden = true; x.els.scramble.classList.remove('follow', 'ready');
+    this.ready = mine = false; x.els.fix.hidden = true; x.els.scramble.classList.remove('follow', 'ready');
     if (usable() && guide) guide.load(alg, hub.cube.state);
   },
   unload() { this.ready = false; if (guide) guide.seq++, guide.target = null, guide.path = null, guide.moves = []; if (x) x.els.fix.hidden = true; },
-  started() { turns = []; closing = null; holes = false; hideStrip(); },
+  started() { turns = []; closing = null; holes = away = false; mine = usable(); hideStrip(); },
   cancelled() { turns = []; if (x.scramble()) this.load(x.scramble()); },
   hint() { return usable() && this.turnStarts() && !x.solves().length && !this.ready ? 'scramble your cube to start' : null; },
   refresh() { paint(); },
@@ -103,7 +107,7 @@ function onMove(e) {
 
 function onGuide(g) {
   const { scramble: box, fix } = x.els;
-  const was = smart.ready; smart.ready = g.ready;
+  const was = smart.ready; smart.ready = g.ready; if (g.ready) mine = true;
   box.classList.add('follow'); box.classList.toggle('ready', g.ready); box.classList.remove('pending');
   box.innerHTML = followHtml(g, x.scramble() || '');
   fix.innerHTML = fixHtml(g); fix.hidden = !fix.innerHTML;
@@ -113,7 +117,7 @@ function onGuide(g) {
 // ---------------------------------------------------------------- the live cube
 async function paint() {
   if (!x) return;
-  const on = hub.connected(), stage = $('#cubeStage');
+  const on = hub.connected() && !aside, stage = $('#cubeStage');
   stage.hidden = !on; document.body.classList.toggle('cube-on', on);
   $('#btnCube').classList.toggle('on', on); $('#btnCube').setAttribute('aria-pressed', on);
   if (!on) return;
@@ -170,15 +174,20 @@ export function initSmart(ctx) {
   hub.on('state', (s) => {
     if (view) view.set(s); trail = []; holes = true;
     if (!usable()) return;
-    if (x.timer.running()) { if (smart.turnStarts() && C.isSolved(s)) { x.timer.stop(); toast('Some turns got lost on the way, so this time can be up to 2 seconds long'); } return; }
+    if (x.timer.running()) { if (smart.turnStarts() && C.isSolved(s)) { x.timer.stop(); toast(away ? 'The cube was gone for a moment, so this time can be a few seconds too long' : 'Some turns got lost on the way, so this time can be up to 2 seconds long'); } return; }
     if (closing && performance.now() < closing.until && C.isSolved(s)) { x.patch(closing.id, { pen: closing.pen }); closing = null; }
     if (x.scramble()) smart.load(x.scramble());
   });
   hub.on('battery', paint);
   hub.on('status', (c) => {
-    paint(); awake(c.status === 'on');
-    if (c.status === 'off') { smart.unload(); x.els.scramble.classList.remove('follow', 'ready'); if (x.scramble()) x.els.scramble.textContent = x.scramble(); if (x.timer.running()) toast('The cube disconnected. Press any key to stop the timer.'); }
+    awake(c.status === 'on');
+    if (c.status === 'on' && x.timer.busy() && !mine) { // nothing on screen moves either, until you're done
+      clearInterval(aside); aside = setInterval(() => { if (x.timer.busy()) return; clearInterval(aside); aside = 0; paint(); if (usable() && x.scramble()) smart.load(x.scramble()); }, 150);
+    } else paint();
+    const lost = wasOn && c.status === 'off'; wasOn = c.status === 'on'; if (lost) away = true;
+    if (c.status === 'off') { clearInterval(aside); aside = 0; smart.unload(); x.els.scramble.classList.remove('follow', 'ready'); if (x.scramble()) x.els.scramble.textContent = x.scramble(); if (lost && mine && x.timer.running()) toast(autoOn() ? 'The cube disconnected. Keep turning and it comes back, or press any key to stop.' : 'The cube disconnected. Press any key to stop the timer.'); }
   });
+  autoConnect({ when: () => CUBE3.has(x.event()), busy: () => x.timer.busy() });
   $('#btnStraight').addEventListener('click', (e) => { e.currentTarget.blur(); toast(hub.recentre() ? 'Gyro straightened' : 'No gyro data yet'); });
   $('#btnIsSolved').addEventListener('click', (e) => { e.currentTarget.blur(); smart.itIsSolved(); });
   $('#solveDialog').addEventListener('close', () => { if (replay) { replay.destroy(); replay = null; } });

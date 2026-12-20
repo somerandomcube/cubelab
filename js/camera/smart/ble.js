@@ -26,6 +26,8 @@ export function bluetoothText(state) {
 }
 
 const macKey = (name) => 'cubelab.smart.mac.' + name;
+/** the names of the cubes this browser has connected to before */
+export const knownCubes = () => { try { return Object.keys(localStorage).filter((k) => k.startsWith(macKey(''))).map((k) => k.slice(macKey('').length)); } catch { return []; } };
 const loadMac = (name) => { try { return cleanMac(localStorage.getItem(macKey(name))); } catch { return null; } };
 const saveMac = (name, mac) => { try { if (loadMac(name) !== mac) localStorage.setItem(macKey(name), mac); } catch { /* ignore */ } };
 const forgetMac = (name) => { try { localStorage.removeItem(macKey(name)); } catch { /* ignore */ } };
@@ -38,6 +40,30 @@ export async function pickCube() {
   if (how !== 'ok') how = await bluetoothState();
   if (how === 'blocked' && helperCan()) return pickWithHelper();
   return navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'GAN' }], optionalServices: [SERVICE], optionalManufacturerData: GAN_COMPANIES });
+}
+
+/** One of those again, without a click; waits until it's awake. old: the device this page had. null: this browser needs a click first. */
+export async function findKnown(old, signal, looking = () => {}) {
+  const known = knownCubes();
+  if (how !== 'ok') how = await bluetoothState();
+  if (how === 'off') throw new Error('Bluetooth is off on this device');
+  if (how === 'blocked') {
+    if (!helperCan()) return null;
+    const d = await pickWithHelper(signal, looking); if (known.includes(d.name)) return d;
+    d.gatt.disconnect(); throw new DOMException('that isn’t your cube', 'NotFoundError');
+  }
+  // Edge and Chrome only tell a page about earlier cubes with a setting switched on; without it the page needs the one you picked
+  const list = old ? [old] : navigator.bluetooth.getDevices ? (await navigator.bluetooth.getDevices()).filter((d) => known.includes(d.name)) : [];
+  if (!list.length) return null;
+  looking();
+  if (!list.every((d) => typeof d.watchAdvertisements === 'function')) return list[0];
+  const ctl = new AbortController();
+  try {
+    return await new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { signal: ctl.signal });
+      for (const d of list) { d.addEventListener('advertisementreceived', () => resolve(d), { signal: ctl.signal }); d.watchAdvertisements({ signal: ctl.signal }).catch(reject); }
+    });
+  } finally { ctl.abort(); }
 }
 
 /** The cube's address from its advertisements, or null (most browsers hide it behind a flag). */

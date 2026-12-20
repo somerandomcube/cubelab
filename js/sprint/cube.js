@@ -8,8 +8,10 @@ import { packSolve } from '../smart/recon.js';
 import { roomy } from '../state.js';
 import { checkBlind } from '../smart/bldcheck.js';
 import { openConnect } from '../smart/connect.js';
+import { autoConnect } from '../smart/auto.js';
 
 export { openConnect };
+const runs = new Set(); autoConnect({ busy: () => [...runs].some((r) => r.running()) });
 export const on = hub.on;
 export const cubeOn = () => hub.connected();
 export const cubeLabel = () => [hub.cube.name, hub.cube.battery != null && `${hub.cube.battery}%`].filter(Boolean).join(' · ');
@@ -20,12 +22,12 @@ export const cubeBtn = () => `<button type="button" class="btn ghost sm sx-cube$
 export class CubeRun {
   /** start(t): the first turn on a finished scramble, return true if that starts the run; change(): redraw the scramble; first(t): first turn; solved(t): the cube is solved; late(): more turns came in after the stop */
   constructor({ change, first, solved, start = null, late = () => {}, running, t0 }) {
-    Object.assign(this, { change, first, solved, start, late, running, t0, g: null, scr: '', turns: [], valid: false, until: 0 });
+    Object.assign(this, { change, first, solved, start, late, running, t0, g: null, scr: '', turns: [], valid: false, mine: false, until: 0 }); runs.add(this); // mine: the run began with the cube on this scramble
     this.guide = new Guide((g) => { const was = this.g && this.g.ready; this.g = g; if (g.ready && !was) hub.settle(); this.change(); });
     this.off = [
       hub.on('move', (e) => this._move(e)),
       // turns were lost for good: no verdict from what is left, but a solved cube still stops the clock
-      hub.on('state', (s) => { if (this.running()) { this.valid = false; if (C.isSolved(s)) this.solved(performance.now()); } else if (this.scr) this.load(this.scr); }),
+      hub.on('state', (s) => { if (this.running()) { this.valid = false; if (this.mine && C.isSolved(s)) this.solved(performance.now()); } else if (this.scr) this.load(this.scr); }),
       hub.on('status', (c) => { if (c.status === 'off') this._drop(); this.change(); }),
     ];
   }
@@ -37,7 +39,7 @@ export class CubeRun {
   html(text) { return this.following ? followHtml(this.g, text) : null; }
   fix() { return this.following ? fixHtml(this.g) : ''; }
   /** the timer started: from here every turn counts (only if the cube really is on this scramble) */
-  begin() { this.valid = this.ready; this.turns = []; this.until = 0; }
+  begin() { this.valid = this.mine = this.ready; this.turns = []; this.until = 0; }
   _move(e) {
     if (this.start && !this.until && this.ready && !this.running()) this.start(e.t);
     if (this.running()) {
@@ -56,7 +58,7 @@ export class CubeRun {
     if (!this.until) { this.ended = performance.now(); this.until = this.ended + 2000; } // the last turns can come in late; what you turn after the stop doesn't count
     try { return { bt: packSolve(this.turns, roomy() ? hub.gyroBetween(this.from, this.from + this.turns[this.turns.length - 1].t) : []), check: checkBlind({ scramble: this.scr, turns: this.turns, memoMs }) }; } catch (e) { console.error(e); return null; }
   }
-  destroy() { this._drop(); this.off.forEach((f) => f()); }
+  destroy() { runs.delete(this); this._drop(); this.off.forEach((f) => f()); }
 }
 
 /** the live 3D cube in a box; returns { destroy } */

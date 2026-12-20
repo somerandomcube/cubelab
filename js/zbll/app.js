@@ -1,6 +1,7 @@
 // ZBLL trainer: the page. The cube comes from js/smart/hub.js, the training from train.js.
 
-import { cube, on, connected, connectReal, disconnect, markSolved, bluetoothState, bluetoothText, NeedMac, NoHelper, helperCan } from '../smart/hub.js';
+import { cube, on, connected, connectReal, markSolved, bluetoothState, bluetoothText, NeedMac, NoHelper, helperCan } from '../smart/hub.js';
+import { autoConnect, autoOn, autoText, onAuto, stayOff } from '../smart/auto.js';
 import * as C from '../camera/cube/cube.js';
 import { warmUp } from '../smart/solve.js';
 import { topSvg } from '../algs/draw.js';
@@ -125,7 +126,7 @@ on('move', (e) => {
 on('state', (s) => { live.show(s); trainer.jump(heldState(s)); paintCube(); });
 on('battery', paintCube);
 on('status', () => {
-  if (connected()) { known = cube.kind === 'gan'; turns = []; seen = new Set(); say(''); awake(); if (trainer.phase !== 'idle') { view('train'); paintTrain(); } else if (root.dataset.view === 'off') { view('home'); paintHome(); } } else if (root.dataset.view === 'home' || root.dataset.view === 'train') { view('off'); rest(); $('go').textContent = known ? 'Reconnect' : 'Connect your cube'; say(known ? `The cube disconnected. Turn a layer to wake it, then reconnect.${trainer.phase !== 'idle' ? ' Your round goes on where it was.' : ''}` : ''); }
+  if (connected()) { known = cube.kind === 'gan'; turns = []; seen = new Set(); say(''); awake(); if (trainer.phase !== 'idle') { view('train'); paintTrain(); } else if (root.dataset.view === 'off') { view('home'); paintHome(); } } else if (root.dataset.view === 'home' || root.dataset.view === 'train') { view('off'); rest(); $('go').textContent = known ? 'Reconnect' : 'Connect your cube'; say(known ? `The cube disconnected. ${autoOn() ? 'Turn a layer and it comes back by itself.' : 'Turn a layer to wake it, then reconnect.'}${trainer.phase !== 'idle' ? ' Your round goes on where it was.' : ''}` : ''); }
   paintCube();
 });
 
@@ -153,7 +154,7 @@ async function connect(mac = null) {
 $('go').addEventListener('click', () => connect());
 $('mac').addEventListener('submit', (e) => { e.preventDefault(); const v = $('macIn').value.trim(); if (v) connect(v); });
 $('solved').addEventListener('click', async () => { const ok = await markSolved(); $('fixSay').textContent = ok ? 'Done. The picture is solved now.' : 'The cube didn’t answer. Turn a layer and try again.'; });
-$('off').addEventListener('click', () => { known = false; disconnect(); });
+$('off').addEventListener('click', () => { known = false; stayOff(); });
 
 // ---------------------------------------------------------------- nobody touches the phone while turning, so keep its screen on
 let lock = null;
@@ -163,7 +164,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) retur
 
 // ---------------------------------------------------------------- start
 paintCube();
-bluetoothState().then((s) => { if (s !== 'ok' && !connected()) say(bluetoothText(s), !(s === 'blocked' && helperCan())); });
+autoConnect(); onAuto((s) => { if (root.dataset.view === 'off' && !busy && !connected() && autoText() && !(known && s === 'look')) say(autoText()); });
+bluetoothState().then((s) => { if (s !== 'ok' && !connected() && !autoText()) say(bluetoothText(s), !(s === 'blocked' && helperCan())); });
 {
   const [own, reviews, saved] = await Promise.all([db.all('cases'), db.all('reviews'), db.setting('order')]).catch((e) => { kept(Promise.reject(e)); return [[], [], null]; });
   D = await loadCases(own); schedule.load(reviews); if (saved && saved.length === order.length) order = saved; paintHome();
