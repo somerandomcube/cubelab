@@ -116,6 +116,20 @@ test('smart session: one clip per scramble + solve, cut only when solved and sti
   eq(s.begin(t + 200000, st).startMoves, ['R', 'U']);
 });
 
+test('smart session: the solve is timed from its first turn once the scramble on screen is done', () => {
+  const quarter = (a) => C.parseAlg(a).flatMap((m) => (Math.abs(m.amount) === 2 ? [m.face, m.face] : [C.formatMove(m.face, m.amount)]));
+  const scr = "R2 U F' L2 D B R' U2", back = C.invertAlg(C.parseAlg(scr)).map((m) => C.formatMove(m.face, m.amount)).join(' ');
+  const run = (alg, done, { lost = false } = {}) => { const s = new SmartSession(); let st = C.solved(), t = 0; s.begin(0, st); s.aim(alg);
+    const turn = (m, dt) => { t += dt; st = C.applyAlg(st, m); s.move({ m, tc: lost ? null : t + 7000, tl: t + 30, state: st }, t); };
+    quarter(done).forEach((m) => turn(m, 300)); t += 8000; quarter(back).forEach((m) => turn(m, 100)); return s; };
+  const n = quarter(scr).length;
+  let s = run(scr, scr); eq(s.clip.scrambledAt, n); eq(s.time(), (n - 1) * 100);
+  s = run(scr, scr + " R R'"); eq(s.clip.scrambledAt, n + 2, 'a turn too many, taken back, is still scrambling');
+  s = run("F R U", scr); eq(s.clip.scrambledAt, null); eq(s.time(), null, 'another scramble: no time');
+  s = run(null, scr); eq(s.time(), null);
+  s = run(scr, scr, { lost: true }); eq(s.time(), (n - 1) * 100, 'without the cube’s clock, the arrival times');
+});
+
 // ---------------------------------------------------------------- a bad connection, minute by minute
 const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const randomAlg = (n, r) => { const out = []; let f0 = ''; while (out.length < n) { const f = 'URFDLB'[Math.floor(r() * 6)]; if (f === f0) continue; f0 = f; out.push(f + (r() < 0.5 ? "'" : '')); } return out; };

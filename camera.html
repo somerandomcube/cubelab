@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css-a8311c8b/style.css" />
-  <link rel="stylesheet" href="css-a8311c8b/legacy.css" />
-  <link rel="stylesheet" href="css-a8311c8b/camera.css" />
+  <link rel="stylesheet" href="css-1ba30346/style.css" />
+  <link rel="stylesheet" href="css-1ba30346/legacy.css" />
+  <link rel="stylesheet" href="css-1ba30346/camera.css" />
   <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
 </head>
 <body>
@@ -164,7 +164,9 @@
             <button id="btnSmGo" class="btn primary" disabled>Start session</button></div>
           <div class="row hidden" id="smMacRow"><label class="lbl" for="smMac">Bluetooth address</label>
             <input id="smMac" class="mono" style="flex:1;min-width:12em" spellcheck="false" autocomplete="off" placeholder="AA:BB:CC:DD:EE:FF" /></div>
-          <div class="mono" id="smMoves" aria-label="Last turns"></div>
+          <div class="mono sm-scramble" id="smScramble" aria-label="Scramble"></div>
+          <div class="mono" id="smTimes" aria-label="Times"></div>
+          <div class="mono hint-inline" id="smMoves" aria-label="Last turns"></div>
           <div class="row"><span class="mono" id="smTime"></span><div class="spacer"></div><span class="hint-inline" id="smCount"></span></div>
           <div class="hint-inline" id="smMsg" role="status"></div>
         </div>
@@ -251,6 +253,7 @@
           <div class="row end"><button class="btn ghost" data-go="faces">Back</button>
             <button id="btnCheckSave" class="btn ghost hidden" title="Downloads a short video of this attempt and the tracker's readings — two files you can send for analysis. Nothing is uploaded.">Save this attempt for analysis</button>
             <button id="btnCheckDone" class="btn hidden">Done</button>
+            <button id="btnCheckSkip" class="btn ghost hidden" title="Keeps the colours and camera position. Enough for recording in Train; Live may misread turns.">Save anyway, to record in Train</button>
             <button id="btnCheck" class="btn primary">Start</button><button id="toDone" class="btn primary hidden">Save calibration</button></div>
         </div>
 
@@ -267,8 +270,8 @@
       partly on the <a href="https://github.com/KingBobJoeIV/cubed-core" target="_blank" rel="noopener">Cubed Core dataset</a>
       (© 2026 Manas, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</p>
   </main>
-  <script type="module" src="js-ab6d69a1/nav.js"></script>
-  <script type="module" src="js-ab6d69a1/camera/app/wizard.js"></script>
-  <script type="module" src="js-ab6d69a1/pairs/quick.js"></script>
+  <script type="module" src="js-32d6bc8b/nav.js"></script>
+  <script type="module" src="js-32d6bc8b/camera/app/wizard.js"></script>
+  <script type="module" src="js-32d6bc8b/pairs/quick.js"></script>
 </body>
 </html>
