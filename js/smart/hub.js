@@ -143,7 +143,7 @@ export const VIRTUAL_KEYS = KEYS;
 class Virtual {
   constructor() {
     this.ori = 0; this.key = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest('input, textarea, select, dialog, [contenteditable]')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest('input, textarea, select, dialog:not([data-cube-keys]), [contenteditable]')) return;
       const mv = KEYS[e.key.toLowerCase()];
       if (mv) { e.preventDefault(); e.stopImmediatePropagation(); this.play(mv, e.timeStamp || performance.now()); }
     };

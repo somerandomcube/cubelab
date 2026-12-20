@@ -7,6 +7,9 @@
 const KEY = 'cubelab.site.v1';
 
 export const ARCHIVED = [
+  { id: 'match',       label: 'Match',         href: 'match.html',        note: 'Race someone 1v1, here or online' },
+  { id: 'roadmap',     label: 'Roadmap',       href: 'roadmap.html',      note: 'Goals and checklists for every event' },
+  { id: 'sprint',      label: 'BLD Sprint',    href: 'sprint.html',       note: 'Daily 3BLD, 4BLD and FTO sessions up to the Pretoria comp' },
   { id: 'recon',       label: 'Reconstruct',   href: 'index.html#recon',  note: 'Replay a solve and type its reconstruction' },
   { id: 'solver',      label: '3×3 Solver',    href: 'index.html#solver', note: 'Kociemba two-phase sticker solver' },
   { id: 'camera',      label: 'Camera Cube',   href: 'camera.html',       note: 'Webcam move tracking and camera reconstructions' },
@@ -20,14 +23,12 @@ export const ARCHIVED = [
 
 const MAIN = [
   { id: 'timer',   label: 'Timer',    href: 'index.html' },
-  { id: 'sprint',  label: 'BLD Sprint', href: 'sprint.html' },
+  { id: 'sprint3', label: '3×3 Sprint', href: 'sprint3.html' },
   { id: 'stats',   label: 'Stats',    href: 'stats.html' },
   { id: 'algs',    label: 'Algs',     href: 'algs.html' },
   { id: 'zbll',    label: 'ZBLL',     href: 'zbll.html' },
-  { id: 'match',   label: 'Match',    href: 'match.html' },
   { id: 'fto',     label: 'FTO Algs', href: 'lbt.html' },
   { id: 'bld',     label: 'BLD',      href: 'bld.html' },
-  { id: 'roadmap', label: 'Roadmap',  href: 'roadmap.html' },
 ];
 
 const DEFAULTS = { theme: 'dark', archived: {} };
@@ -56,17 +57,18 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1.6"/><rect x="9" y="2" width="6" height="6" rx="1.6" opacity=".55"/><rect x="16" y="2" width="6" height="6" rx="1.6" opacity=".3"/><rect x="2" y="9" width="6" height="6" rx="1.6" opacity=".55"/><rect x="9" y="9" width="6" height="6" rx="1.6"/><rect x="16" y="9" width="6" height="6" rx="1.6" opacity=".55"/><rect x="2" y="16" width="6" height="6" rx="1.6" opacity=".3"/><rect x="9" y="16" width="6" height="6" rx="1.6" opacity=".55"/><rect x="16" y="16" width="6" height="6" rx="1.6"/></svg>`;
 const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
 
-// today's BLD Sprint progress (written by the Sprint page; days turn over at 04:00), until the comp
-function sprintBadge() {
+// today's progress on a Sprint page (written by that page; days turn over at 04:00); the BLD one ends with the comp
+const SPRINTS = { sprint: ['cubelab.sprint.v1', 'BLD session'], sprint3: ['cubelab.sprint3.v1', '3×3 session'] };
+function sprintBadge(id) {
   try {
     const d = new Date(Date.now() - 4 * 3600e3);
     const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    if (k > '2027-01-02') return '';
-    const sum = JSON.parse(localStorage.getItem('cubelab.sprint.v1') || '{}').days?.[k]?.summary;
-    if (!sum) return '<span class="nav-badge todo" title="Today\'s BLD session hasn\'t started">•</span>';
+    if (id === 'sprint' && k > '2027-01-02') return '';
+    const [key, name] = SPRINTS[id], sum = JSON.parse(localStorage.getItem(key) || '{}').days?.[k]?.summary;
+    if (!sum || sum.any === false) return `<span class="nav-badge todo" title="Today's ${name} hasn't started">•</span>`;
     return sum.done >= sum.total
-      ? '<span class="nav-badge ok" title="Today\'s BLD session is done">✓</span>'
-      : `<span class="nav-badge" title="Today's BLD session">${sum.done}/${sum.total}</span>`;
+      ? `<span class="nav-badge ok" title="Today's ${name} is done">✓</span>`
+      : `<span class="nav-badge" title="Today's ${name}">${sum.done}/${sum.total}</span>`;
   } catch { return ''; }
 }
 
@@ -86,7 +88,7 @@ function render() {
   const extra = ARCHIVED.filter((a) => s.archived[a.id] && a.id !== 'lbt' && a.id !== 'speffz');
   const link = (it) => {
     const on = it.id === page;
-    const badge = it.id === 'sprint' ? sprintBadge() : '';
+    const badge = SPRINTS[it.id] ? sprintBadge(it.id) : '';
     return `<a class="nav-link${on ? ' active' : ''}" href="${it.href}"${on ? ' aria-current="page"' : ''}>${esc(it.label)}${badge}</a>`;
   };
   bar.innerHTML = `
@@ -160,15 +162,15 @@ function openSettings() {
 
 export { openSettings };
 
-window.addEventListener('storage', (e) => { if (e.key === KEY) { applyTheme(); render(); } if (e.key === 'cubelab.sprint.v1') render(); });
-document.addEventListener('sprint-changed', () => {
-  const a = document.querySelector('.nav-link[href="sprint.html"]');
+window.addEventListener('storage', (e) => { if (e.key === KEY) { applyTheme(); render(); } if (Object.values(SPRINTS).some(([k]) => k === e.key)) render(); });
+for (const id of Object.keys(SPRINTS)) document.addEventListener(`${id}-changed`, () => {
+  const a = document.querySelector(`.nav-link[href="${id}.html"]`);
   if (!a) return;
   a.querySelector('.nav-badge')?.remove();
-  a.insertAdjacentHTML('beforeend', sprintBadge());
+  a.insertAdjacentHTML('beforeend', sprintBadge(id));
 });
 
 render();
 
 // times and alg progress on every device (js/sync), once it's switched on
-try { if (localStorage.getItem('cubelab.times.sync.v1') && ['timer', 'stats', 'algs', 'match'].includes(document.querySelector('header.topbar')?.dataset.page)) import('./sync/times.js').then((m) => m.start()).catch(() => { /* sync is optional */ }); } catch { /* storage off */ }
+try { if (localStorage.getItem('cubelab.times.sync.v1') && ['timer', 'sprint3', 'stats', 'algs', 'match'].includes(document.querySelector('header.topbar')?.dataset.page)) import('./sync/times.js').then((m) => m.start()).catch(() => { /* sync is optional */ }); } catch { /* storage off */ }

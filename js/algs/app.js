@@ -1,18 +1,20 @@
-// The Algs page: pick a set, see every case with how well you know it, open one for its algs and
-// times, and drill any selection (drill.js).
-
+// The Algs page: pick a set, see every case with how well you know it, open one to do it on your cube
+// (try.js) and for its algs and times, and drill any selection (drill.js).
 
 import { SETS, SLOTS, loadSet, setById, checkOwn, startFrom, splitAuf, showState } from './data.js';
 import { A, save, rec, algsOf, mainAlg, setMain, addOwn, dropOwn, statusOf, mark, times, perAlg, summary, dueCount, KNOWN } from './store.js';
 import { picture, fronts } from './draw.js';
-import { openDrill, toPhysical } from './drill.js';
+import { openDrill } from './drill.js';
+import { toPhysical } from './hold.js';
+import { mountTry } from './try.js';
+import { autoConnect } from '../smart/auto.js';
 import { store, toast } from '../state.js';
 import { reported } from '../smart/human.js';
 import { ORI } from '../smart/quat.js';
 
 const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const sec = (ms) => (ms === null || ms === undefined ? '–' : (ms / 1000).toFixed(2)), CROSS = [['W', 'white'], ['Y', 'yellow'], ['G', 'green'], ['B', 'blue'], ['R', 'red'], ['O', 'orange']];
-let set = null, filter = 'all', find = '', open = null, rp = null, solves = null;
+let set = null, filter = 'all', find = '', open = null, rp = null, tr = null, solves = null;
 const ori = () => fronts(A.cross)[0];
 const picked = () => new Set(A.pick[set.id] || []);
 // drawn from the angle your alg starts at
@@ -58,20 +60,26 @@ async function fromSolves() {
 
 // ---------------------------------------------------------------- one case
 function showCase(id) {
-  const c = set.byId.get(id); if (!c) return; open = c; const d = $('caseDialog'), t = times(id), st = statusOf(id), pa = perAlg(id), list = algsOf(c), r = rec(id) || {}, real = solves && solves[set.id] && solves[set.id].by && solves[set.id].by.get(id);
-  if (rp) { rp.destroy(); rp = null; }
+  const c = set.byId.get(id); if (!c) return; const d = $('caseDialog'); if (rp) { rp.destroy(); rp = null; }
+  if (open !== c || !tr) {
+    if (tr) tr.destroy(); open = c; const a = mainAlg(c, slotted() ? 0 : null) || mainAlg(c);
+    d.innerHTML = `<div class="sd-head"><h2>${esc(c.name)}</h2><button type="button" class="icon-btn" data-x aria-label="Close">✕</button></div><div class="al-live"></div><div class="al-rest"></div>`;
+    if (!d.open) d.showModal(); tr = mountTry(d.querySelector('.al-live'), { set, c, alg: a.alg, onTry: marks });
+  }
+  const t = times(id), st = statusOf(id), list = algsOf(c), r = rec(id) || {}, real = solves && solves[set.id] && solves[set.id].by && solves[set.id].by.get(id);
   const groups = slotted() ? SLOTS.map((n, i) => [n, list.filter((a) => (a.slot ?? 0) === i), i]).filter((g) => g[1].length) : [['', list, null]];
-  const fast = [...pa].filter(([, x]) => x.n >= 2).sort((a, b) => a[1].exec - b[1].exec)[0];
-  const row = (a, slot) => { const m = mainAlg(c, slot), x = pa.get(a.alg); return `<div class="al-alg${m && m.alg === a.alg ? ' main' : ''}"><button type="button" class="al-star" data-main="${esc(a.alg)}" data-sl="${slot ?? ''}" aria-label="Use this alg" title="Use this alg">${m && m.alg === a.alg ? '★' : '☆'}</button><code>${esc(a.alg)}</code>${a.note ? `<small>${esc(a.note)}</small>` : ''}<span>${x ? `${sec(x.exec)} ×${x.n}${fast && fast[0] === a.alg && pa.size > 1 ? ' fastest' : ''}` : ''}</span><button type="button" class="btn ghost sm" data-play="${esc(a.alg)}">Watch</button>${a.own ? `<button type="button" class="icon-btn" data-drop="${esc(a.alg)}" aria-label="Remove">✕</button>` : ''}</div>`; };
+  const row = (a, slot) => { const m = mainAlg(c, slot); return `<div class="al-alg${m && m.alg === a.alg ? ' main' : ''}"><button type="button" class="al-star" data-main="${esc(a.alg)}" data-sl="${slot ?? ''}" aria-label="Use this alg" title="Use this alg">${m && m.alg === a.alg ? '★' : '☆'}</button><button type="button" class="al-code" data-try="${esc(a.alg)}" title="Do this one on your cube"><code>${esc(a.alg)}</code></button>${a.note ? `<small>${esc(a.note)}</small>` : ''}<span data-n="${esc(a.alg)}"></span><button type="button" class="btn ghost sm" data-play="${esc(a.alg)}">Watch</button>${a.own ? `<button type="button" class="icon-btn" data-drop="${esc(a.alg)}" aria-label="Remove">✕</button>` : ''}</div>`; };
   const next = r.due && st !== 'new' ? (r.due <= Date.now() ? 'due now' : `due ${when(r.due)}`) : '';
-  d.innerHTML = `<div class="sd-head"><h2>${esc(c.name)}</h2><button type="button" class="icon-btn" data-x aria-label="Close">✕</button></div>
-    <div class="al-top"><div class="al-big">${picture(set, caseState(c), { ori: ori() })}</div><div class="al-facts"><p>${esc(c.sub)} · comes up 1 in ${Math.round(1 / c.odds)}</p>
-      <div class="seg-ctl">${[['new', 'New'], ['learning', 'Learning'], ['known', 'Known']].map(([k, l]) => `<button type="button" class="${st === k ? 'on' : ''}" data-mark="${k}">${l}</button>`).join('')}</div><p class="hint">${next}${next && (r.lv || 0) < KNOWN ? ' · known after right answers 10 min, 8 h and a day apart' : ''}</p>
-      ${t.n ? `<div class="al-nums"><div><b>${sec(t.total)}</b><span>usual</span></div><div><b>${sec(t.best)}</b><span>best</span></div>${t.recog !== null ? `<div><b>${sec(t.recog)}</b><span>seeing it</span></div><div><b>${sec(t.exec)}</b><span>turning it</span></div>` : ''}<div><b>${t.miss}/${t.n}</b><span>missed</span></div>${t.quiz !== null ? `<div><b>${sec(t.quiz)}</b><span>quiz</span></div>` : ''}${real ? `<div><b>${sec(real.reduce((a, b) => a + b.total, 0) / real.length)}</b><span>in ${real.length} solve${real.length > 1 ? 's' : ''}</span></div>` : ''}</div>${dots(r.r || [])}` : ''}
-      <button type="button" class="btn primary" data-one>Drill this case</button></div></div>
+  d.querySelector('.al-rest').innerHTML = `<div class="al-facts"><div class="al-f1"><div class="seg-ctl">${[['new', 'New'], ['learning', 'Learning'], ['known', 'Known']].map(([k, l]) => `<button type="button" class="${st === k ? 'on' : ''}" data-mark="${k}">${l}</button>`).join('')}</div><button type="button" class="btn primary" data-one>Drill this case</button></div><p>${esc(c.sub)} · comes up 1 in ${Math.round(1 / c.odds)}${next ? ` · ${next}` : ''}${next && (r.lv || 0) < KNOWN ? ' · known after right answers 10 min, 8 h and a day apart' : ''}</p>
+      ${t.n ? `<div class="al-nums"><div><b>${sec(t.total)}</b><span>usual</span></div><div><b>${sec(t.best)}</b><span>best</span></div>${t.recog !== null ? `<div><b>${sec(t.recog)}</b><span>seeing it</span></div><div><b>${sec(t.exec)}</b><span>turning it</span></div>` : ''}<div><b>${t.miss}/${t.n}</b><span>missed</span></div>${t.quiz !== null ? `<div><b>${sec(t.quiz)}</b><span>quiz</span></div>` : ''}${real ? `<div><b>${sec(real.reduce((a, b) => a + b.total, 0) / real.length)}</b><span>in ${real.length} solve${real.length > 1 ? 's' : ''}</span></div>` : ''}</div>${dots(r.r || [])}` : ''}</div>
     <div class="al-algs">${groups.map(([n, l, slot]) => `${n ? `<h3>${n}</h3>` : ''}${l.map((a) => row(a, slot)).join('')}`).join('')}</div>
     <form class="al-add"><input type="text" class="text-input" name="alg" placeholder="Add your own alg" aria-label="Add your own alg" autocomplete="off" spellcheck="false" /><button class="btn" type="submit">Add</button></form><p class="al-err" role="status"></p><div class="al-play"></div>`;
-  if (!d.open) d.showModal();
+  marks();
+}
+// beside each alg: your turning time from drills, and from trying it just now; the one on the cube is marked
+function marks() {
+  const d = $('caseDialog'), pa = perAlg(open.id), fast = [...pa].filter(([, x]) => x.n >= 2).sort((a, b) => a[1].exec - b[1].exec)[0];
+  for (const e of d.querySelectorAll('[data-n]')) { const a = e.dataset.n, x = pa.get(a), l = tr.tries.get(a); e.textContent = [x && `${sec(x.exec)} ×${x.n}${fast && fast[0] === a && pa.size > 1 ? ' fastest' : ''}`, l && `best now ${sec(Math.min(...l))}`].filter(Boolean).join(' · '); e.closest('.al-alg').classList.toggle('now', a === tr.alg); }
 }
 function when(t) { const m = (t - Date.now()) / 60e3; return m < 60 ? `in ${Math.max(1, Math.round(m))} min` : m < 1440 ? `in ${Math.round(m / 60)} h` : `in ${Math.round(m / 1440)} days`; }
 function dots(r) { const g = r.filter((x) => x[2] !== null && x[5] !== 'q').slice(-30); if (g.length < 3) return ''; const v = g.map((x) => (x[1] || 0) + x[2]), hi = Math.max(...v); return `<div class="al-dots" title="Your last ${g.length} goes">${g.map((x, i) => `<i class="${x[3] ? (x[5] === 's' ? 'shown' : '') : 'miss'}" style="height:${Math.max(6, (100 * v[i]) / hi)}%"><u style="height:${v[i] ? (100 * (x[1] || 0)) / v[i] : 0}%"></u></i>`).join('')}</div>`; }
@@ -101,11 +109,11 @@ $('grid').addEventListener('click', (e) => {
 });
 $('caseDialog').addEventListener('click', (e) => {
   const d = $('caseDialog'); if (e.target === d) { d.close(); return; } const b = e.target.closest('button'); if (!b || !open) return; const x = b.dataset;
-  if ('x' in x) d.close(); else if ('one' in x) drill([open]); else if (x.mark) { if (x.mark === 'new' && times(open.id).n && !confirm('Forget your times on this case?')) return; mark(open.id, x.mark); showCase(open.id); }
-  else if (x.main !== undefined) { setMain(open, x.main, x.sl === '' ? null : +x.sl); showCase(open.id); } else if (x.play) play(x.play); else if (x.drop) { dropOwn(open, x.drop); showCase(open.id); }
+  if ('x' in x) d.close(); else if ('one' in x) drill([open]); else if (x.try) { tr.load(x.try); marks(); $('caseDialog').querySelector('.al-live').scrollIntoView({ block: 'nearest' }); } else if (x.mark) { if (x.mark === 'new' && times(open.id).n && !confirm('Forget your times on this case?')) return; mark(open.id, x.mark); showCase(open.id); }
+  else if (x.main !== undefined) { setMain(open, x.main, x.sl === '' ? null : +x.sl); showCase(open.id); } else if (x.play) play(x.play); else if (x.drop) { dropOwn(open, x.drop); if (tr.alg === x.drop) tr.load((mainAlg(open, slotted() ? 0 : null) || mainAlg(open)).alg); showCase(open.id); }
 });
-$('caseDialog').addEventListener('submit', (e) => { e.preventDefault(); const v = checkOwn(set, open, e.target.alg.value), err = $('caseDialog').querySelector('.al-err'); if (!v.ok) { err.textContent = v.why; return; } addOwn(open, v.alg, slotted() ? v.slot : undefined); showCase(open.id); });
-$('caseDialog').addEventListener('close', () => { if (rp) { rp.destroy(); rp = null; } open = null; if (set) paint(); });
+$('caseDialog').addEventListener('submit', (e) => { e.preventDefault(); const v = checkOwn(set, open, e.target.alg.value), err = $('caseDialog').querySelector('.al-err'); if (!v.ok) { err.textContent = v.why; return; } addOwn(open, v.alg, slotted() ? v.slot : undefined); tr.load(v.alg); showCase(open.id); });
+$('caseDialog').addEventListener('close', () => { if (rp) { rp.destroy(); rp = null; } if (tr) { tr.destroy(); tr = null; } open = null; if (set) paint(); });
 // #oll opens a set; #case/oll%2FOLL%2033 one case; #drill/<case>,<case> starts drilling straight away (the Stats page links here)
 async function fromHash() {
   const [what, rest] = location.hash.slice(1).split('/'), ids = rest ? rest.split(',').map(decodeURIComponent) : [], want = setById(what) ? what : ids.length ? ids[0].split('/')[0] : null;
@@ -117,3 +125,4 @@ document.addEventListener('sync-may', (e) => { if (document.body.classList.conta
 document.addEventListener('synced', () => { if (set && set.byId && !$('caseDialog').open && !document.body.classList.contains('al-drilling')) paint(); });
 window.addEventListener('hashchange', () => { if (location.hash.slice(1) !== (set && set.id)) fromHash(); });
 fromHash();
+autoConnect();

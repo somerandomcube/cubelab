@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeLab — 3×3 Sprint</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='9' width='28' height='14' rx='7' fill='%235b8cff'/%3E%3Ccircle cx='10' cy='16' r='3.5' fill='%230a0d14'/%3E%3Ccircle cx='22' cy='16' r='3.5' fill='%230a0d14'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css-a8311c8b/style.css" />
+  <link rel="stylesheet" href="css-a8311c8b/bld.css" />
+  <link rel="stylesheet" href="css-a8311c8b/sprint.css" />
+  <link rel="stylesheet" href="css-a8311c8b/algs.css" />
+  <link rel="stylesheet" href="css-a8311c8b/stats.css" />
+  <link rel="stylesheet" href="css-a8311c8b/report.css" />
+  <link rel="stylesheet" href="css-a8311c8b/smart.css" />
+  <link rel="stylesheet" href="css-a8311c8b/sprint3.css" />
+  <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
+  <!-- preload: tools/preload.py -->
+  <link rel="modulepreload" href="js-ab6d69a1/nav.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/sprint3/app.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/sprint3/plan.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/sprint3/data.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/sprint3/measure.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/sprint3/run.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/study.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/algs/data.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/algs/store.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/algs/draw.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/algs/drill.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/stats/chart.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/sprint/cube.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/sprint/ui.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/state.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/camera/recon/cases.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/camera/recon/steps.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/camera/cube/cube.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/recon.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/sprint/clock.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/hub.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/auto.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/missed.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/report.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/cubie.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/quat.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/sets.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/human.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/connect.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/solve.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/algs/hold.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/guide.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/bldcheck.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/camera/eval/score.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/camera/recon/moves.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/methods.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/gyro.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/scramble.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/camera/smart/ble.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/replay.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/steptable.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/bld/cube.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/bld/pieces.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/bld/algbank.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/bld/methods.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/sprint/memo3.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/vendor.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/camera/smart/gan4.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/camera/smart/helper.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/smart/view3d.js" />
+  <link rel="modulepreload" href="js-ab6d69a1/camera/synth/gl.js" />
+  <!-- /preload -->
+</head>
+<body>
+  <header class="topbar" data-page="sprint3"></header>
+  <main class="bld-main sx-main s3-main">
+    <section id="hero" class="card sx-hero"></section>
+    <div class="sx-grid">
+      <div class="sx-stack">
+        <section id="session" class="card sx-session s3-session"></section>
+        <section id="cases" class="card" hidden></section>
+        <section id="cold" class="card"></section>
+      </div>
+      <aside class="sx-side">
+        <section id="worth" class="card"></section>
+        <section id="now" class="card"></section>
+        <section id="goal" class="card" hidden></section>
+      </aside>
+    </div>
+  </main>
+  <footer class="foot">Everything is compared with your own solves. Solves from here are also in your 3×3 session on the timer.</footer>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="js-ab6d69a1/nav.js"></script>
+  <script type="module" src="js-ab6d69a1/sprint3/app.js"></script>
+</body>
+</html>
