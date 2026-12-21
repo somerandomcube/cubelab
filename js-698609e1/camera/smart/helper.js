@@ -40,7 +40,7 @@ export async function pickWithHelper(signal = null, looking = () => {}) {
     else if (step) {
       const s = step; step = null;
       if (m.ev === 'error') s.reject(new Error(m.msg));
-      else if (m.ev === 'busy') s.reject(Object.assign(new Error('another tab has the cube. Disconnect it there first'), { name: 'Busy' }));
+      else if (m.ev === 'busy') s.reject(Object.assign(new Error('another tab has the cube, or it is playing a game (cube helper, bottom right). Stop that first'), { name: 'Busy' }));
       else if (m.ev === 'none') s.reject(new DOMException('no cube heard', 'NotFoundError'));
       else s.resolve(m);
     }

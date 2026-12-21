@@ -110,7 +110,7 @@ function groupFacts(solves, mean) {
 /**
  * @param spec { solves: [solve], event: '333', mean: false } – one solve makes a single, more make an average
  *             (trimmed from 5 solves on, unless mean), played one after the other
- * @returns { W, H, ms, canvas, title, name, draw(ms), destroy() }
+ * @returns { W, H, ms, canvas, title, caption, name, draw(ms), destroy() }
  */
 export async function film(spec, format = 'square') {
   const F = FORMATS[format] || FORMATS.square, W = F.w, H = F.h, solves = spec.solves, ev = eventById(spec.event || '333'), blind = /bf$/.test(ev.id);
@@ -146,7 +146,9 @@ export async function film(spec, format = 'square') {
   }
   const s0 = solves[0], title = many ? `${ev.name} ${g.label.toLowerCase()}: ${g.text}` : `${ev.name} ${blind ? 'solve' : 'single'}: ${timeOf(s0)}`;
   const name = `cubelab-${many ? g.short : ev.id}-${g.text.replace(':', 'm')}-${when.toISOString().slice(0, 10)}`;
-  return { W, H, ms, canvas, title, name, scenes, clips, draw, destroy() { view.destroy(); }, at: (i, T) => cubeAt(clips[i], T) };
+  // the words that go with the file when it is shared: "My 11.89 3×3 single, reconstructed with CubeLab"
+  const caption = `My ${many ? g.text : timeOf(s0)} ${ev.name} ${many ? g.label.toLowerCase() : blind ? 'solve' : 'single'}, reconstructed with CubeLab`;
+  return { W, H, ms, canvas, title, caption, name, scenes, clips, draw, destroy() { view.destroy(); }, at: (i, T) => cubeAt(clips[i], T) };
 }
 
 async function fontsReady() {
@@ -188,10 +190,10 @@ function background({ ctx, W, H, L }, sc) {
 }
 function header(D, left) {
   const { ctx, W, L } = D, u = L.u, y = L.headH / 2;
-  ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; font(ctx, 600, 24 * u); spaced(ctx, 2.5 * u); ctx.fillStyle = INK.muted; ctx.fillText(left, L.pad, y); spaced(ctx, 0);
-  ctx.textAlign = 'right'; font(ctx, 800, 27 * u); ctx.fillStyle = INK.text; const bw = ctx.measureText('CubeLab').width; ctx.fillText('CubeLab', W - L.pad, y);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'right'; font(ctx, 800, 27 * u); ctx.fillStyle = INK.text; const bw = ctx.measureText('CubeLab').width; ctx.fillText('CubeLab', W - L.pad, y);
   ctx.fillStyle = INK.accent; rrect(ctx, W - L.pad - bw - 30 * u, y - 10 * u, 20 * u, 20 * u, 5 * u); ctx.fill();
-  font(ctx, 500, 23 * u); ctx.fillStyle = INK.faint; ctx.fillText(D.date, W - L.pad - bw - 48 * u, y);
+  font(ctx, 500, 23 * u); ctx.fillStyle = INK.faint; const dw = ctx.measureText(D.date).width; ctx.fillText(D.date, W - L.pad - bw - 48 * u, y);
+  ctx.textAlign = 'left'; font(ctx, 600, 24 * u); spaced(ctx, 2.5 * u); ctx.fillStyle = INK.muted; ctx.fillText(ellipsis(ctx, left, W - 2 * L.pad - bw - dw - 90 * u), L.pad, y); spaced(ctx, 0);
   ctx.fillStyle = INK.line; ctx.fillRect(0, L.headH - u, W, Math.max(1, u));
 }
 function cubePic(D, x, y, s, state, q, face = null, quarters = 0) {
@@ -266,7 +268,7 @@ function strip(D, cur, curDone) {
 /** a solve: scrambling, inspection, the solve itself, the time */
 function main(D, sc, l) {
   const { ctx, L, many, clips } = D, u = L.u, c = sc.c, I = L.info;
-  header(D, many ? `${D.head} · SOLVE ${sc.i + 1}/${clips.length}` : D.head);
+  header(D, `${many ? `${D.ev.name} · ${D.g.short} · SOLVE ${sc.i + 1}/${clips.length}` : D.head}${c.method ? ` · ${c.method}` : ''}`.toUpperCase());
   strip(D, sc.i, sc.kind === 'done');
   const T = sc.kind === 'solve' ? l - LEAD : sc.kind === 'done' ? c.end : -LEAD;
   // the cube
@@ -404,17 +406,19 @@ async function avcConfig(W, H, fps) {
   }
   return null;
 }
+/** 60 pictures a second, 30 for a video over 40 s (averages): half the size, and smooth enough */
+export const fpsFor = (ms) => (ms > 40000 ? 30 : 60);
 /** the type MediaRecorder will make here, MP4 first */
 export const recorderType = () => (typeof MediaRecorder === 'undefined' ? null : ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || null);
 /** how this browser will make the video: 'mp4' quickly, 'live' in real time, or null (can't) */
 export async function howFor(format = 'square', fps = 60) { const F = FORMATS[format] || FORMATS.square; return (await avcConfig(F.w, F.h, fps)) ? 'mp4' : recorderType() && HTMLCanvasElement.prototype.captureStream ? 'live' : null; }
 
 /**
- * @returns { blob, type, ext, how: 'mp4' | 'live', frames }
+ * @returns { blob, type, ext, how: 'mp4' | 'live', frames, fps } – fps 60, or 30 past 40 s unless given
  * onProgress(0…1) while it works; signal (AbortSignal) stops it
  */
-export async function encode(f, { fps = 60, onProgress = () => {}, signal = null, live = false } = {}) {
-  const cfg = live ? null : await avcConfig(f.W, f.H, fps);
+export async function encode(f, { fps = 0, onProgress = () => {}, signal = null, live = false } = {}) {
+  fps = fps || fpsFor(f.ms); const cfg = live ? null : await avcConfig(f.W, f.H, fps);
   if (!cfg) return recordLive(f, { fps: Math.min(fps, 30), onProgress, signal });
   const n = Math.ceil((f.ms * fps) / 1000), out = []; let desc = null, fail = null;
   const enc = new VideoEncoder({
@@ -436,7 +440,7 @@ export async function encode(f, { fps = 60, onProgress = () => {}, signal = null
   } finally { if (enc.state !== 'closed') enc.close(); }
   if (!desc) throw new Error('The encoder gave no H.264 settings');
   onProgress(1);
-  return { blob: muxMp4({ width: f.W, height: f.H, chunks: out, description: desc, end: Math.round((n * 1e6) / fps) }), type: 'video/mp4', ext: 'mp4', how: 'mp4', frames: n };
+  return { blob: muxMp4({ width: f.W, height: f.H, chunks: out, description: desc, end: Math.round((n * 1e6) / fps) }), type: 'video/mp4', ext: 'mp4', how: 'mp4', frames: n, fps };
 }
 
 /** real time: draw each picture when its moment comes while MediaRecorder films the canvas */

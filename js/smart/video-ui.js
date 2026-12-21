@@ -32,7 +32,7 @@ export function openVideo({ solves, event = '333', mean = false, list = null, fr
   </div>`;
   document.body.append(d);
   const $ = (s) => d.querySelector(s), stage = $('.vid-stage'), bar = $('progress'), msg = $('.vid-msg'), share = $('[data-share]'), save = $('[data-save]'), stop = $('[data-stop]');
-  let job = null, f = null, url = '', file = null, picked = solves, mode = mean, run = 0;
+  let job = null, f = null, url = '', file = null, title = '', caption = '', picked = solves, mode = mean, run = 0;
   const say = (t, bad = false) => { msg.textContent = t; msg.classList.toggle('bad', bad); };
   const done = () => { if (job) job.abort(); job = null; if (f) f.destroy(); f = null; };
   const clear = () => { if (url) URL.revokeObjectURL(url); url = ''; file = null; share.hidden = save.hidden = true; };
@@ -53,7 +53,7 @@ export function openVideo({ solves, event = '333', mean = false, list = null, fr
         onProgress: (p) => { if (id !== run) return; bar.value = p; const now = performance.now(); if (now - shown < 250 && p < 1) return; shown = now; say(how === 'live' ? `Recording in real time: ${mmss(p * f.ms)} of ${mmss(f.ms)}` : `Making a ${mmss(f.ms)} video… ${Math.round(p * 100)}%`); },
       });
       if (id !== run) return;
-      file = new File([r.blob], `${f.name}.${r.ext}`, { type: r.type }); url = URL.createObjectURL(r.blob);
+      file = new File([r.blob], `${f.name}.${r.ext}`, { type: r.type }); url = URL.createObjectURL(r.blob); title = f.title; caption = f.caption;
       const v = document.createElement('video'); v.className = 'vid-pic'; v.src = url; v.controls = true; v.loop = true; v.muted = true; v.playsInline = true; v.autoplay = true; stage.replaceChildren(v);
       bar.hidden = true; stop.hidden = true; save.hidden = false; share.hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
       say(`${mmss(f.ms)} · ${mb(r.blob.size)} · ${r.ext.toUpperCase()}${r.how === 'mp4' ? `, made in ${Math.round((performance.now() - t0) / 1000)} s` : ''}`);
@@ -73,7 +73,8 @@ export function openVideo({ solves, event = '333', mean = false, list = null, fr
   });
   share.addEventListener('click', async () => {
     if (!file) return;
-    try { await navigator.share({ files: [file], title: f ? f.title : file.name }); } catch (e) { if (e && e.name !== 'AbortError') { console.error(e); toast('Sharing didn’t work here: use Download'); } }
+    // a caption for the post, where the app takes one
+    try { await navigator.share({ files: [file], title: title || file.name, text: caption }); } catch (e) { if (e && e.name !== 'AbortError') { console.error(e); toast('Sharing didn’t work here: use Download'); } }
   });
   save.addEventListener('click', () => { if (!file) return; const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove(); });
   stop.addEventListener('click', () => { run++; done(); say('Stopped.'); bar.hidden = true; stop.hidden = true; });

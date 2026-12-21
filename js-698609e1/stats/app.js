@@ -155,7 +155,7 @@ async function openSolve(id, into = null) {
   if (!f.x.bt) { into.innerHTML = '<p class="hint">This solve wasn’t recorded from a Bluetooth cube, so there are no steps to show.</p>'; return; }
   let lead = ''; const blind = f.s.event === '333bf';
   if (blind) { const m = await import('../smart/bldcheck.js'); lead = await m.blindReport(f.x).catch(() => ''); }
-  report = await mountReport(into, f.x, { blind, lead, others: f.s.solves });
+  report = await mountReport(into, f.x, { blind, lead, others: f.s.solves, event: f.s.event });
 }
 
 // ---------------------------------------------------------------- history
