@@ -161,7 +161,7 @@ async function showSolve(el, solve) {
   if (replay) { replay.destroy(); replay = null; }
   el.hidden = !solve.bt; el.innerHTML = ''; if (!solve.bt) return;
   const blind = x.event() === '333bf'; let lead = ''; if (blind) { const m = await import('./smart/bldcheck.js'); lead = await m.blindReport(solve).catch((e) => { console.error(e); return ''; }); }
-  const { mountReport } = await import('./smart/report.js'); replay = await mountReport(el, solve, { lead, blind, others: x.solves() });
+  const { mountReport } = await import('./smart/report.js'); replay = await mountReport(el, solve, { lead, blind, others: x.solves(), event: x.event() });
 }
 
 export function initSmart(ctx) {
