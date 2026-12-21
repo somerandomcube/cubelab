@@ -31,14 +31,16 @@ const BODY = CUBIES.flatMap((c) => [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]
 const VIEW0 = { yaw: -32, pitch: 27 };
 
 export class CubeView {
-  /** opts.home: orientation shown without a gyro; opts.mask: Uint8Array(54) of stickers to grey out */
-  constructor(canvas, { turnMs = 90, home = 0, drag = true, mask = null, yaw = VIEW0.yaw, pitch = VIEW0.pitch } = {}) {
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false });
+  /** opts.home: orientation shown without a gyro; opts.mask: Uint8Array(54) of stickers to grey out;
+   *  opts.manual: nothing moves by itself, pictures only come from pose() at the canvas's own size (videos) */
+  constructor(canvas, { turnMs = 90, home = 0, drag = true, mask = null, yaw = VIEW0.yaw, pitch = VIEW0.pitch, manual = false } = {}) {
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: manual });
     if (!gl) throw new Error('WebGL2 unavailable');
-    Object.assign(this, { gl, canvas, turnMs, mask, yaw, pitch, yaw0: yaw, pitch0: pitch, state: C.solved(), queue: [], anim: null, dirty: true, last: 0 });
+    Object.assign(this, { gl, canvas, turnMs, mask, yaw, pitch, yaw0: yaw, pitch0: pitch, state: C.solved(), queue: [], anim: null, dirty: true, last: 0, manual });
     this.q = ORI[home].q; this.target = this.q;
     this.prog = compile(gl, VS, FS); this.quad = mesh(gl, quadGeom());
     this.alive = true;
+    if (manual) return;
     const loop = (now) => { if (!this.alive) return; if (canvas.isConnected) this.step(now); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
     this.ro = new ResizeObserver(() => { this.dirty = true; }); this.ro.observe(canvas);
@@ -62,6 +64,11 @@ export class CubeView {
     this.queue.push({ before, after: C.apply(before, m[0], dir), f: m[0], dir }); this.dirty = true;
     if (document.hidden) { this.set(this.queue[this.queue.length - 1].after); }
   }
+  /** draw one picture now: `state` held at `q`, with layer `face` part of the way round (`quarters` signed quarter turns) */
+  pose(state, q, face = null, quarters = 0) {
+    this.state = state; this.q = this.target = q; const d = face && C.MOVE_DEFS[face];
+    this.draw(d && quarters ? { ...d, m: mat4.fromRot3(qmat(qaxis(d.axis, d.dir * 90 * quarters))), state } : null);
+  }
   orient(q, now = false) { this.target = q; if (now) this.q = q; this.dirty = true; }
   step(now) {
     const dt = Math.min(100, now - this.last); this.last = now;
@@ -80,7 +87,7 @@ export class CubeView {
   }
   draw(turn = null) {
     const { gl, canvas: c } = this, dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(1, Math.round(c.clientWidth * dpr)), h = Math.max(1, Math.round(c.clientHeight * dpr));
+    const w = this.manual ? c.width : Math.max(1, Math.round(c.clientWidth * dpr)), h = this.manual ? c.height : Math.max(1, Math.round(c.clientHeight * dpr));
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
     gl.useProgram(this.prog.p); const u = this.prog.u;
@@ -101,5 +108,5 @@ export class CubeView {
     });
     gl.bindVertexArray(null);
   }
-  destroy() { this.alive = false; this.ro.disconnect(); const x = this.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
+  destroy() { this.alive = false; this.ro?.disconnect(); const x = this.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
 }

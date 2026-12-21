@@ -9,7 +9,7 @@
 
 import * as C from '../camera/cube/cube.js';
 import { CubeView } from './view3d.js';
-import { ORI, slerp, qaxis, qmul, qangle } from './quat.js';
+import { ORI, slerp, qaxis, qmul, qangle, qnorm } from './quat.js';
 import { gyroAt } from './gyro.js';
 import { analysisOf, turnsOf, gyroOf, scrambledState } from './recon.js';
 import { shortLabel } from './steptable.js';
@@ -52,7 +52,7 @@ async function clipOf(solve, { blind = false, fast = false } = {}) {
   }
   const holds = gyro.length ? null : holdTrack(turns);
   Object.assign(c, { turns, gyro, a, states, segs, end: Math.max(c.ms, turns.length ? turns[turns.length - 1].t : 0) });
-  c.qAt = (T) => (gyro.length ? gyroAt(gyro, T) : holds.length ? gyroAt(holds, T) : ORI[0].q);
+  c.qAt = (T) => (gyro.length ? smoothAt(gyro, T) : holds.length ? gyroAt(holds, T) : ORI[0].q);
   c.q0 = c.qAt(-LEAD);
   // the rows under the cube: each step with its moves, or the cube's own turns if the solve couldn't be read
   const rows = [];
@@ -73,6 +73,18 @@ async function clipOf(solve, { blind = false, fast = false } = {}) {
   }
   c.rows = rows; c.steps = rows.filter((r) => r.label !== 'Inspection');
   return c;
+}
+// the hand as it moved, without the sensor's shake: the readings around each moment averaged (±90 ms, more weight
+// near it). Real tilts and regrips stay; the jitter that made the whole cube tremble (and cost the video its
+// sharpness: every picture differed from the last everywhere) goes.
+const SMOOTH = [[-90, 1], [-60, 2], [-30, 3], [0, 4], [30, 3], [60, 2], [90, 1]];
+function smoothAt(track, T) {
+  const c = gyroAt(track, T), s = [0, 0, 0, 0];
+  for (const [dt, w] of SMOOTH) {
+    const q = dt ? gyroAt(track, T + dt) : c, k = q[0] * c[0] + q[1] * c[1] + q[2] * c[2] + q[3] * c[3] < 0 ? -w : w;
+    for (let i = 0; i < 4; i++) s[i] += k * q[i];
+  }
+  return qnorm(s);
 }
 /** a solve from before the gyro was kept: whole quarter turns from one hold to the next, between two turns */
 function holdTrack(turns) {
@@ -148,7 +160,7 @@ export async function film(spec, format = 'square') {
   const name = `cubelab-${many ? g.short : ev.id}-${g.text.replace(':', 'm')}-${when.toISOString().slice(0, 10)}`;
   // the words that go with the file when it is shared: "My 11.89 3×3 single, reconstructed with CubeLab"
   const caption = `My ${many ? g.text : timeOf(s0)} ${ev.name} ${many ? g.label.toLowerCase() : blind ? 'solve' : 'single'}, reconstructed with CubeLab`;
-  return { W, H, ms, canvas, title, caption, name, scenes, clips, draw, destroy() { view.destroy(); }, at: (i, T) => cubeAt(clips[i], T) };
+  return { W, H, ms, canvas, title, caption, name, cubeBox: L.cube, scenes, clips, draw, destroy() { view.destroy(); }, at: (i, T) => cubeAt(clips[i], T) };
 }
 
 async function fontsReady() {
@@ -393,14 +405,18 @@ function progress(D, c, T) {
 
 // ---------------------------------------------------------------- making the file
 const yieldNow = () => new Promise((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });
-const bitrate = (W, H, fps) => Math.round(W * H * fps * 0.02);
-/** an H.264 setting this browser can encode at this size, or null */
-async function avcConfig(W, H, fps) {
+const bitrate = (W, H, fps, bpp = 0.04) => Math.round(W * H * fps * bpp);
+/** H.264's quantizer for every picture (lower = sharper, bigger): 24 kept every picture of a shaky-handed solve sharp
+ *  (34 dB or better in the cube, 7.5 MB for a 23 s single); a steady 1.4 Mbps smeared the cube whenever it moved */
+const QP = 24;
+/** an H.264 setting this browser can encode at this size, or null; `tune` { modes, hws, bpp, qp } is for trying others.
+ *  The same quality for every picture first (the encoder spends what a moving cube needs), else a bitrate */
+async function avcConfig(W, H, fps, tune = {}) {
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
-  // a steady bitrate keeps the file small (a free-running one came out nearly twice as big, looking no better)
-  for (const mode of ['constant', 'variable']) for (const codec of ['avc1.64002A', 'avc1.4D402A', 'avc1.42E02A', 'avc1.640033', 'avc1.42E033']) {
-    for (const hw of ['no-preference', 'prefer-software']) {
-      const cfg = { codec, width: W, height: H, bitrate: bitrate(W, H, fps), bitrateMode: mode, framerate: fps, avc: { format: 'avc' }, latencyMode: 'quality', hardwareAcceleration: hw };
+  for (const mode of tune.modes || ['quantizer', 'variable', 'constant']) for (const codec of ['avc1.64002A', 'avc1.4D402A', 'avc1.42E02A', 'avc1.640033', 'avc1.42E033']) {
+    for (const hw of tune.hws || ['no-preference', 'prefer-software']) {
+      const cfg = { codec, width: W, height: H, bitrate: bitrate(W, H, fps, tune.bpp), bitrateMode: mode, framerate: fps, avc: { format: 'avc' }, latencyMode: 'quality', hardwareAcceleration: hw };
+      if (mode === 'quantizer') delete cfg.bitrate;
       try { const s = await VideoEncoder.isConfigSupported(cfg); if (s.supported) return s.config || cfg; } catch { /* next */ }
     }
   }
@@ -417,8 +433,8 @@ export async function howFor(format = 'square', fps = 60) { const F = FORMATS[fo
  * @returns { blob, type, ext, how: 'mp4' | 'live', frames, fps } – fps 60, or 30 past 40 s unless given
  * onProgress(0…1) while it works; signal (AbortSignal) stops it
  */
-export async function encode(f, { fps = 0, onProgress = () => {}, signal = null, live = false } = {}) {
-  fps = fps || fpsFor(f.ms); const cfg = live ? null : await avcConfig(f.W, f.H, fps);
+export async function encode(f, { fps = 0, onProgress = () => {}, signal = null, live = false, tune = {} } = {}) {
+  fps = fps || fpsFor(f.ms); const cfg = live ? null : await avcConfig(f.W, f.H, fps, tune);
   if (!cfg) return recordLive(f, { fps: Math.min(fps, 30), onProgress, signal });
   const n = Math.ceil((f.ms * fps) / 1000), out = []; let desc = null, fail = null;
   const enc = new VideoEncoder({
@@ -432,7 +448,7 @@ export async function encode(f, { fps = 0, onProgress = () => {}, signal = null,
       if (signal && signal.aborted) throw new DOMException('Stopped', 'AbortError'); if (fail) throw fail;
       f.draw((i * 1000) / fps);
       const frame = new VideoFrame(f.canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
-      enc.encode(frame, { keyFrame: i % (fps * 4) === 0 }); frame.close();
+      enc.encode(frame, { keyFrame: i % (fps * 4) === 0, ...(cfg.bitrateMode === 'quantizer' ? { avc: { quantizer: tune.qp ?? QP } } : {}) }); frame.close();
       while (enc.encodeQueueSize > 6 && !fail) await room();
       if (i % 12 === 0) { onProgress(i / n); await yieldNow(); }
     }
@@ -440,13 +456,14 @@ export async function encode(f, { fps = 0, onProgress = () => {}, signal = null,
   } finally { if (enc.state !== 'closed') enc.close(); }
   if (!desc) throw new Error('The encoder gave no H.264 settings');
   onProgress(1);
-  return { blob: muxMp4({ width: f.W, height: f.H, chunks: out, description: desc, end: Math.round((n * 1e6) / fps) }), type: 'video/mp4', ext: 'mp4', how: 'mp4', frames: n, fps };
+  return { blob: muxMp4({ width: f.W, height: f.H, chunks: out, description: desc, end: Math.round((n * 1e6) / fps) }), type: 'video/mp4', ext: 'mp4', how: 'mp4', frames: n, fps, cfg, ...(tune.keep ? { chunks: out, desc } : {}) };
 }
 
-/** real time: draw each picture when its moment comes while MediaRecorder films the canvas */
+/** real time: draw each picture when its moment comes while MediaRecorder films the canvas (a real-time encoder
+ *  needs far more bits for the same picture, hence 0.1 bit a pixel) */
 async function recordLive(f, { fps, onProgress, signal }) {
   const type = recorderType(); if (!type || !f.canvas.captureStream) throw new Error('This browser can’t make videos');
-  const stream = f.canvas.captureStream(fps), rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: bitrate(f.W, f.H, fps) }), parts = [];
+  const stream = f.canvas.captureStream(fps), rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: bitrate(f.W, f.H, fps, 0.1) }), parts = [];
   rec.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
   const stopped = new Promise((r) => { rec.onstop = r; });
   // a worker's clock keeps going when the tab is in the background (the page's own timers slow to once a second)

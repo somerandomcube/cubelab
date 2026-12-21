@@ -24,17 +24,25 @@ export async function tipsOf(solve, others = [], max = 3) {
 }
 export const tipHtml = (t) => `${esc(t.text)}${t.alg ? `: <code>${esc(t.alg)}</code>` : ''}${t.id ? ` <a href="${drillLink(t.id)}">Drill it</a>` : ''}`;
 
-/** → { destroy } ; opts.lead = HTML shown first, opts.blind = no step analysis, opts.others = your other solves */
-export async function mountReport(el, solve, { lead = '', blind = false, others = [] } = {}) {
+/**
+ * → { destroy } ; opts.lead = HTML shown first, opts.blind = no step analysis, opts.others = your other solves, opts.event = its event (for the video and link),
+ * opts.tips = false leaves out what cost time (a solve someone shared), opts.play = the replay first, playing at once
+ */
+export async function mountReport(el, solve, { lead = '', blind = false, others = [], event = '333', tips = true, play = false } = {}) {
   let replay = null, dead = false; const a = blind ? null : await analysisOf(solve), steps = a && a.steps.length ? a.steps : null;
-  el.innerHTML = `${lead}${steps ? `<div class="sd-tips" hidden></div>${stepTable(a)}<pre class="sd-alg">${esc(a.alg)}</pre>` : ''}<div class="sd-replay"></div><div class="btn-row"><button type="button" class="btn sm" data-replay>Watch it again</button>${a ? '<button type="button" class="btn ghost sm" data-copy>Copy reconstruction</button>' : ''}</div>`;
+  const watch = `<div class="sd-replay"></div><div class="btn-row"><button type="button" class="btn sm" data-replay>Watch it again</button><button type="button" class="btn ghost sm" data-share title="A video of this solve, or a link that replays it">Share</button>${a ? '<button type="button" class="btn ghost sm" data-copy>Copy reconstruction</button>' : ''}</div>`;
+  // playing at once (a shared solve): the replay first, then the rest
+  el.innerHTML = `${play ? watch : ''}${lead}${steps ? `<div class="sd-tips" hidden></div>${stepTable(a)}<pre class="sd-alg">${esc(a.alg)}</pre>` : ''}${play ? '' : watch}`;
   const rows = [...el.querySelectorAll('[data-step]')], turns = turnsOf(solve), ends = []; let e0 = 0; if (steps) for (const s of steps) { e0 = turns[s.to - 1]?.t ?? e0; ends.push(e0); }
   const onTime = (t) => { if (!steps) return; let i = ends.findIndex((x) => t <= x); if (i < 0) i = steps.length - 1; rows.forEach((r, k) => r.classList.toggle('now', k === i)); };
   const start = () => { if (!replay) { el.querySelector('[data-replay]')?.remove(); replay = mountReplay(el.querySelector('.sd-replay'), { state: scrambledState(solve.scr), turns, gyro: gyroOf(solve), onTime }); } return replay; };
   el.querySelector('[data-replay]').addEventListener('click', () => start().play());
   rows.forEach((r, i) => r.addEventListener('click', () => { start().play(i ? ends[i - 1] : 0, ends[i]); el.querySelector('.sd-replay').scrollIntoView({ block: 'nearest' }); }));
   el.querySelector('[data-copy]')?.addEventListener('click', () => copyText(`${solve.scr}\n\n${a.alg}`));
-  if (steps && solve.pen !== 'dnf') tipsOf(solve, others, 4).then((t) => {
+  // the share window: the video is made at once, the link is there too
+  el.querySelector('[data-share]').addEventListener('click', () => import('./video-ui.js').then((m) => m.openVideo({ solves: [solve], event })).catch((e) => console.error(e)));
+  if (play) start().play();
+  if (tips && steps && solve.pen !== 'dnf') tipsOf(solve, others, 4).then((t) => {
     const box = el.querySelector('.sd-tips'); if (dead || !box || !t) return; const f = Math.round(t.study.fluency * 100);
     box.innerHTML = `<p>You were turning for <b>${f}%</b> of this solve${t.usual ? ` (usually ${Math.round(t.usual.fluency * 100)}%)` : ''} and waiting for the rest. <b>${t.study.tps.toFixed(1)}</b> turns a second over the whole solve, ${t.study.turnTps.toFixed(1)} with the waiting left out.</p>${t.list.length ? `<h3>What cost time</h3><ul>${t.list.map((x) => `<li>${tipHtml(x)}</li>`).join('')}</ul>` : '<p>Nothing stands out: every step was about as quick as usual.</p>'}`; box.hidden = false;
   }).catch((e) => console.error(e));

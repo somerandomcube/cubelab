@@ -1,9 +1,11 @@
-// The video window: makes the video of a solve or a group of solves straight away, plays it, and shares or
-// saves the file. Opened from the solve window (one solve) and the average window on the timer (any run of
-// solves in the session: ao5, ao12, or the numbers you type).
+// The share window: makes the video of a solve or a group of solves straight away, plays it, and shares or
+// saves the file; for one solve it also copies a link that replays it (share.js). Opened by "Share" in the
+// solve window (one solve) and the average window on the timer (any run of solves in the session: ao5, ao12,
+// or the numbers you type).
 
 import { film, encode, howFor, FORMATS } from './video.js';
-import { toast } from '../state.js';
+import { toast, copyText } from '../state.js';
+import { linkOf } from './share.js';
 
 const KEY = 'cubelab.video.v1', pref = { format: 'square' };
 try { Object.assign(pref, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* fine */ }
@@ -23,12 +25,12 @@ export function openVideo({ solves, event = '333', mean = false, list = null, fr
   const d = document.createElement('dialog'); d.className = 'site-dialog vid-dialog';
   const to = from + solves.length - 1;
   d.innerHTML = `<div class="sd-body">
-    <header class="sd-head"><h2>Video</h2><button type="button" class="icon-btn" data-x aria-label="Close">✕</button></header>
+    <header class="sd-head"><h2>Share</h2><button type="button" class="icon-btn" data-x aria-label="Close">✕</button></header>
     <div class="vid-opts"><div class="seg-ctl" role="radiogroup" aria-label="Shape">${Object.entries(FORMATS).map(([k, f]) => `<label title="${f.w}×${f.h}"><input type="radio" name="vf" value="${k}"${k === pref.format ? ' checked' : ''} /><span>${f.name}</span></label>`).join('')}</div>
       ${list ? `<label class="vid-range">Solves <input type="number" class="text-input" data-from min="1" max="${list.length}" value="${from}" aria-label="First solve" /> to <input type="number" class="text-input" data-to min="1" max="${list.length}" value="${to}" aria-label="Last solve" /></label>` : ''}</div>
     <div class="vid-stage"></div>
     <div class="vid-state"><progress max="1" value="0"></progress><span class="vid-msg"></span></div>
-    <div class="btn-row"><button type="button" class="btn primary" data-share hidden>Share</button><button type="button" class="btn" data-save hidden>Download</button><div class="spacer"></div><button type="button" class="btn ghost" data-stop>Stop</button></div>
+    <div class="btn-row"><button type="button" class="btn primary" data-share hidden>Share video</button><button type="button" class="btn" data-save hidden>Download video</button>${solves.length === 1 && solves[0].bt ? '<button type="button" class="btn ghost" data-link title="A link that replays this solve: the solve is in the link itself">Copy link</button>' : ''}<div class="spacer"></div><button type="button" class="btn ghost" data-stop>Stop</button></div>
   </div>`;
   document.body.append(d);
   const $ = (s) => d.querySelector(s), stage = $('.vid-stage'), bar = $('progress'), msg = $('.vid-msg'), share = $('[data-share]'), save = $('[data-save]'), stop = $('[data-stop]');
@@ -76,6 +78,8 @@ export function openVideo({ solves, event = '333', mean = false, list = null, fr
     // a caption for the post, where the app takes one
     try { await navigator.share({ files: [file], title: title || file.name, text: caption }); } catch (e) { if (e && e.name !== 'AbortError') { console.error(e); toast('Sharing didn’t work here: use Download'); } }
   });
+  // made at the click, so the copy still counts as the click's (Safari refuses it after a wait)
+  $('[data-link]')?.addEventListener('click', () => { let l; try { l = linkOf(solves[0], event); } catch (e) { console.error(e); toast('The link couldn’t be made'); return; } copyText(l.text, l.gyro === 'none' ? 'Link copied (without the hand movement: too long for a link)' : 'Link copied'); });
   save.addEventListener('click', () => { if (!file) return; const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove(); });
   stop.addEventListener('click', () => { run++; done(); say('Stopped.'); bar.hidden = true; stop.hidden = true; });
   $('[data-x]').addEventListener('click', () => d.close());

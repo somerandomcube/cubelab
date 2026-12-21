@@ -7,7 +7,6 @@ import { mountReplay } from './replay.js';
 import { stepTable } from './steptable.js';
 import { studyOf, studyAll, summary, tips } from './study.js';
 import { copyText } from '../state.js';
-import { linkOf } from './share.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** the link that opens a case's drill on the Algs page */
@@ -31,7 +30,7 @@ export const tipHtml = (t) => `${esc(t.text)}${t.alg ? `: <code>${esc(t.alg)}</c
  */
 export async function mountReport(el, solve, { lead = '', blind = false, others = [], event = '333', tips = true, play = false } = {}) {
   let replay = null, dead = false; const a = blind ? null : await analysisOf(solve), steps = a && a.steps.length ? a.steps : null;
-  const watch = `<div class="sd-replay"></div><div class="btn-row"><button type="button" class="btn sm" data-replay>Watch it again</button><button type="button" class="btn ghost sm" data-video>Make a video</button><button type="button" class="btn ghost sm" data-link title="A link that replays this solve: the solve is in the link itself">Copy link</button>${a ? '<button type="button" class="btn ghost sm" data-copy>Copy reconstruction</button>' : ''}</div>`;
+  const watch = `<div class="sd-replay"></div><div class="btn-row"><button type="button" class="btn sm" data-replay>Watch it again</button><button type="button" class="btn ghost sm" data-share title="A video of this solve, or a link that replays it">Share</button>${a ? '<button type="button" class="btn ghost sm" data-copy>Copy reconstruction</button>' : ''}</div>`;
   // playing at once (a shared solve): the replay first, then the rest
   el.innerHTML = `${play ? watch : ''}${lead}${steps ? `<div class="sd-tips" hidden></div>${stepTable(a)}<pre class="sd-alg">${esc(a.alg)}</pre>` : ''}${play ? '' : watch}`;
   const rows = [...el.querySelectorAll('[data-step]')], turns = turnsOf(solve), ends = []; let e0 = 0; if (steps) for (const s of steps) { e0 = turns[s.to - 1]?.t ?? e0; ends.push(e0); }
@@ -40,9 +39,8 @@ export async function mountReport(el, solve, { lead = '', blind = false, others 
   el.querySelector('[data-replay]').addEventListener('click', () => start().play());
   rows.forEach((r, i) => r.addEventListener('click', () => { start().play(i ? ends[i - 1] : 0, ends[i]); el.querySelector('.sd-replay').scrollIntoView({ block: 'nearest' }); }));
   el.querySelector('[data-copy]')?.addEventListener('click', () => copyText(`${solve.scr}\n\n${a.alg}`));
-  el.querySelector('[data-video]').addEventListener('click', () => import('./video-ui.js').then((m) => m.openVideo({ solves: [solve], event })).catch((e) => console.error(e)));
-  // made at the click, so the copy still counts as the click's (Safari refuses it after a wait)
-  el.querySelector('[data-link]').addEventListener('click', () => { let l; try { l = linkOf(solve, event); } catch (e) { console.error(e); return; } copyText(l.text, l.gyro === 'none' ? 'Link copied (without the hand movement: too long for a link)' : 'Link copied'); });
+  // the share window: the video is made at once, the link is there too
+  el.querySelector('[data-share]').addEventListener('click', () => import('./video-ui.js').then((m) => m.openVideo({ solves: [solve], event })).catch((e) => console.error(e)));
   if (play) start().play();
   if (tips && steps && solve.pen !== 'dnf') tipsOf(solve, others, 4).then((t) => {
     const box = el.querySelector('.sd-tips'); if (dead || !box || !t) return; const f = Math.round(t.study.fluency * 100);
