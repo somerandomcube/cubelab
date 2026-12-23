@@ -473,16 +473,16 @@ export function initLive(st) {
     $('#btnLiveDebug').textContent = '● Record for a bug report';
     let clip = null;
     try { clip = await d.rec.stop(); } catch { clip = null; }
-    const cal = lv.cal;
+    const cal = lv.cal, tr = lv.tracker; // no tracker yet when the cube was never found: that is worth a report too
     const json = { kind: 'camera-cube-live-debug', v: 1, when: d.when, phase: lv.phase, fps: st.cap.fps(), size: [st.cap.aw, st.cap.ah],
       src: st.cap.settings(), flip: st.flip, model: st.fe && st.fe.o.modelUrl, view: lv.view3d ? { stats: lv.view3d.stats, view: lv.view3d.view } : null,
       calibration: cal && { placement: cal.placement, Rwc: cal.Rwc, z0: cal.z0, fovY: cal.fovY, width: cal.width, height: cal.height, srcWidth: cal.srcWidth, srcHeight: cal.srcHeight },
-      colour: cal && cal.colour ? colourModelToJSON(cal.colour) : null, misread: lv.tracker.misread().eps,
+      colour: cal && cal.colour ? colourModelToJSON(cal.colour) : null, misread: tr ? tr.misread().eps : null,
       // which lost-cube search was on: 'all' = all at once (default), a number = the spread search's runs per frame
-      acquireRuns: lv.tracker.acquireRuns === Infinity ? 'all' : lv.tracker.acquireRuns,
+      acquireRuns: !tr ? null : tr.acquireRuns === Infinity ? 'all' : tr.acquireRuns,
       // where the time goes on this computer and browser: camera frames vs analysed ones, tracker stages
       perf: { ua: navigator.userAgent, ep: st.ep || null, camFrames: st.cap.camFrames - d.cam0, analysed: st.cap.delivered - d.del0, dropped: st.cap.dropped - d.drop0,
-        tracker: { ...lv.tracker.prof }, frontEnd: st.fe && st.fe.prof ? { ...st.fe.prof } : null },
+        tracker: tr ? { ...tr.prof } : null, frontEnd: st.fe && st.fe.prof ? { ...st.fe.prof } : null },
       clipT0: clip ? clip.t0 : null, frames: d.frames };
     const stamp = d.when.slice(0, 19).replace(/[:T]/g, '-');
     const dl = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };

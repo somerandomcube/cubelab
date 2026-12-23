@@ -157,6 +157,8 @@ async function giveScramble() {
   if (!film.on || sess.clip !== clip || !clip) return;
   sess.aim(alg); $('#scr').textContent = alg || 'Any scramble'; if (alg) guide.load(alg, clip.state);
 }
+/** pictures that never got to the recorder: this page was busy, or (a phone's) too busy even to take them */
+const lostNow = () => cap.dropped + (cap.usb ? cap.usb.skipped : 0);
 const newRecorder = () => { const px = cap.aw * cap.ah; return new ClipRecorder({ width: cap.aw, height: cap.ah, ...cap.clipRate(px > 1.5e6 ? 14e6 : px > 7e5 ? 8e6 : 5e6) }).start(); };
 const logNow = () => { const l = hub.cubeLog() || {}; return { mismatches: l.mismatches || 0, recovered: l.recovered || 0, worked: l.worked || 0, jumps: l.jumps || 0 }; };
 let lock = null;
@@ -188,7 +190,7 @@ async function arm() {
   } catch (e) { stop(`This browser can’t record here: ${e.message}`); } finally { film.arming = false; }
 }
 function begin(rec) {
-  film.rec = rec; film.packets = []; film.base = logNow(); film.capped = cap.dropped; film.phase = 'scramble'; film.t0 = film.t1 = null;
+  film.rec = rec; film.packets = []; film.base = logNow(); film.capped = lostNow(); film.phase = 'scramble'; film.t0 = film.t1 = null;
   film.seen = { n: 0, t: performance.now(), off: false };
   sess.aim(null); sess.begin(performance.now(), stateNow()); $('#scr').textContent = '…'; $('#scrFix').textContent = ''; giveScramble(); paintRun();
 }
@@ -212,7 +214,7 @@ async function cut(ended) {
     const last = count(mem.spot) + 1 >= spot().n, old = film.rec, was = [cap.aw, cap.ah];
     if (film.resize && !last) { film.rec = null; film.resize = false; run(); }
     const next = last ? null : await newRecorder();
-    const clip = sess.clip, ms = ended === 'solved' ? sess.time() : null, rec = old, extra = { packets: film.packets, base: film.base, end: logNow(), capped: cap.dropped - film.capped, spot: spot(), setup: look.setup(), size: was };
+    const clip = sess.clip, ms = ended === 'solved' ? sess.time() : null, rec = old, extra = { packets: film.packets, base: film.base, end: logNow(), capped: Math.max(0, lostNow() - film.capped), spot: spot(), setup: look.setup(), size: was };
     sess.clip = null; film.rec = null;
     if (ms) $('#time').textContent = fmtClock(ms);
     if (next && film.on) begin(next); else if (film.on) { film.phase = 'pause'; paintRun(); }
