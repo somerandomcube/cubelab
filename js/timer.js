@@ -547,7 +547,7 @@ function renderSolves() {
     </div>`);
   }
   if (left) rows.push(`<button class="more-btn" data-act="more">Show ${Math.min(left, 1000)} more of ${left + listLimit}</button>`);
-  els.solves.innerHTML = rows.join('') || `<div class="empty">${want ? 'Nothing found.' : 'No times yet.'}</div>`;
+  els.solves.innerHTML = rows.join('') || `<div class="empty">${want ? 'Nothing found.' : `No times yet.${store.order.every((id) => !store.sessions[id].solves.length) ? '<button type="button" class="cs-link" data-act="bring">Bring your times from csTimer</button>' : ''}`}</div>`;
   const last = solves.at(-1);
   els.quick.hidden = !last || !opts.quick;
   if (last) els.quick.querySelectorAll('[data-pen]').forEach((b) => b.classList.toggle('on', String(last.pen) === b.dataset.pen));
@@ -838,6 +838,7 @@ export function initTimer() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.act === 'more') { listLimit += 1000; return renderSolves(); }
+    if (b.dataset.act === 'bring') { $('#sessionDialog').showModal(); return; }
     const i = Number(b.closest('.cs-row').dataset.i);
     if (b.dataset.act === 'solve') openSolveDialog(i);
     else openAvgDialog(Number(b.dataset.n), Number(b.dataset.end));

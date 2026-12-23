@@ -18,6 +18,7 @@ svg.line { fill: none !important; stroke: currentColor; stroke-width: 2; stroke-
 .cb.logo { grid-column: 1 / -1; background: #050608; color: var(--accent); }
 .cb.logo span { font: 800 33px/1 var(--font); letter-spacing: -1.8px; transform: scaleY(1.12); }
 .cb.logo:hover { color: #86acff; }
+:root[data-theme="light"] .cb.logo { background: var(--panel); } :root[data-theme="light"] .cb.logo:hover { color: var(--accent2); }
 .cb.logo i { position: absolute; right: 12px; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
 .cb:focus-visible { outline-offset: -3px; }
 
@@ -79,7 +80,7 @@ svg.line { fill: none !important; stroke: currentColor; stroke-width: 2; stroke-
 .cs-row button:hover { background: var(--hover); color: var(--accent2); }
 .cs-row .n { color: var(--muted); }
 .cs-row.dnf .t { color: var(--warn); }
-.cst .empty { padding: 14px 8px; color: var(--muted); text-align: center; font-size: 12.5px; }
+.cst .empty { padding: 14px 8px; color: var(--muted); text-align: center; font-size: 12.5px; } .cst .empty .cs-link { display: block; margin: 8px auto 0; }
 
 /* ---------- the time ---------- */
 .cst-zone { position: absolute; left: var(--side); right: 0; top: var(--scrh); bottom: 0; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; --dig: min(25vh, 14.5vw); }

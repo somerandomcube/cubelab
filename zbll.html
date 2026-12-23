@@ -19,36 +19,36 @@
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
   <!-- /head -->
-  <link rel="stylesheet" href="css-868dcdc4/style.css" />
-  <link rel="stylesheet" href="css-868dcdc4/zbll.css" />
+  <link rel="stylesheet" href="css-239e129e/style.css" />
+  <link rel="stylesheet" href="css-239e129e/zbll.css" />
   <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
   <!-- preload: tools/preload.py -->
-  <link rel="modulepreload" href="js-c233cd9d/nav.js" />
-  <link rel="modulepreload" href="js-c233cd9d/zbll/app.js" />
-  <link rel="modulepreload" href="js-c233cd9d/smart/hub.js" />
-  <link rel="modulepreload" href="js-c233cd9d/smart/auto.js" />
-  <link rel="modulepreload" href="js-c233cd9d/camera/cube/cube.js" />
-  <link rel="modulepreload" href="js-c233cd9d/smart/solve.js" />
-  <link rel="modulepreload" href="js-c233cd9d/algs/draw.js" />
-  <link rel="modulepreload" href="js-c233cd9d/zbll/live.js" />
-  <link rel="modulepreload" href="js-c233cd9d/zbll/frame.js" />
-  <link rel="modulepreload" href="js-c233cd9d/zbll/data.js" />
-  <link rel="modulepreload" href="js-c233cd9d/zbll/algs.js" />
-  <link rel="modulepreload" href="js-c233cd9d/zbll/train.js" />
-  <link rel="modulepreload" href="js-c233cd9d/zbll/schedule.js" />
-  <link rel="modulepreload" href="js-c233cd9d/zbll/grade.js" />
-  <link rel="modulepreload" href="js-c233cd9d/zbll/db.js" />
-  <link rel="modulepreload" href="js-c233cd9d/camera/smart/ble.js" />
-  <link rel="modulepreload" href="js-c233cd9d/smart/quat.js" />
-  <link rel="modulepreload" href="js-c233cd9d/smart/cubie.js" />
-  <link rel="modulepreload" href="js-c233cd9d/smart/sets.js" />
-  <link rel="modulepreload" href="js-c233cd9d/smart/view3d.js" />
-  <link rel="modulepreload" href="js-c233cd9d/camera/recon/cases.js" />
-  <link rel="modulepreload" href="js-c233cd9d/smart/human.js" />
-  <link rel="modulepreload" href="js-c233cd9d/smart/guide.js" />
-  <link rel="modulepreload" href="js-c233cd9d/camera/smart/gan4.js" />
-  <link rel="modulepreload" href="js-c233cd9d/camera/smart/helper.js" />
-  <link rel="modulepreload" href="js-c233cd9d/camera/synth/gl.js" />
+  <link rel="modulepreload" href="js-9cf574db/nav.js" />
+  <link rel="modulepreload" href="js-9cf574db/zbll/app.js" />
+  <link rel="modulepreload" href="js-9cf574db/smart/hub.js" />
+  <link rel="modulepreload" href="js-9cf574db/smart/auto.js" />
+  <link rel="modulepreload" href="js-9cf574db/camera/cube/cube.js" />
+  <link rel="modulepreload" href="js-9cf574db/smart/solve.js" />
+  <link rel="modulepreload" href="js-9cf574db/algs/draw.js" />
+  <link rel="modulepreload" href="js-9cf574db/zbll/live.js" />
+  <link rel="modulepreload" href="js-9cf574db/zbll/frame.js" />
+  <link rel="modulepreload" href="js-9cf574db/zbll/data.js" />
+  <link rel="modulepreload" href="js-9cf574db/zbll/algs.js" />
+  <link rel="modulepreload" href="js-9cf574db/zbll/train.js" />
+  <link rel="modulepreload" href="js-9cf574db/zbll/schedule.js" />
+  <link rel="modulepreload" href="js-9cf574db/zbll/grade.js" />
+  <link rel="modulepreload" href="js-9cf574db/zbll/db.js" />
+  <link rel="modulepreload" href="js-9cf574db/camera/smart/ble.js" />
+  <link rel="modulepreload" href="js-9cf574db/smart/quat.js" />
+  <link rel="modulepreload" href="js-9cf574db/smart/cubie.js" />
+  <link rel="modulepreload" href="js-9cf574db/smart/sets.js" />
+  <link rel="modulepreload" href="js-9cf574db/smart/view3d.js" />
+  <link rel="modulepreload" href="js-9cf574db/camera/recon/cases.js" />
+  <link rel="modulepreload" href="js-9cf574db/smart/human.js" />
+  <link rel="modulepreload" href="js-9cf574db/smart/guide.js" />
+  <link rel="modulepreload" href="js-9cf574db/camera/smart/gan4.js" />
+  <link rel="modulepreload" href="js-9cf574db/camera/smart/helper.js" />
+  <link rel="modulepreload" href="js-9cf574db/camera/synth/gl.js" />
   <!-- /preload -->
 </head>
 <body>
@@ -68,6 +68,7 @@
         <p>All 472 last-layer cases, learned and reviewed on your GAN cube.</p>
         <button type="button" class="zb-btn" id="go">Connect your cube</button>
         <p class="zb-say" id="say" role="status"></p>
+        <p class="zb-alt">No Bluetooth cube? <a href="algs.html#zbll">Practise the same cases with a scramble and the spacebar</a>.</p>
         <form class="zb-mac" id="mac" hidden>
           <input id="macIn" placeholder="AB:12:34:56:78:9A" aria-label="Cube address" autocomplete="off" autocapitalize="characters" spellcheck="false" />
           <button type="submit" class="zb-btn quiet">Use this address</button>
@@ -93,7 +94,7 @@
   </main>
   <dialog class="zb-case" id="caseBox"></dialog>
   <footer class="foot">Algs from <a href="https://github.com/loltreeman/ZBTrain" target="_blank" rel="noopener">ZBTrain</a> by Christian Naguio, every one checked with <a href="https://js.cubing.net" target="_blank" rel="noopener">cubing.js</a>. Reviews are planned by <a href="https://github.com/open-spaced-repetition/ts-fsrs" target="_blank" rel="noopener">FSRS</a>. Everything stays on this device.</footer>
-  <script type="module" src="js-c233cd9d/nav.js"></script>
-  <script type="module" src="js-c233cd9d/zbll/app.js"></script>
+  <script type="module" src="js-9cf574db/nav.js"></script>
+  <script type="module" src="js-9cf574db/zbll/app.js"></script>
 </body>
 </html>

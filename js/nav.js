@@ -34,8 +34,9 @@ const MAIN = [
 
 const DEFAULTS = { theme: 'dark', archived: {} };
 
-/** Record is in the menu by itself where it is of use: a browser that has had a Bluetooth cube and Camera Cube on this site. */
-const auto = (s) => { const has = (p) => Object.keys(localStorage).some((k) => k.startsWith(p)); return { record: has('cubelab.smart.mac.') && (has('cubelab.camera.') || !!(s.archived && s.archived.camera)) }; };
+/** In the menu by themselves where they are of use: Camera Cube once it has found your cube in this browser, Record in a browser
+ *  that has had a Bluetooth cube too. Settings can still switch them off. */
+const auto = (s) => { const has = (p) => Object.keys(localStorage).some((k) => k.startsWith(p)); return { camera: has('cubelab.camera.calibration'), record: has('cubelab.smart.mac.') && (has('cubelab.camera.') || !!(s.archived && s.archived.camera)) }; };
 export function siteSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || '{}');
