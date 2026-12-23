@@ -25,6 +25,19 @@ async function open(cam, opts, bright = null) {
   return cap;
 }
 
+test('camera: closed or changed while it starts, no camera stays on by itself', async () => {
+  const on = new Set(), waits = [], old = navigator.mediaDevices.getUserMedia; let n = 0;
+  const track = (name) => { on.add(name); return { label: name, stop() { on.delete(name); }, getSettings: () => ({ width: 1280, height: 720, frameRate: 60 }), getCapabilities: () => ({ exposureMode: ['continuous', 'manual'], exposureTime: { min: 3, max: 2047 } }), applyConstraints: async () => {} }; };
+  navigator.mediaDevices.getUserMedia = () => new Promise((r) => { const name = `cam${++n}`; waits.push(() => { const t = track(name); r({ getVideoTracks: () => [t] }); }); });
+  const go = () => { const v = { play: async () => {}, requestVideoFrameCallback() {}, set srcObject(x) { /* */ }, videoWidth: 1280, videoHeight: 720 }, c = new Capture(v); c.brightness = () => 200; return c; }, end = (p) => p.then(() => 'open', (e) => e.name), soon = () => new Promise((r) => { setTimeout(r, 20); });
+  try {
+    let c = go(), a = end(c.open('1')); c.close(); waits.shift()(); assert(await a === 'AbortError' && !on.size && !c.stream, `closed before the camera came: ${await a}, on: ${[...on]}`);
+    c = go(); a = end(c.open('1')); let b = end(c.open('2')); waits.shift()(); waits.shift()(); assert(await a === 'AbortError' && await b === 'open' && [...on].join() === 'cam3' && c.track.label === 'cam3', `changed: ${await a}, ${await b}, on: ${[...on]}`);
+    c.close(); assert(!on.size, 'closed');
+    c = go(); a = end(c.open('1')); b = end(c.open('2')); waits.pop()(); assert(await b === 'open', 'the second first'); waits.shift()(); assert(await a === 'AbortError' && [...on].join() === 'cam5' && c.track.label === 'cam5', `the late one goes: on ${[...on]}`); c.close();
+    c = go(); a = end(c.open('1')); waits.shift()(); await soon(); c.close(); assert(await a === 'AbortError' && !on.size && !c.running, `closed while the light was measured: ${await a}`);
+  } finally { navigator.mediaDevices.getUserMedia = old; }
+});
 test('camera: 60 pictures a second before more pixels, and the size of a saved setup', async () => {
   const web = camera([[1920, 1080, 30], [1280, 720, 60], [640, 480, 60]]); await open(web); assert(web.seen.mode[2] === 60 && web.seen.mode[0] === 1280, `took ${web.seen.mode}`);
   const good = camera([[1920, 1080, 60], [1280, 720, 60]]); await open(good); assert(good.seen.mode[0] === 1920, `took ${good.seen.mode}`);

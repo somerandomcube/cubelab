@@ -59,21 +59,43 @@ function upgrade(data) {
   return data;
 }
 
+const RESCUE = KEY + '.rescue';
 function load() {
+  let raw = null;
   try {
-    const raw = localStorage.getItem(KEY);
+    raw = localStorage.getItem(KEY);
     if (raw) return upgrade(JSON.parse(raw));
-  } catch { /* corrupted -> start fresh */ }
+  } catch (e) {
+    console.warn('the saved times could not be read', e);
+    if (raw) rescue(raw);
+  }
   return blank();
+}
+/** Times that can't be read are put aside before the next save writes over them. */
+function rescue(raw) {
+  try { localStorage.setItem(RESCUE, raw); } catch { // no room for a second copy: move it
+    try { localStorage.removeItem(KEY); localStorage.setItem(RESCUE, raw); } catch { /* the file below is what is left */ }
+  }
+  const get = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' })); a.download = 'cubelab-times-rescue.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  setTimeout(() => toast('Your saved times couldn’t be read. They are kept: save them as a file.', { label: 'Save file', run: get }, 60000), 0);
 }
 
 export const store = load();
 
 /** Is there room for extras like the gyro? A browser keeps about 5 million characters per site; the times themselves come first. */
 export const roomy = () => { try { return (localStorage.getItem(KEY) || '').length < 3.5e6; } catch { return false; } };
+const put = () => localStorage.setItem(KEY, JSON.stringify(store));
 export function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(store)); return true; }
-  catch (e) { toast('Could not save: browser storage is full or blocked'); console.warn(e); return false; }
+  try { put(); return true; } catch (e) {
+    // full: how the cube was held (the gyro) in the oldest solves makes room, so that a time is never what gets lost
+    const old = /quota/i.test(e.name) ? allSolves().filter((s) => s.bt?.g).sort((a, b) => a.ts - b.ts) : [], gone = [];
+    while (old.length) {
+      for (const s of old.splice(0, Math.max(50, old.length >> 2))) { gone.push([s.bt, s.bt.g]); delete s.bt.g; }
+      try { put(); toast(`Storage was full: ${gone.length} of your oldest solves replay without the cube’s tilt now. All times and turns are there.`); return true; } catch { /* more */ }
+    }
+    for (const [bt, g] of gone) bt.g = g; // it didn't help
+    toast('Could not save: browser storage is full or blocked. Export your times to keep them.'); console.warn(e); return false;
+  }
 }
 
 // Another tab or page (Camera Cube) wrote the store: take its version, so this tab never saves
@@ -235,7 +257,7 @@ export function dateStr(ts) {
 }
 export const todayStr = () => dateStr(Date.now());
 
-export function toast(msg, action) {
+export function toast(msg, action, ms) {
   let el = document.querySelector('.toast');
   if (!el) {
     el = document.createElement('div');
@@ -256,7 +278,7 @@ export function toast(msg, action) {
   }
   el.classList.add('show');
   clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove('show'), action ? 5000 : 2600);
+  el._t = setTimeout(() => el.classList.remove('show'), ms || (action ? 5000 : 2600));
 }
 
 /** puts a text on the clipboard and says whether that worked */
