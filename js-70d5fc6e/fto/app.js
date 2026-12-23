@@ -339,7 +339,7 @@ window.__fto = { viewer }; // dev/debug handle
 // ---------------------------------------------------------------------------
 solver.onReady = (stats) => {
   $('initStatus').textContent = `solver ready (${stats.buildMs} ms)`;
-  setTimeout(() => { $('initStatus').hidden = true; }, 2500); // it lies over the page on a phone
+  $('initStatus').hidden = true; // ready is what everybody expects: only the wait and an error are worth saying
   setSolveStatus('Solver ready. Scramble, then Solve.');
   refreshControls();
 };

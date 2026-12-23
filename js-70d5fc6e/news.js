@@ -3,6 +3,7 @@ export const LIST = [
   { date: '2026-12-23', items: [
     { t: 'Camera Cube without setup', d: 'Hold your solved cube still for a second and start turning. It follows fast turns better, and after a solve the next scramble comes by itself.', href: 'camera.html' },
     { t: 'See inside an average', d: 'Click any average on the timer: every solve in it, best and worst marked, with the time each step took. Click a solve to open it.', href: 'index.html' },
+    { t: 'Stackmat', d: 'Plug a Stackmat or another speed timer into the microphone jack and its times go straight into your session. Options, “Enter times by”.', href: 'index.html' },
     { t: 'Drills for every cube', d: 'PLL, OLL and F2L drills work with any cube now: scramble, then spacebar. With a Bluetooth cube they still time themselves.', href: 'algs.html' },
     { t: 'Record solves', d: 'Film your solves with a Bluetooth cube and a camera together. The page checks the picture while you solve, and the files stay on your computer.', href: 'record.html' },
     { t: 'Faster everywhere', d: 'Pages open from your own device, also without internet, and nothing jumps around while they load.' },

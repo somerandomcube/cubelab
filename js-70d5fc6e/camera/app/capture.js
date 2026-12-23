@@ -7,9 +7,12 @@
 import { PhoneCam, usbDevices, USB_PREFIX } from './phonecam.js';
 import { noCard } from './cores.js';
 
+/** open() of a camera that was closed, or changed for another one, while it was still starting: nothing to tell anybody. */
+const dropped = () => Object.assign(new Error('Another camera was opened, or this one was switched off.'), { name: 'AbortError' });
+
 export class Capture {
   constructor(video) {
-    this.video = video;
+    this.video = video; this.turn = 0;   // counts every open and close
     this.stream = null; this.track = null;
     this.times = []; this.diffs = []; this.dropped = 0; this.delivered = 0; this.camFrames = 0;
     this.running = false; this.busy = 0;   // pictures being worked on
@@ -35,24 +38,30 @@ export class Capture {
     return i >= 0 ? i : 0;
   }
 
-  /** like: { srcWidth, srcHeight } of a saved setup: the same picture size again (another one can show another part of the room) */
+  /** like: { srcWidth, srcHeight } of a saved setup: the same picture size again (another one can show another part of the room).
+   *  Throws an AbortError when close() or another open() came before it was done; its own camera is off then. */
   async open(deviceId, { like = null } = {}) {
-    this.close();
+    this.close(); const turn = this.turn;
     if (deviceId && deviceId.startsWith(USB_PREFIX)) return this._openUsb(deviceId);
-    const ask = (video) => navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: deviceId ? { exact: deviceId } : undefined, ...video } });
+    const ask = async (video) => {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: deviceId ? { exact: deviceId } : undefined, ...video } });
+      if (turn !== this.turn) { s.getVideoTracks().forEach((t) => t.stop()); throw dropped(); }   // or its light would stay on
+      return s;
+    };
     // Pictures a second count for more than pixels (turns at 10 a second: 60 pictures a second read right, 30 don't;
     // the tracker works at 960 wide anyway). Left to choose, a browser takes 1080p at 30 over 720p at 60.
     if (like) this.stream = await ask({ width: { ideal: like.srcWidth }, height: { ideal: like.srcHeight }, frameRate: { ideal: 60 } });
     else {
       try { this.stream = await ask({ width: { min: 1280, ideal: 1920 }, height: { min: 720, ideal: 1080 }, frameRate: { min: 50, ideal: 60 } }); } catch (e) {
-        if (e.name !== 'OverconstrainedError') throw e;
+        if (e.name !== 'OverconstrainedError') throw turn === this.turn ? e : dropped();
         this.stream = await ask({ width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } });
       }
     }
     this.track = this.stream.getVideoTracks()[0];
     this.video.srcObject = this.stream; this.video.muted = true; this.video.playsInline = true;
-    await this.video.play();
-    await this._shortExposure();
+    try { await this.video.play(); } catch (e) { throw turn === this.turn ? e : dropped(); }   // another picture was put in while it started
+    if (turn === this.turn) await this._shortExposure();
+    if (turn !== this.turn) throw dropped();
     this._reset();
     this._tick();
     return this.settings();
@@ -96,8 +105,8 @@ export class Capture {
     const stream = new MediaStream([this.track]);
     this.video.srcObject = stream; this.video.muted = true; this.video.playsInline = true;
     this.times = []; this.diffs = [];
-    try { await usb.start(); } catch (e) { if (this.usb === usb) this.close(); throw e; }
-    if (this.usb !== usb) throw Object.assign(new Error('Another camera was opened.'), { name: 'AbortError' });
+    try { await usb.start(); } catch (e) { if (this.usb !== usb) throw dropped(); this.close(); throw e; }
+    if (this.usb !== usb) throw dropped();
     this.stream = stream;
     this.video.play().catch(() => { /* the preview only */ });
     this.exposure = 'the phone sets it by itself';
@@ -222,7 +231,7 @@ export class Capture {
   }
 
   close() {
-    this.running = false;
+    this.turn++; this.running = false;
     if (this.usb) { this.usb.close(); this.usb = null; }
     if (this.preview) { this.preview.close().catch(() => { /* already closed */ }); this.preview = null; }
     if (this.track) this.track.stop();

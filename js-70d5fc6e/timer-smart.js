@@ -28,7 +28,7 @@ const usable = () => !!x && !aside && hub.connected() && CUBE3.has(x.event());
 export const smart = {
   ready: false, get blind() { return !!x && x.event() === '333bf'; }, openConnect,
   /** does turning the cube start and stop the timer? */
-  turnStarts: () => usable() && x.opts.startBy === 'turn' && x.opts.input !== 'typing',
+  turnStarts: () => usable() && x.opts.startBy === 'turn' && x.opts.input === 'timer',
   load(alg) {
     this.ready = mine = false; x.els.fix.hidden = true; x.els.scramble.classList.remove('follow', 'ready');
     if (usable() && guide) guide.load(alg, hub.cube.state);

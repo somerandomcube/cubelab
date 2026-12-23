@@ -18,9 +18,10 @@ export async function loadCubing(mod) {
 // the custom-element upgrade permanently blank, so players must be created *after*
 // the definition is registered. createPlayer(mount) returns a handle that queues
 // attributes until then; use it like a subset of the real element.
-const twistyReady = loadCubing('twisty')
+let twisty = null; // only fetched once a page wants a player
+const twistyReady = () => twisty ||= loadCubing('twisty')
   .then(() => customElements.whenDefined('twisty-player'))
-  .catch((e) => console.warn('twisty-player failed to load (offline?)', e));
+  .catch((e) => { twisty = null; console.warn('twisty-player failed to load (offline?)', e); }); // the next player tries again
 
 const ATTR_ORDER = ['puzzle', 'background', 'control-panel', 'experimental-setup-alg', 'alg'];
 
@@ -47,7 +48,7 @@ export function createPlayer(mount, attrs = {}) {
     });
     io.observe(mount);
   });
-  Promise.all([twistyReady, visible]).then(() => {
+  Promise.all([twistyReady(), visible]).then(() => {
     const el = document.createElement('twisty-player');
     // no display here: the player is a grid, and as a block its picture gets a height of 0
     el.style.cssText = 'width:100%;height:100%';
