@@ -32,6 +32,10 @@ const SLICE_READ = ORI.map((o, i) => {
   return m;
 });
 
+// from hold a to hold b, seen from the cube itself: one of 24 rotations. HOP[a * 24 + b] says which one of HOPS
+const HOPS = [], HOP = new Uint8Array(576);
+for (let a = 0; a < 24; a++) for (let b = 0; b < 24; b++) { const x = qmul(qconj(ORI[a].q), ORI[b].q); let k = HOPS.findIndex((y) => qangle(x, y) < 1); if (k < 0) k = HOPS.push(x) - 1; HOP[a * 24 + b] = k; }
+
 /**
  * @param turns  reported quarter turns [{ m: "R" | "R'", t: ms, q?: cube orientation quaternion }]
  * @param o.cross     physical face (0-5) that should point down if known (cross colour)
@@ -47,7 +51,7 @@ export function humanMoves(turns, { cross = null, start = null, rotCost = 1, sli
   const gyro = turns.map((x) => (x.q ? ORI.map((o) => Math.min(6, gyroWeight * (qangle(o.q, x.q) / 45) ** 2)) : null));
   // x.dq: how the cube turned in your hands since the turn before (gyro, body frame), when that is known well:
   // the price of each rotation (from hold a to hold b) is how far it is from what the gyro saw
-  const turned = turns.map((x) => x.dq && ORI.map((a) => ORI.map((b) => Math.min(6, gyroWeight * (qangle(qmul(qconj(a.q), b.q), x.dq) / 45) ** 2))));
+  const turned = turns.map((x) => { if (!x.dq) return x.dq; const c = new Float64Array(24); for (let k = 0; k < 24; k++) c[k] = Math.min(6, gyroWeight * (qangle(HOPS[k], x.dq) / 45) ** 2); return c; });
   const lean = ORI.map((o) => (cross === null || o.u2p[3] === cross ? 0 : tilt));
   const cost = Array.from({ length: n + 1 }, () => new Float64Array(24).fill(Infinity)), from = Array.from({ length: n + 1 }, () => new Array(24).fill(null));
   for (let o = 0; o < 24; o++) cost[0][o] = start === null ? (cross === null || ORI[o].u2p[3] === cross ? 0 : 3) + (o ? 0.01 : 0) : o === start ? 0 : 1e6;
@@ -56,8 +60,8 @@ export function humanMoves(turns, { cross = null, start = null, rotCost = 1, sli
     const base = cost[i], best = new Float64Array(24), via = new Int8Array(24);
     for (let b = 0; b < 24; b++) {
       const tb = i && turned[i];
-      best[b] = base[b] + (tb ? tb[b][b] : 0); via[b] = b;
-      if (i) for (let a = 0; a < 24; a++) { if (a === b) continue; const c = base[a] + ROTCOST[REL[a][b]] * rotCost + (tb ? tb[a][b] : 0); if (c < best[b]) { best[b] = c; via[b] = a; } }
+      best[b] = base[b] + (tb ? tb[HOP[b * 25]] : 0); via[b] = b;
+      if (i) for (let a = 0; a < 24; a++) { if (a === b) continue; const c = base[a] + ROTCOST[REL[a][b]] * rotCost + (tb ? tb[HOP[a * 24 + b]] : 0); if (c < best[b]) { best[b] = c; via[b] = a; } }
     }
     const { p, d } = code[i], nx = i + 1 < n && turns[i + 1].t - turns[i].t <= sliceMs ? code[i + 1] : null;
     for (let o = 0; o < 24; o++) {
@@ -133,6 +137,18 @@ function runs(names) {
   }
   close(); return out;
 }
+const parsedAlgs = new Map(), algTurns = new Map(); // the same few hundred algs come by in every solve
+function parsedAlg(alg) {
+  if (!parsedAlgs.has(alg)) {
+    let p = null; try { p = C.parseAlg(alg); } catch { /* not an alg */ }
+    if (p) { while (p.length && p[0].face === 'U') p.shift(); while (p.length && p[p.length - 1].face === 'U') p.pop(); } // the AUF is matched on its own
+    parsedAlgs.set(alg, p);
+  }
+  return parsedAlgs.get(alg);
+}
+function turnsOfAlg(alg, parsed, ori) {
+  const key = `${ori}|${alg}`; let x = algTurns.get(key); if (!x) { const S = reported(parsed, ori).turns.map((y) => y.m); algTurns.set(key, x = { len: S.length, want: runs(S) }); } return x;
+}
 export function snapAlg(names, times, o, algs) {
   if (!names.length || !algs.length) return null;
   const U = reported('U', o).turns[0].m[0], isU = (k) => names[k][0] === U;
@@ -142,12 +158,10 @@ export function snapAlg(names, times, o, algs) {
   for (const [ry, ya] of [['', 0], ['y', 1], ["y'", -1], ['y2', 2]]) {
     const oy = ya ? turnOri(o, tok('y', ya === -1 ? -1 : 1)) : o, o2 = ya === 2 ? turnOri(oy, tok('y', 1)) : oy;
     for (const alg of algs) {
-      let parsed; try { parsed = C.parseAlg(alg); } catch { continue; }
+      const parsed = parsedAlg(alg); if (!parsed) continue;
       // the alg's turns against the cube's, in runs of turns about one axis: within a run the order doesn't matter
       // (the halves of a slice, U' D or D U') and a half turn can go either way round (U2 done as U' U')
-      while (parsed.length && parsed[0].face === 'U') parsed.shift(); // the AUF is matched on its own
-      while (parsed.length && parsed[parsed.length - 1].face === 'U') parsed.pop();
-      const S = reported(parsed, o2).turns.map((x) => x.m), len = S.length, want = runs(S);
+      const { len, want } = turnsOfAlg(alg, parsed, o2);
       for (let i = 0; i <= lead && i + len <= names.length; i++) {
         const have = runs(names.slice(i, i + len));
         let ok = len > 0 && have.length === want.length; for (let k = 0; ok && k < want.length; k++) ok = have[k] === want[k];

@@ -3,7 +3,7 @@
 // learned counters fill in.
 
 import { $ } from './common.js';
-import { archivedOn } from '../nav.js';
+import { archivedOn, edgeFade } from '../nav.js';
 import * as lbt from './lbt.js';
 import * as l3t from './l3t.js';
 
@@ -51,6 +51,7 @@ document.addEventListener('click', (e) => {
   if (!el.classList.contains('view-btn')) window.scrollTo(0, 0);
 });
 
+for (const id of ['tierNav', 'l3tNav']) edgeFade($(id));
 $('introVideo').href = l3t.INTRO_VIDEO;
 
 let start = new URLSearchParams(location.search).get('view');

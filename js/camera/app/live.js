@@ -70,7 +70,7 @@ export function initLive(st) {
         return;
       }
       st.flip = !!cal.flip;
-      st.cap.start(st.onFrame, { maxWidth: cal.width, flip: st.flip, turned: !!cal.turned });
+      st.cap.start(st.onFrame, { maxWidth: cal.width, flip: st.flip, turned: !!cal.turned, more: () => st.mode === frame && lv.tracker.ready() });
       const cam = cameraFrom(cal);
       if (!st.fe) { st.fe = new FrontEndB(cam, cal.colour, { modelUrl: await modelUrl() }); st.ep = await st.fe.init(); }
       st.fe.cam = cam; st.fe.colour = cal.colour;
@@ -121,8 +121,12 @@ export function initLive(st) {
     verdict($('#liveMsg'), [['ok', 'Tracking from a solved cube. Hold it in view.']]);
   }
 
-  async function frame(img, t) {
-    const tr = lv.tracker, fStart = performance.now();
+  function frame(img, t) {
+    const fStart = performance.now(); return lv.tracker.frame(img, t, (r) => tracked(r, img, t, fStart));
+  }
+  /** what the page does with a tracked picture (before the next one is decoded) */
+  function tracked({ obs, ok, nCorr, rms }, img, t, fStart) {
+    const tr = lv.tracker;
     // camera frames during the solve: rate and the longest stall (a phone app over Wi-Fi can stop
     // sending for over a second; turns inside a stall are only filled in from the frames around it)
     if (lv.phase === 'solving' && lv.cam) {
@@ -131,7 +135,6 @@ export function initLive(st) {
       if (c.t0 === null) c.t0 = t;
       c.last = t; c.n++;
     }
-    const { obs, ok, nCorr, rms } = await tr.frame(img, t);
     lv.trMs = performance.now() - fStart;
     if (lv.dbg) logDebugFrame(t, obs, ok, nCorr, rms);
     // is the cube well placed in the picture? (a warning on the video when it isn't)

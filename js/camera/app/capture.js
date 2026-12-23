@@ -11,7 +11,7 @@ export class Capture {
     this.video = video;
     this.stream = null; this.track = null;
     this.times = []; this.diffs = []; this.dropped = 0; this.delivered = 0; this.camFrames = 0;
-    this.running = false; this.busy = false;
+    this.running = false; this.busy = 0;   // pictures being worked on
     this.exposure = 'unknown';
     this.usb = null;          // the phone over USB, while that is the camera
     this.turned = false;      // the camera hangs upside down: turn its picture by 180°
@@ -159,8 +159,9 @@ export class Capture {
   }
 
   /** Analysis frames → onFrame(img, t) (awaited; frames arriving meanwhile are dropped, counted). */
-  start(onFrame, { maxWidth = 960, flip = false, turned = this.turned } = {}) {
-    this.onFrame = onFrame; this.flip = flip; this.maxWidth = maxWidth; this.setTurned(turned);
+  /** more(): may a second picture be handed over while the first is still being worked on? (never a third) */
+  start(onFrame, { maxWidth = 960, flip = false, turned = this.turned, more = null } = {}) {
+    this.onFrame = onFrame; this.more = more; this.flip = flip; this.maxWidth = maxWidth; this.setTurned(turned);
     const { width: W, height: H } = this.usb ? this.usb : { width: this.video.videoWidth, height: this.video.videoHeight };
     const k = Math.min(1, maxWidth / W);
     this.aw = Math.round(W * k); this.ah = Math.round(H * k);
@@ -168,7 +169,7 @@ export class Capture {
     // the phone's pictures are on the graphics card: shrinking them there takes 0.1 ms (+5 ms to read the
     // small one back); a canvas in main memory reads the whole 1080p picture back first, 13 ms each
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: !this.usb });
-    this.running = true; this.busy = false;
+    this.running = true; this.busy = 0;
     this.usbLoad = { n: 0, work: 0, late: 0, skipped0: this.usb ? this.usb.skipped : 0 };
   }
   stop() { this.running = false; }
@@ -176,8 +177,8 @@ export class Capture {
   setTurned(on) { this.turned = !!on; this.video.classList.toggle('turned', this.turned); }
 
   async _deliver(t) {
-    if (this.busy) { this.dropped++; return; }
-    this.busy = true;
+    if (this.busy && (this.busy > 1 || !this.more || !this.more())) { this.dropped++; return; }
+    this.busy++;
     try {
       const { ctx, aw, ah } = this;
       const g0 = performance.now();
@@ -190,7 +191,7 @@ export class Capture {
       this.lastGrabMs = performance.now() - g0;
       this.delivered++;
       await this.onFrame(img, t);
-    } finally { this.busy = false; }
+    } finally { this.busy = Math.max(0, this.busy - 1); }
   }
 
   close() {

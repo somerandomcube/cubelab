@@ -82,6 +82,11 @@ function showActive() {
   nav.scrollLeft += r.left + r.width / 2 - n.left - n.width / 2;
 }
 addEventListener('load', showActive); // once more when every button is in the bar
+/** a row that scrolls sideways fades out at an end where there is more of it (instead of a scrollbar) */
+export function edgeFade(n) {
+  const go = () => { const over = n.scrollWidth - n.clientWidth; n.classList.toggle('more-l', n.scrollLeft > 4); n.classList.toggle('more-r', over - n.scrollLeft > 4); };
+  n.classList.add('fade-x'); n.addEventListener('scroll', go, { passive: true }); new ResizeObserver(go).observe(n); new MutationObserver(go).observe(n, { childList: true, subtree: true }); go();
+}
 
 function render() {
   const bar = document.querySelector('header.topbar');
@@ -94,6 +99,7 @@ function render() {
     const badge = SPRINTS[it.id] ? sprintBadge(it.id) : '';
     return `<a class="nav-link${on ? ' active' : ''}" href="${it.href}"${on ? ' aria-current="page"' : ''}>${esc(it.label)}${badge}</a>`;
   };
+  const others = [...bar.querySelectorAll(':scope > .qp')]; // the Pair button is another module's (js/pairs/quick.js)
   bar.innerHTML = `
     <a class="brand" href="index.html" aria-label="CubeLab home">${LOGO}<span>CubeLab</span></a>
     <nav class="nav" aria-label="Main">
@@ -103,8 +109,8 @@ function render() {
     <div class="nav-tools">
       <button class="icon-btn" id="navSettings" title="Settings" aria-label="Settings">${GEAR}</button>
     </div>`;
-  bar.querySelector('#navSettings').addEventListener('click', openSettings);
-  showActive();
+  bar.append(...others); bar.querySelector('#navSettings').addEventListener('click', openSettings);
+  edgeFade(bar.querySelector('.nav')); showActive();
   // archived sub-pages linked from page-level menus (BLD: Speffz)
   for (const a of document.querySelectorAll('.size-switch a[href="speffz.html"]')) a.hidden = !s.archived.speffz;
   // an archived page opened directly says so

@@ -91,6 +91,9 @@ a:hover { text-decoration: underline; }
 .brand svg { width: 20px; height: 20px; fill: var(--accent); }
 .nav { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .nav::-webkit-scrollbar { display: none; }
+/* a row that scrolls sideways (js/nav.js edgeFade) */
+.fade-x { --l: 0px; --r: 0px; scrollbar-width: none; } .fade-x::-webkit-scrollbar { display: none; } .fade-x.more-l { --l: 26px; } .fade-x.more-r { --r: 26px; }
+.fade-x.more-l, .fade-x.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
 .nav-link {
   color: var(--muted);
   font-weight: 500;

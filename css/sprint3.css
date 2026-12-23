@@ -7,7 +7,7 @@
 .s3-blocks { margin-top: 14px; } .s3-block { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
 .s3-tick { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--faint); text-align: center; font: 700 13px/19px var(--font); color: var(--bg); } .done .s3-tick { background: var(--good); border-color: var(--good); } .skipped .s3-tick { background: var(--faint); } .next .s3-tick { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .s3-block b { font-size: 15px; } .s3-block p { margin: 1px 0 2px; color: var(--muted); font-size: 13.5px; line-height: 1.45; max-width: 64ch; } .s3-block small { color: var(--faint); font-size: 12.5px; } .s3-block.done p, .s3-block.skipped p { display: none; } .s3-block.done small, .s3-block.skipped small { margin-left: 8px; } .s3-do { display: flex; gap: 2px; }
-.s3-go { margin-top: 12px; } .s3-fin { margin: 4px 0 0; font-size: 15px; font-weight: 600; color: var(--good); }
+.s3-go { margin-top: 14px; } .s3-go .btn { width: 100%; justify-content: center; } .s3-fin { margin: 4px 0 0; font-size: 15px; font-weight: 600; color: var(--good); }
 
 /* side */
 .s3-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .s3-title .sx-cube { margin: -4px -8px -4px 0; }

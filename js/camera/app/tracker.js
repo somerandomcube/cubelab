@@ -46,6 +46,7 @@ export class LiveTracker {
   /** Start from a known state (any grip: all 24 orientations are tried). */
   /** opts.ngram: the n-gram move prior for this attempt (overrides the constructor's; null = off) */
   reset(state, opts = {}) {
+    this.epoch = (this.epoch || 0) + 1;   // a picture still on its way through the network belongs to the attempt before
     const ngram = 'ngram' in opts ? opts.ngram : this.ngramOpts;
     const fe = this.fe; fe.box = null; fe.prevPose = null; fe.moving = null; fe.idle = 0;
     this.logGain = [0, 0, 0]; this.gainT = null;
@@ -64,12 +65,27 @@ export class LiveTracker {
     this.acq = newAcquireState();
   }
 
-  async frame(img, t) {
-    const fe = this.fe, P = this.prof, now = () => performance.now();
-    let a = now();
-    if (!fe.box || fe.idle > 2) { await acquire(fe, img, this.cam, this.acq, t, { maxRuns: this.acquireRuns }); const d = now() - a; P.acq += d; P.acqN++; P.acqMax = Math.max(P.acqMax, d); }
-    const i0 = now();
-    const out = fe.box ? await fe.process(img, t) : { ok: false, t };
+  /** Can it take another picture while the last one is still in the network? Yes if the network is (nearly) free by the
+   *  time it gets there: a picture that waits longer than that only shows an older cube. */
+  ready() { return !!this.fe.box && this.fe.idle <= 2 && this.fe.netWait() < 20; }
+
+  /** One picture. The next one may come before this one is done (see ready): it goes into the network then, and is
+   *  decoded after this one. then(result) runs before the next picture is decoded. */
+  async frame(img, t, then = null) {
+    const before = this.tail; let done; this.tail = new Promise((r) => { done = r; });
+    try { const r = await this._frame(img, t, before); if (then) await then(r); return r; } finally { done(); }
+  }
+  async _frame(img, t, before) {
+    const fe = this.fe, now = () => performance.now(), epoch = this.epoch, lost = () => !fe.box || fe.idle > 2;
+    const seen = lost() ? null : fe.see(img, t); let i0 = now();
+    if (before) await before;
+    const P = this.prof; let a = now(), out;
+    if (seen) out = await fe.read(seen);
+    else {
+      if (lost()) { await acquire(fe, img, this.cam, this.acq, t, { maxRuns: this.acquireRuns }); const d = now() - a; P.acq += d; P.acqN++; P.acqMax = Math.max(P.acqMax, d); }
+      i0 = now(); out = fe.box ? await fe.process(img, t) : { ok: false, t };
+    }
+    if (epoch !== this.epoch) { fe.box = null; fe.prevPose = null; fe.moving = null; out = { ok: false, t }; }   // started over meanwhile
     if (out.ok) { this.acq.gotOk = true; this.acq.lastBox = { ...fe.box }; this.acq.lastOkT = t; }
     this.inferMs += now() - i0; P.fe += now() - i0;
     const s = this.dec.best().s;

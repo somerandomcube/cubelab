@@ -79,10 +79,12 @@ async function study(solve) {
   return { id: solve.id, ts: solve.ts, scr: solve.scr, method: a.method, cross: a.cross, total: a.total, stm: a.stm, tps: a.tps, turnMs: one, wait: w.wait, turn: w.turn, fluency: a.total ? w.turn / a.total : 0, turnTps: w.turn ? a.stm / (w.turn / 1000) : 0, steps };
 }
 const asc2 = (a) => [...a].sort();
+/** lets the page draw and answer clicks. Not setTimeout: a tab in the background gets one of those a second (100 solves took a minute) */
+const breathe = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 /** many solves, a few at a time so the page stays responsive: onStep(done, all) */
 export async function studyAll(list, onStep = () => {}) {
   const out = []; let t = performance.now();
-  for (let i = 0; i < list.length; i++) { const s = await studyOf(list[i]); if (s) out.push(s); if (performance.now() - t > 40) { onStep(i + 1, list.length); await new Promise((r) => setTimeout(r)); t = performance.now(); } }
+  for (let i = 0; i < list.length; i++) { const s = await studyOf(list[i]); if (s) out.push(s); if (performance.now() - t > 40) { onStep(i + 1, list.length); await breathe(); t = performance.now(); } }
   onStep(list.length, list.length); return out;
 }
 

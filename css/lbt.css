@@ -62,7 +62,7 @@ html, body { min-width: 360px; }
 }
 @media (max-width: 560px) { .lbt-controls { position: static; } }
 /* one row of chips that scrolls sideways, so the sticky bar stays short */
-.tier-nav { display: flex; gap: 6px; flex: 1 1 320px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.tier-nav { display: flex; gap: 6px; flex: 1 1 320px; min-width: 0; overflow-x: auto; } .lbt-controls .spacer { display: none; }
 .tier-chip {
   display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; white-space: nowrap;
   padding: 6px 12px; border-radius: 999px;

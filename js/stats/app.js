@@ -37,7 +37,7 @@ function cubeFilters(methods = []) {
     <select class="select sm" data-o="last" aria-label="How many solves">${[['50', 'Last 50 solves'], ['100', 'Last 100 solves'], ['300', 'Last 300 solves'], ['1000', 'Last 1000 solves'], ['all', 'All solves']].map(([v, l]) => opt(v, l, O.last)).join('')}</select>
     ${methods.length > 1 ? seg('method', methods.map(([m, n]) => [m, `${METHODS[m]} ${n}`]), O.method) : ''}<span class="st-busy" id="busy"></span>`;
 }
-const NONE = `<div class="st-none"><h2>No recorded solves yet</h2><p>These numbers come from a Bluetooth cube: it knows every turn and when you made it. Connect yours on the timer, do a few 3×3 solves, and this page fills itself in.</p><a class="btn primary" href="index.html">Open the timer</a></div>`;
+const NONE = `<div class="st-none"><h2>No recorded solves yet</h2><p>These numbers come from a Bluetooth cube: it knows every turn and when you made it. Connect yours on the timer, do a few 3×3 solves, and this page fills itself in.</p><div class="btn-row"><a class="btn primary" href="index.html">Open the timer</a><button type="button" class="btn" data-tab="history">See all your times</button></div></div>`;
 /** the studied solves of the method you use most (or picked); null = none recorded, undefined = overtaken by a newer view */
 async function studied(id) {
   const list = recorded(); if (!list.length) { $('filters').innerHTML = ''; return null; }
@@ -227,4 +227,5 @@ $('stDialog').addEventListener('close', () => { if (report) { report.destroy(); 
 const tabIn = () => { const t = location.hash.slice(1); return TABS.some(([x]) => x === t) ? t : null; };
 addEventListener('hashchange', () => { const t = tabIn(); if (t && t !== O.tab) { O.tab = t; show(); } });
 document.addEventListener('synced', () => { if (!$('stDialog').open) show(); });
-O.tab = tabIn() || O.tab; O.found = 100; show();
+// without solves from a Bluetooth cube, your times are what there is to see
+O.tab = tabIn() || (cubeSessions().length || !Object.values(store.sessions).some((s) => s.solves.length) ? O.tab : 'history'); O.found = 100; show();

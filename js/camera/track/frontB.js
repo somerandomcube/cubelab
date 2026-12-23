@@ -41,6 +41,21 @@ async function loadOrt(prefer) {
   return ortPromise;
 }
 
+/** The network on its own thread (networker.js), with the one call of an ort session that is used here; null if that isn't possible. */
+async function threadSession(modelUrl) {
+  let w; try { w = new Worker(new URL('./networker.js', import.meta.url), { type: 'module' }); } catch { return null; }
+  const waiting = new Map(); let id = 0, up, down; const ready = new Promise((a, b) => { up = a; down = b; });
+  const broken = (e) => { down(e); for (const x of waiting.values()) x.no(e); waiting.clear(); };
+  w.onerror = (e) => broken(new Error(e.message || 'the network thread stopped'));
+  w.onmessage = ({ data: m }) => {
+    if (m.op === 'ready') up(); else if (m.id === undefined || m.id === null) broken(new Error(m.error));
+    else { const x = waiting.get(m.id); waiting.delete(m.id); if (!x) return; if (m.op === 'out') x.ok(Object.fromEntries(Object.entries(m.out).map(([k, data]) => [k, { data }]))); else x.no(new Error(m.error)); }
+  };
+  w.postMessage({ op: 'init', modelUrl });
+  try { await ready; } catch (e) { console.warn('network thread', e); w.terminate(); return null; }
+  return { thread: true, run: ({ image }) => new Promise((ok, no) => { waiting.set(++id, { ok, no }); w.postMessage({ op: 'run', id, input: image.data, dims: image.dims }); }) };
+}
+
 // body = camera-snapped frame in cube-engine axes (x right, y up, z toward the camera);
 // OpenCV camera axes are (x right, y down, z away) → F = diag(1,-1,-1)
 const F = [1, 0, 0, 0, -1, 0, 0, 0, -1];
@@ -101,36 +116,48 @@ export class FrontEndB {
   async init() {
     const { ort, ep } = await loadOrt(this.o.ep);
     this.ort = ort; this.ep = ep;
-    this.session = await ort.InferenceSession.create(this.o.modelUrl, { executionProviders: [ep], graphOptimizationLevel: 'all', logSeverityLevel: 3 });
-    this.input = new Float32Array(3 * IN * IN);
+    // without a graphics card the network has a thread of its own (not from inside another worker, which already is one)
+    this.session = (ep === 'wasm' && this.o.thread !== false && typeof document !== 'undefined' && await threadSession(this.o.modelUrl))
+      || await ort.InferenceSession.create(this.o.modelUrl, { executionProviders: [ep], graphOptimizationLevel: 'all', logSeverityLevel: 3 });
+    this.scratch = this._buf(); this.input = this.scratch.input;
     return ep;
   }
 
   /** set the search box (e.g. from a colour-window search at start) */
   setBox(cx, cy, size) { this.box = { cx, cy, size }; }
 
-  _crop(img) {
+  /** What belongs to one picture on its way through the network: its crop and the crop's brightness. */
+  _buf() { return { input: new Float32Array(3 * IN * IN), luma: new Float32Array(IN * IN) }; }
+
+  /** The box's part of the picture at the network's size (bilinear) → buf; returns where it was. */
+  _crop(img, buf) {
     const { cx, cy, size } = this.box;
     const x0 = cx - size / 2, y0 = cy - size / 2, k = size / IN;
-    const d = img.data, W = img.width, H = img.height, N = IN * IN;
-    for (let y = 0; y < IN; y++) for (let x = 0; x < IN; x++) {
-      // bilinear sample
-      const fx = x0 + (x + 0.5) * k - 0.5, fy = y0 + (y + 0.5) * k - 0.5;
-      const ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy;
-      let r = 0, g = 0, b = 0;
-      for (const [dx, dy, wgt] of [[0, 0, (1 - ax) * (1 - ay)], [1, 0, ax * (1 - ay)], [0, 1, (1 - ax) * ay], [1, 1, ax * ay]]) {
-        const xx = Math.min(W - 1, Math.max(0, ix + dx)), yy = Math.min(H - 1, Math.max(0, iy + dy));
-        const o = (yy * W + xx) * 4;
-        r += d[o] * wgt; g += d[o + 1] * wgt; b += d[o + 2] * wgt;
+    const d = img.data, W = img.width, H = img.height, N = IN * IN, { input, luma } = buf, [gr, gg, gb] = this.inGain;
+    // the columns are the same for every row
+    const C0 = (this._c0 ||= new Int32Array(IN)), C1 = (this._c1 ||= new Int32Array(IN)), AX = (this._ax ||= new Float64Array(IN));
+    for (let x = 0; x < IN; x++) { const fx = x0 + (x + 0.5) * k - 0.5, ix = Math.floor(fx); AX[x] = fx - ix; C0[x] = Math.min(W - 1, Math.max(0, ix)) * 4; C1[x] = Math.min(W - 1, Math.max(0, ix + 1)) * 4; }
+    for (let y = 0; y < IN; y++) {
+      const fy = y0 + (y + 0.5) * k - 0.5, iy = Math.floor(fy), ay = fy - iy, r0 = Math.min(H - 1, Math.max(0, iy)) * W * 4, r1 = Math.min(H - 1, Math.max(0, iy + 1)) * W * 4;
+      for (let x = 0; x < IN; x++) {
+        const ax = AX[x], a = r0 + C0[x], b = r0 + C1[x], c = r1 + C0[x], e = r1 + C1[x], wa = (1 - ax) * (1 - ay), wb = ax * (1 - ay), wc = (1 - ax) * ay, we = ax * ay;
+        const R = Math.min(1, gr * (d[a] * wa + d[b] * wb + d[c] * wc + d[e] * we) / 255), G = Math.min(1, gg * (d[a + 1] * wa + d[b + 1] * wb + d[c + 1] * wc + d[e + 1] * we) / 255), B = Math.min(1, gb * (d[a + 2] * wa + d[b + 2] * wb + d[c + 2] * wc + d[e + 2] * we) / 255);
+        const o = y * IN + x; input[o] = R; input[N + o] = G; input[2 * N + o] = B; luma[o] = 0.299 * R + 0.587 * G + 0.114 * B;
       }
-      const o = y * IN + x;
-      const [gr, gg, gb] = this.inGain;
-      const R = Math.min(1, gr * r / 255), G = Math.min(1, gg * g / 255), B = Math.min(1, gb * b / 255);
-      this.input[o] = R; this.input[N + o] = G; this.input[2 * N + o] = B;
-      this.luma[o] = 0.299 * R + 0.587 * G + 0.114 * B;
     }
-    return { x0, y0, k: size / OUT };
+    return { x0, y0, k: size / OUT, box: { cx, cy, size } };
   }
+
+  /** One picture through the network. An ort session does one at a time, so they queue. */
+  _run(input) {
+    const now = () => performance.now(), go = () => this.session.run({ image: new this.ort.Tensor('float32', input, [1, 3, IN, IN]) });
+    if (!this.waiting) this.netT0 = now(); this.waiting = (this.waiting || 0) + 1;
+    const p = this.session.thread ? go() : (this._last || Promise.resolve()).then(go);
+    const over = () => { const t = now(), ms = t - this.netT0; this.netMs = this.netMs === undefined ? ms : this.netMs + 0.1 * (ms - this.netMs); this.netT0 = t; this.waiting--; };
+    this._last = p.then(over, over); return p;
+  }
+  /** about how many ms until the network can take another picture */
+  netWait() { return this.waiting ? Math.max(0, (this.netMs ?? 50) * this.waiting - (performance.now() - this.netT0)) : 0; }
 
   /**
    * Sharpness maps of the crop: per input pixel the squared Laplacian and the squared gradient of
@@ -156,7 +183,7 @@ export class FrontEndB {
   _motionScore(map, cubeMask) {
     const prev = this.prevLuma, pc = this.prevCrop;
     if (!prev || !pc) return null;
-    const k = this.box.size / IN, x0 = this.box.cx - this.box.size / 2, y0 = this.box.cy - this.box.size / 2;
+    const bx = map.box, k = bx.size / IN, x0 = bx.cx - bx.size / 2, y0 = bx.cy - bx.size / 2;
     const pk = pc.size / IN, px0 = pc.cx - pc.size / 2, py0 = pc.cy - pc.size / 2;
     let dsum = 0, gsum = 0, n = 0;
     for (let p = 0; p < OUT * OUT; p++) {
@@ -168,7 +195,6 @@ export class FrontEndB {
       const o = iy * IN + ix;
       dsum += Math.abs(this.luma[o] - prev[qy * IN + qx]); gsum += Math.sqrt(this.grad2[o]); n++;
     }
-    void map;
     return n > 50 ? dsum / Math.max(1e-4, gsum) : null;
   }
 
@@ -178,9 +204,9 @@ export class FrontEndB {
     const N = OUT * OUT;
     const saved = this.box;
     this.box = b;
-    const map = this._crop(img);
+    const map = this._crop(img, this.scratch);
     this.box = saved;
-    const out = await this.session.run({ image: new this.ort.Tensor('float32', this.input, [1, 3, IN, IN]) });
+    const out = await this._run(this.scratch.input);
     const pk = out.packed ? out.packed.data : null, probs = pk ? null : out.probs.data;
     let stick = 0, minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
     const slots = new Set();
@@ -235,17 +261,24 @@ export class FrontEndB {
     return null;
   }
 
-  async process(img, t) {
-    if (!this.box) return { ok: false, t };
-    const P = (this.prof ||= { n: 0, crop: 0, net: 0, post: 0, resolve: 0, pnp: 0, reads: 0 }), now = () => performance.now();
-    let a = now();
-    const map = this._crop(img);
-    P.crop += now() - a; a = now();
-    const feeds = { image: new this.ort.Tensor('float32', this.input, [1, 3, IN, IN]) };
-    const out = await this.session.run(feeds);
-    P.net += now() - a; P.n++;
-    const aPost = now();
-    try { return this._post(img, t, map, out, P); } finally { P.post += now() - aPost; }
+  async process(img, t) { return this.box ? this.read(this.see(img, t)) : { ok: false, t }; }
+
+  /** First half: the picture goes into the network (needs a box). read() makes sense of the answer; the pictures
+   *  must be read in the order they were seen. The next one can be seen before the last one is read. */
+  see(img, t) {
+    const P = (this.prof ||= { n: 0, crop: 0, net: 0, post: 0, resolve: 0, pnp: 0, reads: 0 }), a = performance.now(), buf = (this.free ||= []).pop() || this._buf();
+    const map = this._crop(img, buf), b = performance.now(); P.crop += b - a;
+    const out = this._run(buf.input).then((x) => { P.net += performance.now() - b; P.n++; return x; }); out.catch(() => { /* read() reports it */ });
+    return { img, t, buf, map, out };
+  }
+  /** Second half. */
+  async read({ img, t, buf, map, out }) {
+    const P = this.prof;
+    try {
+      const res = await out; if (!this.box) return { ok: false, t };   // started over meanwhile
+      const a = performance.now(); this.luma = buf.luma;
+      try { return this._post(img, t, map, res, P || {}); } finally { if (P) P.post += performance.now() - a; }
+    } finally { this.free.push(buf); }
   }
 
   _post(img, t, map, out, P) {
@@ -269,7 +302,7 @@ export class FrontEndB {
     let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9, nCube = 0;
     // per-pixel argmax + confidence, kept for self-training (hand mask / unsure pixels)
     const argmax = new Uint8Array(N), conf = new Uint8Array(N);
-    this.lastMap = { x0: map.x0, y0: map.y0, k: map.k, box: { ...this.box } };
+    this.lastMap = { x0: map.x0, y0: map.y0, k: map.k, box: map.box };
     this.lastArgmax = argmax; this.lastConf = conf;
     for (let p = 0; p < N; p++) {
       let best = 0, bp;
@@ -288,7 +321,7 @@ export class FrontEndB {
       if (best < 3 || bp < 0.5) continue;
       stick[p] = best - 3;
     }
-    if (nCube < 30) { this.idle++; this.lastFail = `cube pixels ${nCube}`; this._keepPrev(t); return { ok: false, t }; }
+    if (nCube < 30) { this.idle++; this.lastFail = `cube pixels ${nCube}`; this._keepPrev(t, map.box); return { ok: false, t }; }
     this._sharpMaps();
     const cubeMask = new Uint8Array(N);
     for (let p = 0; p < N; p++) cubeMask[p] = argmax[p] >= 2 ? 1 : 0;
@@ -342,7 +375,7 @@ export class FrontEndB {
     // Not enough of the cube for a pose = a failed frame: count it (after 3 the cube is searched for
     // again) and leave the box alone. Updating the box from a partial view shrank it onto a sliver
     // of the cube, where it stayed for good (seen on real video: 394 → 48 px).
-    if (corr.length < 4) { this.idle++; this.lastFail = `stickers usable for the pose ${corr.length} (cube px ${nCube})`; this._keepPrev(t); return { ok: false, t }; }
+    if (corr.length < 4) { this.idle++; this.lastFail = `stickers usable for the pose ${corr.length} (cube px ${nCube})`; this._keepPrev(t, map.box); return { ok: false, t }; }
     // update the tracking box: follow the cube, but never more than ±20% size per frame and never
     // smaller than a tenth of the picture
     const minSize = Math.min(img.width, img.height) * 0.1;
@@ -408,15 +441,14 @@ export class FrontEndB {
     sharpList.sort((a, b) => a - b);
     const quality = { sharp: sharpList.length ? sharpList[sharpList.length >> 1] : null, motion, m40, fMot, gain: this.inGain.slice(), layerTurn: this.layerContrast ?? 0 };
     this.lastReads = reads;
-    this._keepPrev(t);
+    this._keepPrev(t, map.box);
     return { ok: true, t, R: pose.R, tc: pose.t, reads, events, reacquired: false, nCorr: corr.length, rms: pose.rms, relabelled: this.lastRelabelled || 0, quality };
   }
 
   /** keep this frame's crop luma for the next frame's motion score */
-  _keepPrev(t) {
-    if (!this.box) return;
+  _keepPrev(t, box) {
     if (!this.prevLuma) this.prevLuma = new Float32Array(IN * IN);
-    this.prevLuma.set(this.luma); this.prevCrop = { ...this.box }; this.prevT = t;
+    this.prevLuma.set(this.luma); this.prevCrop = { ...box }; this.prevT = t;
   }
 
   _motion(mv, cnt, t) {

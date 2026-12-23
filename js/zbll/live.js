@@ -1,36 +1,21 @@
-// The cube in your hands on screen, drawn by cubing.js: yellow on top, green facing you.
-// It starts from the cube's real state (a solver scramble gets the picture there) and then animates
-// every turn as it comes in.
+// The cube in your hands on screen: yellow on top, green facing you. It is the site's own 3D cube, so it has
+// your cube's colours, starts at once and shows every turn as it comes in.
 
-import * as C from '../camera/cube/cube.js';
-import { scrambleTo } from '../smart/solve.js';
-import { createPlayer } from '../vendor.js';
-import { held } from './frame.js';
-
-const LONG = 40; // after this many turns the picture starts over from the state, so it never gets slow
+import { CubeView } from '../smart/view3d.js';
+import { oriFor } from '../smart/quat.js';
 
 export class LiveCube {
   constructor(mount) {
-    this.player = createPlayer(mount, { background: 'none', 'control-panel': 'none', 'hint-facelets': 'none', 'viewer-link': 'none', 'experimental-setup-alg': 'z2', alg: '', 'tempo-scale': '5' });
-    this.seq = 0; this.later = null; this.n = 0; this.timer = 0;
+    const c = document.createElement('canvas'); mount.replaceChildren(c);
+    try { this.view = new CubeView(c, { home: oriFor('D', 'F'), turnMs: 110 }); } catch (e) { console.warn('live cube', e); this.view = null; mount.innerHTML = '<p class="hint">This browser can’t draw the 3D cube. Everything else works.</p>'; }
   }
   /** Jump to a state (no animation). */
-  async show(state) {
-    const me = ++this.seq; this.later = []; clearTimeout(this.timer);
-    let moves = [];
-    if (!C.isSolved(state)) { try { moves = await scrambleTo(state, { ms: 30, good: 22 }); } catch { moves = null; } }
-    if (me !== this.seq) return;
-    const then = this.later; this.later = null;
-    if (!moves) return; // not a state a cube can have: keep the old picture
-    this.player.setAttribute('experimental-setup-alg', [...moves, 'z2'].join(' ')); this.player.setAttribute('alg', ''); this.n = 0;
-    for (const m of then) this._add(m);
-  }
+  show(state) { if (this.view) this.view.set(state); }
   /** One turn as the cube reports it; state = the cube after it. */
   turn(m, state) {
-    if (!this.player.el) { this.show(state); return; }
-    if (this.later) { this.later.push(m); return; }
-    this._add(m);
-    clearTimeout(this.timer); if (this.n > LONG) this.timer = setTimeout(() => this.show(state), 1500);
+    if (!this.view) return; this.view.turn(m);
+    // a turn that got lost on the way: the picture follows what the cube says it is
+    const v = this.view, last = v.queue.length ? v.queue[v.queue.length - 1].after : v.anim ? v.anim.after : v.state;
+    if (state && last.some((x, i) => x !== state[i])) v.set(state);
   }
-  _add(m) { this.n++; if (this.player.el) this.player.el.experimentalAddMove(held(m), { cancel: false }); }
 }

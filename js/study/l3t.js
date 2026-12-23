@@ -116,7 +116,12 @@ function refreshSelection() {
   }
   $('selCount').textContent = selected.size;
   for (const b of document.querySelectorAll('#l3tTrainBar [data-mode]')) b.disabled = !selected.size;
+  showBar();
 }
+// the bar at the bottom is there once it can do something: a case is picked, or there are learned ones to pick
+let learnedN = 0, ready = false;
+const showBar = () => { $('l3tTrainBar').hidden = !ready || !(selected.size || learnedN); $('selLearned').hidden = !learnedN; };
+document.addEventListener('learned-count', (e) => { if (e.detail.name === 'l3t') { learnedN = e.detail.done; showBar(); } });
 
 // The built-in trainer (./trainer.js) reads the case data and selection through this.
 export const api = {
@@ -214,7 +219,7 @@ function render(info, svgs) {
   cases = info;
   svgOf = svgs;
   refreshSelection();
-  $('l3tTrainBar').hidden = false;
+  ready = true; showBar();
   return Object.keys(info).length;
 }
 
