@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!-- head: tools/site/heads.py -->
+  <script>(function(){if(document.hidden)return;var L=localStorage,k='cubelab.start.'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),r={p:location.pathname.split('/').pop()||'index.html',t:Date.now(),s:[]},on=1,drawn=0,put=function(){try{L.setItem(k,JSON.stringify(r))}catch(e){}},end=function(){on=0;try{L.removeItem(k)}catch(e){}},step=window.startStep=function(n){if(on){r.s.push([n,Math.round(performance.now())]);put()}};step('head');addEventListener('DOMContentLoaded',function(){step('scripts')});addEventListener('load',function(){step('loaded')});addEventListener('visibilitychange',function(){if(document.hidden&&on)end()});addEventListener('pagehide',function(){if(on){if(performance.now()<4000||drawn)end();else step('left')}});try{new PerformanceObserver(function(l,o){drawn=1;step('drawn');o.disconnect();setTimeout(function(){if(document.readyState==='complete')end();else addEventListener('load',function(){setTimeout(end,800)})},1200)}).observe({type:'paint',buffered:true})}catch(e){end()}setTimeout(function(){if(!on||drawn)return;var w=[].filter.call(document.querySelectorAll('link[rel=stylesheet]'),function(l){return!l.sheet});step(w.length?'waiting for '+w.map(function(l){return l.getAttribute('href')}).join(' '):'awake, nothing drawn, '+document.readyState+', '+document.documentElement.scrollHeight+' high, on top '+((document.elementFromPoint(innerWidth/2,innerHeight/2)||{}).className||'nothing'));w.forEach(function(l){l.remove()})},4000)})()</script>
   <title>Speffz trainer · CubeLab</title>
   <meta name="description" content="Learn the Speffz lettering scheme." />
   <meta property="og:title" content="Speffz trainer · CubeLab" />
@@ -12,16 +13,16 @@
   <meta property="og:url" content="https://somerandomcube.github.io/cubelab/speffz.html" />
   <meta property="og:image" content="https://somerandomcube.github.io/cubelab/icons/card.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="theme-color" content="#0c0d10" />
+  <meta name="theme-color" content="#2b2c2f" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
   <!-- /head -->
-  <link rel="stylesheet" href="css-44c07ac2/style.css" />
-  <link rel="stylesheet" href="css-44c07ac2/bld.css" />
-  <link rel="stylesheet" href="css-44c07ac2/speffz.css" />
+  <link rel="stylesheet" href="css-b1fa8ac1/style.css" />
+  <link rel="stylesheet" href="css-b1fa8ac1/mat.css" />
+  <link rel="stylesheet" href="css-b1fa8ac1/bld.css" />
+  <link rel="stylesheet" href="css-b1fa8ac1/speffz.css" />
   <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
 </head>
 <body>
@@ -179,8 +180,8 @@
 
   <footer class="foot">Letters match the BLD Memo page. Stats are kept in this browser only.</footer>
   <div id="toast" class="toast"></div>
-  <script type="module" src="js-23e57a52/nav.js"></script>
-  <script type="module" src="js-23e57a52/speffz/app.js"></script>
-  <script type="module" src="js-23e57a52/pairs/quick.js"></script>
+  <script type="module" src="js-2c2b7e9f/nav.js"></script>
+  <script type="module" src="js-2c2b7e9f/speffz/app.js"></script>
+  <script type="module" src="js-2c2b7e9f/pairs/quick.js"></script>
 </body>
 </html>

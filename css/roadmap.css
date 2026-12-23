@@ -83,14 +83,14 @@
 .rm-stages::before { content: ''; position: absolute; left: 34px; top: 30px; bottom: 30px; border-left: 2px solid var(--panel-2); }
 .stage { position: relative; }
 .stage.complete { opacity: 0.75; }
-.stage.later { opacity: 0.86; }
+.stage.later { opacity: 0.95; }
 .stage.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft), 0 8px 30px var(--accent-soft); }
 .stage-head { display: flex; align-items: center; gap: 12px; }
 .stage-num {
   flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
   font: 800 14px var(--font); background: var(--panel-2); border: 2px solid var(--panel-border); color: var(--muted);
 }
-.stage.current .stage-num { background: var(--accent-fill); border-color: transparent; color: #fff; }
+.stage.current .stage-num { background: var(--accent-fill); border-color: transparent; color: var(--accent-ink, #fff); }
 .stage.complete .stage-num { background: color-mix(in srgb, var(--good) 18%, var(--panel)); border-color: rgba(52, 211, 153, 0.5); color: var(--good); }
 .stage-title { flex: 1; font-weight: 700; font-size: 16px; }
 .here { font: 700 10.5px var(--font); text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent2); margin-left: 6px; vertical-align: 2px; }

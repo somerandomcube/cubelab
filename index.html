@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!-- head: tools/site/heads.py -->
+  <script>(function(){if(document.hidden)return;var L=localStorage,k='cubelab.start.'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),r={p:location.pathname.split('/').pop()||'index.html',t:Date.now(),s:[]},on=1,drawn=0,put=function(){try{L.setItem(k,JSON.stringify(r))}catch(e){}},end=function(){on=0;try{L.removeItem(k)}catch(e){}},step=window.startStep=function(n){if(on){r.s.push([n,Math.round(performance.now())]);put()}};step('head');addEventListener('DOMContentLoaded',function(){step('scripts')});addEventListener('load',function(){step('loaded')});addEventListener('visibilitychange',function(){if(document.hidden&&on)end()});addEventListener('pagehide',function(){if(on){if(performance.now()<4000||drawn)end();else step('left')}});try{new PerformanceObserver(function(l,o){drawn=1;step('drawn');o.disconnect();setTimeout(function(){if(document.readyState==='complete')end();else addEventListener('load',function(){setTimeout(end,800)})},1200)}).observe({type:'paint',buffered:true})}catch(e){end()}setTimeout(function(){if(!on||drawn)return;var w=[].filter.call(document.querySelectorAll('link[rel=stylesheet]'),function(l){return!l.sheet});step(w.length?'waiting for '+w.map(function(l){return l.getAttribute('href')}).join(' '):'awake, nothing drawn, '+document.readyState+', '+document.documentElement.scrollHeight+' high, on top '+((document.elementFromPoint(innerWidth/2,innerHeight/2)||{}).className||'nothing'));w.forEach(function(l){l.remove()})},4000)})()</script>
   <title>CubeLab</title>
   <meta name="description" content="A speedcubing timer that knows your cube: official scrambles, smart-cube solves replayed step by step, and tips on where your time goes. Free, nothing to install." />
   <meta property="og:title" content="CubeLab" />
@@ -12,61 +13,64 @@
   <meta property="og:url" content="https://somerandomcube.github.io/cubelab/" />
   <meta property="og:image" content="https://somerandomcube.github.io/cubelab/icons/card.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="theme-color" content="#0c0d10" />
+  <meta name="theme-color" content="#2b2c2f" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
   <!-- /head -->
-  <link rel="stylesheet" href="css-44c07ac2/style.css" />
-  <link rel="stylesheet" href="css-44c07ac2/timer.css" />
-  <link rel="stylesheet" href="css-44c07ac2/smart.css" />
-  <link rel="stylesheet" href="css-44c07ac2/report.css" />
-  <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
+  <link rel="stylesheet" href="css-b1fa8ac1/style.css" />
+  <link rel="stylesheet" href="css-b1fa8ac1/mat.css" />
+  <link rel="stylesheet" href="css-b1fa8ac1/timer.css" />
+  <link rel="stylesheet" href="css-b1fa8ac1/tape.css" />
+  <link rel="stylesheet" href="css-b1fa8ac1/smart.css" />
+  <link rel="stylesheet" href="css-b1fa8ac1/report.css" />
+  <script>try{if(JSON.parse(localStorage.getItem('cubelab.timer.opts.v1')||'{}').look!=='cst')document.documentElement.classList.add('tape')}catch(e){document.documentElement.classList.add('tape')}try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
   <!-- preload: tools/preload.py -->
-  <link rel="modulepreload" href="js-23e57a52/nav.js" />
-  <link rel="modulepreload" href="js-23e57a52/main.js" />
-  <link rel="modulepreload" href="js-23e57a52/pairs/quick.js" />
-  <link rel="modulepreload" href="js-23e57a52/timer.js" />
-  <link rel="modulepreload" href="js-23e57a52/state.js" />
-  <link rel="modulepreload" href="js-23e57a52/pairs/store.js" />
-  <link rel="modulepreload" href="js-23e57a52/pairs/lint.js" />
-  <link rel="modulepreload" href="js-23e57a52/pairs/sync.js" />
-  <link rel="modulepreload" href="js-23e57a52/scramble.js" />
-  <link rel="modulepreload" href="js-23e57a52/timer-cstimer.js" />
-  <link rel="modulepreload" href="js-23e57a52/timer-digits.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/sets.js" />
-  <link rel="modulepreload" href="js-23e57a52/daily.js" />
-  <link rel="modulepreload" href="js-23e57a52/timer-tools.js" />
-  <link rel="modulepreload" href="js-23e57a52/timer-smart.js" />
-  <link rel="modulepreload" href="js-23e57a52/gyro-store.js" />
-  <link rel="modulepreload" href="js-23e57a52/pairs/words.js" />
-  <link rel="modulepreload" href="js-23e57a52/vendor.js" />
-  <link rel="modulepreload" href="js-23e57a52/cstimer-sync.js" />
-  <link rel="modulepreload" href="js-23e57a52/camera/cube/cube.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/cubie.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/solve.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/quat.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/cross.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/recon.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/steptable.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/hub.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/connect.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/auto.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/guide.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/missed.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/level.js" />
-  <link rel="modulepreload" href="js-23e57a52/camera/recon/steps.js" />
-  <link rel="modulepreload" href="js-23e57a52/camera/recon/moves.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/methods.js" />
-  <link rel="modulepreload" href="js-23e57a52/camera/recon/cases.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/human.js" />
-  <link rel="modulepreload" href="js-23e57a52/smart/gyro.js" />
-  <link rel="modulepreload" href="js-23e57a52/camera/smart/ble.js" />
-  <link rel="modulepreload" href="js-23e57a52/camera/eval/score.js" />
-  <link rel="modulepreload" href="js-23e57a52/camera/smart/gan4.js" />
-  <link rel="modulepreload" href="js-23e57a52/camera/smart/helper.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/nav.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/main.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/pairs/quick.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/timer.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/state.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/pairs/store.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/pairs/lint.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/pairs/sync.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/scramble.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/timer-cstimer.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/timer-digits.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/sets.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/daily.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/timer-tools.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/timer-smart.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/tape.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/gyro-store.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/pairs/words.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/vendor.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/cstimer-sync.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/camera/cube/cube.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/cubie.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/solve.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/quat.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/cross.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/recon.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/steptable.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/hub.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/connect.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/auto.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/guide.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/missed.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/level.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/round.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/camera/recon/steps.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/camera/recon/moves.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/methods.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/camera/recon/cases.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/human.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/smart/gyro.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/camera/smart/ble.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/camera/eval/score.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/camera/smart/gan4.js" />
+  <link rel="modulepreload" href="js-2c2b7e9f/camera/smart/helper.js" />
   <link rel="modulepreload" href="vendor/cubing/cubing/scramble.js" fetchpriority="low" />
   <link rel="modulepreload" href="vendor/cubing/chunks/chunk-VXSOSHIN.js" fetchpriority="low" />
   <link rel="modulepreload" href="vendor/cubing/chunks/chunk-4QBB2UBY.js" fetchpriority="low" />
@@ -109,6 +113,14 @@
           <div id="scrFix" class="scr-fix" hidden></div>
         </div>
 
+        <div class="tp-bar" id="tpBar">
+          <button type="button" class="cs-link" data-tp="cube">Connect cube</button>
+          <button type="button" class="cs-link" data-tp="list" aria-pressed="false">All times</button>
+          <button type="button" class="cs-link" data-tp="tools" aria-pressed="false" title="The scramble as a picture, the crosses, a graph and more">Picture and tools</button>
+          <button type="button" class="cs-link" data-tp="files">Import and sync</button>
+          <button type="button" class="cs-link" data-tp="options">Options</button>
+        </div>
+
         <aside class="cst-side" id="sidePanel" aria-label="Session">
           <div class="side-ses"><button type="button" class="cs-link" id="btnSessions" title="New, rename or delete sessions">Session</button><select id="sessionSelect" class="cs-sel" aria-label="Session"></select><button id="sesX" class="cs-x" title="Clear this session’s times" aria-label="Clear this session’s times">X</button></div>
           <table class="cs-stats" id="statsTable" aria-label="Statistics">
@@ -137,6 +149,11 @@
             <div id="cubeStage" class="cube-stage" hidden><canvas id="cubeView" aria-label="Your cube, live"></canvas><div class="cube-foot"><span id="cubeInfo"></span><button class="cs-link" id="btnStraight" title="Hold the cube white on top, green facing you, then press">straighten gyro</button><button class="cs-link" id="btnIsSolved" title="The cube in your hands is solved, but it doesn’t look solved here">it is solved</button></div></div>
           </div>
         </div>
+
+        <!-- your last solve as a tape: every turn a stripe, a stop is a gap: tape.js -->
+        <section class="tp-box" id="tpBox" hidden aria-label="The solve, turn by turn"><div class="tp-tape" id="tpTape"></div><div class="tp-names" id="tpNames"></div></section>
+        <div class="tp-under" id="tpUnder" hidden><section class="tp-say" id="tpSay" aria-live="polite"></section><section class="tp-sit" id="tpSit"></section></div>
+        <section class="tp-again" id="tpAgain" hidden aria-label="One pair again"></section>
 
         <div class="cst-tools" id="toolDock"></div>
       </div>
@@ -334,8 +351,8 @@
     </form>
   </dialog>
 
-  <script type="module" src="js-23e57a52/nav.js"></script>
-  <script type="module" src="js-23e57a52/main.js"></script>
-  <script type="module" src="js-23e57a52/pairs/quick.js"></script>
+  <script type="module" src="js-2c2b7e9f/nav.js"></script>
+  <script type="module" src="js-2c2b7e9f/main.js"></script>
+  <script type="module" src="js-2c2b7e9f/pairs/quick.js"></script>
 </body>
 </html>

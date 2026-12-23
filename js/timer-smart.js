@@ -11,6 +11,7 @@ import { missedTurns, oneAway } from './smart/missed.js';
 import { putRight } from './smart/level.js';
 import { shortLabel } from './smart/steptable.js';
 import { toast } from './state.js';
+import { tapeOn } from './tape.js';
 
 const CUBE3 = new Set(['333', '333oh', '333bf']);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,10 +22,11 @@ let holes = false;     // turns of this solve got lost for good
 let said = false, idle = 0;
 let mine = false;      // the cube is part of this go: it was scrambled, or connected when the clock started
 let aside = 0;         // it connected in the middle of a go you started without it: leave that one alone
+let paused = false;     // one pair is being done again (tape.js): its turns are not for the timer
 let wasOn = false, away = false; // away: it was gone for a moment during this solve
 const recorded = (turns, t0) => packSolve(turns, hub.gyroBetween(t0, t0 + turns[turns.length - 1].t));
 
-const usable = () => !!x && !aside && hub.connected() && CUBE3.has(x.event());
+const usable = () => !!x && !aside && !paused && hub.connected() && CUBE3.has(x.event());
 
 export const smart = {
   ready: false, get blind() { return !!x && x.event() === '333bf'; }, openConnect,
@@ -35,6 +37,8 @@ export const smart = {
     if (usable() && guide) guide.load(alg, hub.cube.state);
   },
   unload() { this.ready = false; if (guide) guide.seq++, guide.target = null, guide.path = null, guide.moves = []; if (x) x.els.fix.hidden = true; },
+  /** the cube is needed for something else on this page for a while */
+  pause(on) { if (on === paused) return; if (on) { this.unload(); x.els.scramble.classList.remove('follow', 'ready'); paused = true; } else { paused = false; if (x.scramble()) this.load(x.scramble()); } },
   started() { turns = []; closing = null; holes = away = false; mine = usable(); hideStrip(); },
   cancelled() { turns = []; if (x.scramble()) this.load(x.scramble()); },
   hint() { return usable() && this.turnStarts() && !x.solves().length && !this.ready ? 'scramble your cube to start' : null; },
@@ -137,6 +141,7 @@ let stripFor = null, stripAs = '';
 const asShown = (s) => `${s.pen === 'dnf'} ${s.bt ? s.bt.m.length : 0} ${s.ms}`;
 function hideStrip() { stripFor = null; const el = $('#solveStrip'); el.hidden = true; el.innerHTML = ''; }
 async function showStrip(solve) {
+  if (tapeOn() && !smart.blind) { if (solve.pen !== 'dnf') analysisOf(solve).then(() => putRight(solve)).catch(() => {}); return; } // the tape says it (tape.js)
   const as = stripAs = asShown(solve); stripFor = solve.id; const el = $('#solveStrip'), gone = () => stripFor !== solve.id || stripAs !== as;
   let html = '';
   if (smart.blind) { const { blindLine } = await import('./smart/bldcheck.js'); html = await blindLine(solve).catch((e) => { console.error(e); return ''; }); } else {

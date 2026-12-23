@@ -1,0 +1,103 @@
+/* The timer in its own layout: the time, the last solve as a tape of turns, what got stuck in it, and this sitting.
+   The same page can also look like csTimer (Options → Display); :root.tape is only there when it doesn't. */
+
+.tape { display: block; width: 100%; }
+.tp-bar, .tp-box, .tp-under, .tp-again { display: none; }
+
+:root.tape body.page-timer { overflow: auto; }
+:root.tape .cst { position: relative; inset: auto; display: flex; flex-direction: column; overflow: visible; max-width: 1640px; margin: 0 auto; padding: 16px 40px 48px; --dig: clamp(108px, 14.5vw, 196px); }
+:root.tape .cst[data-size="s"] { --dig: clamp(84px, 10.5vw, 140px); }
+:root.tape .cst[data-size="l"] { --dig: clamp(120px, 18vw, 250px); }
+:root.tape .cst-btns { display: none; }
+
+/* one quiet line: what you solve on the left, everything else on the right */
+:root.tape .cst-scr { position: static; background: none; box-shadow: none; padding: 0; text-align: left; }
+:root.tape .scr-row { justify-content: flex-start; min-height: 28px; font-size: 14px; }
+:root.tape .cs-sel { background: transparent; border-color: transparent; border-radius: 3px; padding: 3px 2px 3px 0; font-size: 14px; field-sizing: content; max-width: 46vw; }
+:root.tape .cs-sel:hover { border-color: var(--panel-border); }
+:root.tape .cs-sel option { background: var(--panel); color: var(--text); }
+.tape .tp-bar { position: absolute; right: 40px; top: 16px; display: flex; align-items: center; gap: 20px; min-height: 28px; font-size: 14px; }
+.tp-bar .cs-link { color: var(--muted); text-decoration: none; } .tp-bar .cs-link:hover, .tp-bar .cs-link[aria-pressed="true"] { color: var(--text); text-decoration: underline; }
+.tp-bar .side-ses { padding: 0; } .tp-bar .side-ses #btnSessions, .tp-bar .side-ses #sesX { display: none; } .tp-bar .side-ses .cs-sel { max-width: 210px; }
+:root.tape .cst .scramble { margin: 12px 0 0; max-width: none; text-align: left; font: 400 clamp(21px, 2.1vw, 30px)/1.45 var(--font); letter-spacing: .02em; word-spacing: .26em; min-height: 1.45em; }
+:root.tape .cst .scramble.mid { font-size: clamp(17px, 1.6vw, 23px); word-spacing: .2em; }
+:root.tape .cst .scramble.long { font-size: clamp(14px, 1.2vw, 17px); text-align: left; word-spacing: .14em; }
+:root.tape .scr-fix { min-height: 24px; } :root.tape .scr-fix[hidden] { display: block !important; visibility: hidden; }
+
+/* the time, the averages beside it, your cube on the right */
+:root.tape .cst-zone, :root.tape .cube-on .cst .cst-zone { position: static; display: block; place-items: normal; padding: 0; margin-top: 2px; overflow: visible; --dig: inherit; }
+:root.tape .cst-mid { width: 100%; display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "time avg cube" "hint hint cube"; align-items: end; column-gap: 44px; }
+:root.tape .big-row { grid-area: time; } :root.tape .cst .last-avg { grid-area: avg; } :root.tape .cube-stage { grid-area: cube; justify-self: end; }
+:root.tape .type-form { grid-area: time; }
+:root.tape .cst .timer-display { font: 600 var(--dig)/.92 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.03em; margin-left: -.05em; }
+:root.tape .cst .timer-display.ready { color: var(--good); }
+:root.tape .t-diff { position: static; margin: 0 0 calc(var(--dig) * .1) 14px; font-size: 21px; }
+:root.tape .cst .last-avg { display: flex; flex-direction: row; align-items: flex-end; flex-wrap: wrap; gap: 6px 30px; margin: 0; padding-bottom: calc(var(--dig) * .09); min-height: 56px; }
+:root.tape .avg-link { font: 400 16px/1.25 var(--font); color: var(--muted); text-align: left; text-decoration: none; font-variant-numeric: normal; }
+:root.tape .cst .avg-link b { display: block; font-family: var(--font); font-weight: 400; font-size: 29px; line-height: 1.15; color: var(--text); font-variant-numeric: normal; } :root.tape .avg-link:hover b { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+:root.tape .cst .pb { margin: 0 0 1px; }
+:root.tape .cst .timer-hint { grid-area: hint; margin: 0; text-align: left; font-size: 17px; min-height: 26px; }
+:root.tape .also { grid-column: 1 / -1; justify-content: flex-start; margin-top: 26px; } :root.tape .also a { border-radius: 3px; font-size: 14px; }
+:root.tape .quick-pen { grid-column: 1 / -1; margin: 4px 0 0; }
+:root.tape .solve-strip { grid-column: 1 / -1; width: 100%; max-width: 900px; } :root.tape .solve-strip .st-sum { text-align: left; }
+:root.tape .cube-stage { width: 250px; margin: 0; } :root.tape .cube-stage canvas { height: 196px; }
+:root.tape .cube-foot { flex-wrap: wrap; gap: 0 12px; } :root.tape .cube-foot .cs-link { color: var(--muted); }
+
+/* the tape */
+.tape .tp-box { display: block; margin-top: 12px; } .tape .tp-box[hidden] { display: none; }
+.tp-tape { height: 92px; background: var(--bed); } .tp-tape svg { display: block; }
+.tp-names { position: relative; height: 30px; margin-top: 6px; font-size: 15px; color: var(--muted); }
+.tp-names > * { position: absolute; top: 0; white-space: nowrap; font: inherit; color: inherit; background: none; border: 0; padding: 2px 0; }
+.tp-names button { cursor: pointer; } .tp-names button:hover, .tp-names .bad { color: var(--text); text-decoration: underline; text-underline-offset: 4px; } .tp-names .bad { font-weight: 600; }
+.tp-sweep svg { animation: tp-sweep .7s ease-out; } @keyframes tp-sweep { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+.tape .tp-under { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 56px; margin-top: 16px; } .tape .tp-under[hidden] { display: none; }
+.tp-say { min-height: 150px; } .tp-say h2 { font-size: 31px; font-weight: 600; line-height: 1.2; letter-spacing: 0; margin: 0 0 8px; max-width: 23em; text-wrap: balance; }
+.tp-say p { margin: 0; color: var(--muted); font-size: 17px; line-height: 1.45; max-width: 40em; }
+.tp-go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 20px; font-size: 16px; color: var(--muted); }
+.tp-big { background: var(--accent-fill); color: var(--accent-ink); border: 0; border-radius: 3px; font: 600 19px/1.2 var(--font); padding: 13px 22px; cursor: pointer; } .tp-big:hover { filter: brightness(1.07); }
+.tp-go .cs-link { color: var(--text); }
+.tp-sit h2 { font-size: 17px; font-weight: 400; letter-spacing: 0; color: var(--muted); margin: 0 0 8px; }
+.tp-row { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 3px 0; border: 0; background: none; color: var(--text); font: 400 17px/1.35 var(--font); text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+.tp-row i { display: block; height: 18px; } .tp-row i svg { display: block; } .tp-row:hover b, .tp-row[aria-current] b { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; } .tp-row b { font-weight: 400; }
+.tp-sit > .cs-link { margin-top: 8px; color: var(--muted); font-size: 15px; }
+
+/* the times panel and the tools, when you switch them on */
+:root.tape .cst-side { order: 6; position: static; width: 100%; max-width: 940px; margin-top: 30px; padding: 0; height: 480px; background: none; box-shadow: none; font-size: 15px; display: grid; grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 6fr); column-gap: 32px; }
+:root.tape .cst-side > * { grid-column: 2; margin-left: 0; margin-right: 0; } :root.tape .cst-side > .cs-stats { grid-area: 1 / 1 / 5 / 2; align-self: start; width: 100%; } :root.tape .cs-list { grid-row: 4; margin-bottom: 0; }
+:root.tape .cst-tools { order: 7; position: static; width: 100%; max-width: none; flex-direction: row; justify-content: flex-start; flex-wrap: wrap; margin-top: 30px; } :root.tape .tool { box-shadow: none; border: 1px solid var(--panel-border); border-radius: 3px; }
+:root.tape .no-list .cst-side, :root.tape .no-tools .cst-tools, :root.tape .cst.no-list .cst-side, :root.tape .cst.no-tools .cst-tools { display: none; }
+
+/* one pair again */
+.tape .tp-again { display: block; } .tape .tp-again[hidden] { display: none; }
+.again-open .cst > :not(.tp-again) { display: none !important; }
+.tp-again { padding-top: 2vh; } .ta { display: grid; grid-template-columns: minmax(200px, 330px) minmax(0, 1fr); gap: 56px; align-items: center; min-height: 420px; }
+.ta-pic svg { display: block; width: 100%; height: auto; } .ta h2 { font-size: 34px; font-weight: 600; line-height: 1.2; letter-spacing: 0; margin: 0 0 8px; }
+.ta p { margin: 0; font-size: 17px; color: var(--muted); max-width: 40em; } .ta .scramble { font: 400 clamp(21px, 2.1vw, 30px)/1.45 var(--font); letter-spacing: .02em; word-spacing: .26em; margin: 14px 0 0; text-align: left; min-height: 1.45em; }
+.ta .scr-fix { min-height: 26px; } .ta-time { font: 600 clamp(96px, 12vw, 160px)/1 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.03em; margin-left: -.05em; }
+.ta-cmp { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 22px; align-items: center; margin: 18px 0 8px; max-width: 860px; } .ta-cmp b { font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; } .ta-cmp b small { display: block; font-size: 15px; font-weight: 400; color: var(--muted); margin-top: 4px; } .ta-cmp i { display: block; height: 48px; }
+.ta-alg { font-size: 27px; word-spacing: .25em; margin: 4px 0 0; }
+
+/* while the clock runs there is only the time (and your cube, if you want it) */
+:root.tape body.timing { overflow: hidden; }
+:root.tape body.timing .topbar, body.timing .tp-bar, body.timing .tp-box, body.timing .tp-under { visibility: hidden; }
+:root.tape body.timing .cst-side, :root.tape body.timing .cst-tools { visibility: hidden; }
+
+@media (max-width: 1080px) {
+  .tape .tp-bar { position: static; margin: 26px 0 0; flex-wrap: wrap; gap: 8px 20px; } .tape .tp-bar { order: 5; }
+  .tape .tp-under { gap: 32px; }
+}
+@media (max-width: 760px) {
+  :root.tape .cst, :root.tape .cst[data-size="s"], :root.tape .cst[data-size="l"] { padding: 10px 20px 36px; --dig: clamp(92px, 27vw, 124px); }
+  :root.tape .cst .scramble { font-size: 21px; word-spacing: .2em; margin-top: 8px; } :root.tape .cst .scramble.mid { font-size: 17px; } :root.tape .cst .scramble.long { font-size: 13.5px; }
+  :root.tape .cst-zone, :root.tape .cst.no-list .cst-zone { padding-bottom: 0; }
+  :root.tape .cst-side { display: flex; height: 760px; } :root.tape .cs-stats { margin-bottom: 14px; }
+  :root.tape .cst-mid { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "time time" "avg cube" "hint hint"; column-gap: 12px; align-items: center; }
+  :root.tape .t-diff { font-size: 16px; } :root.tape .cst .last-avg { gap: 4px 18px; padding: 0; min-height: 52px; } :root.tape .cst .avg-link b { font-size: 24px; } :root.tape .avg-link { font-size: 14px; }
+  :root.tape .cube-stage { width: 118px; } :root.tape .cube-stage canvas { height: 108px; } :root.tape .cube-on .cst:not(.no-list) .cube-stage canvas { height: 108px; } :root.tape .cube-foot { display: none; }
+  .tp-tape { height: 76px; } .tp-names { font-size: 13px; height: 26px; }
+  .tape .tp-under { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 8px; } .tp-say h2 { font-size: 25px; } .tp-say p { font-size: 16px; } .tp-say .tp-big, .ta .tp-big { width: 100%; padding: 16px; }
+  .ta { grid-template-columns: minmax(0, 1fr); gap: 14px; min-height: 0; } .ta-pic { max-width: 200px; margin: 0 auto; width: 100%; } .ta h2 { font-size: 26px; } .ta .scramble { font-size: 21px; word-spacing: .2em; } .ta-alg { font-size: 22px; } .ta-cmp { gap: 10px 14px; } .ta-cmp b { font-size: 25px; } .ta-cmp i { height: 40px; }
+  :root.tape .tool:nth-child(n+2) { display: block; }
+}
+@media (prefers-reduced-motion: reduce) { .tp-sweep svg { animation: none; } }

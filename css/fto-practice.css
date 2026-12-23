@@ -35,10 +35,10 @@ body.timing .overview-card { opacity: 0.12; transition: opacity 0.25s; }
 .split-btn.active {
   background: var(--accent-fill);
   border: 1px solid transparent;
-  color: #fff;
+  color: var(--accent-ink, #fff);
   box-shadow: 0 4px 16px var(--accent-soft);
 }
-.split-btn.active .k { color: #fff; border-color: rgba(255, 255, 255, 0.5); }
+.split-btn.active .k { color: inherit; border-color: currentColor; }
 
 /* ---- stage pipeline ---- */
 .stage-flow { margin-bottom: 14px; }
@@ -51,7 +51,7 @@ body.timing .overview-card { opacity: 0.12; transition: opacity 0.25s; }
   border: 1px solid var(--panel-border);
 }
 .stage.done { color: var(--good); border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.08); }
-.stage.practice { color: #fff; background: var(--accent-fill); border-color: transparent; box-shadow: 0 2px 10px var(--accent-soft); }
+.stage.practice { color: var(--accent-ink, #fff); background: var(--accent-fill); border-color: transparent; box-shadow: 0 2px 10px var(--accent-soft); }
 .stage.later { color: var(--faint); }
 .flow-text { color: var(--muted); font-size: 13.5px; margin-top: 8px; line-height: 1.5; }
 .flow-text b { color: var(--text); }

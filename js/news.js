@@ -1,6 +1,8 @@
 // What's new: the list behind the "New" button in the top bar and in Settings. The newest date must be the one in nav.js (NEWS).
 export const LIST = [
   { date: '2026-12-23', items: [
+    { t: 'Your solve as a tape', d: 'The timer looks different: under the time, every turn of your last solve is a stripe, and a pair that got stuck has a frame. The csTimer layout is still there, in Options, under Display.', href: 'index.html' },
+    { t: 'Do that pair again', d: 'Turn any layer four times after a solve with a stuck pair. The same position goes back on your cube, and you see both tries under each other.', href: 'index.html' },
     { t: 'Shared solves move like your hands', d: 'Videos, links and “Watch it again” tilt the cube the way you held it, if your cube has a gyro. And solutions are written in the hold you really used.', href: 'index.html' },
     { t: 'Camera Cube without setup', d: 'Hold your solved cube still for a second and start turning. It follows fast turns better, and after a solve the next scramble comes by itself.', href: 'camera.html' },
     { t: 'See inside an average', d: 'Click any average on the timer: every solve in it, best and worst marked, with the time each step took. Click a solve to open it.', href: 'index.html' },

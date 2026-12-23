@@ -1,0 +1,59 @@
+/* The look of CubeLab: a grey timer mat, off-white ink, and no other colour than the cube's own stickers.
+   Only tokens (css/style.css has the shapes). Camera Cube and Record don't load this. */
+
+:root, :root[data-theme="dark"] {
+  --bg: #2b2c2f;
+  --bg-2: #232427;
+  --panel: #313236;
+  --panel-2: #3a3b40;
+  --panel-border: #4b4d52;
+  --line: #404246;
+  --text: #f4f3ee;
+  --muted: #bcbdbe;
+  --faint: #a9aaad;
+  --accent: #f4f3ee;
+  --accent-ink: #17181a;
+  --accent-fill: #f4f3ee;
+  --accent-soft: rgba(244, 243, 238, 0.13);
+  --accent2: #f4f3ee;
+  --good: #57d695;
+  --warn: #ff8a86;
+  --amber: #f7c65a;
+  --hover: rgba(244, 243, 238, 0.07);
+  --shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
+  --radius: 6px;
+  --radius-sm: 4px;
+  --bed: #17181a;      /* what a solve's stripes lie on */
+  --gap: #55575c;      /* a stop in the stripes */
+  --bed-ink: #f4f3ee;
+  /* DIN shapes that are already on the device: Windows, Apple, Android */
+  --font: Bahnschrift, 'DIN Alternate', sans-serif-condensed, 'Roboto Condensed', 'Inter', system-ui, sans-serif;
+}
+:root[data-theme="light"] {
+  --bg: #dfdfdb;
+  --bg-2: #d3d3ce;
+  --panel: #ecece8;
+  --panel-2: #f6f6f3;
+  --panel-border: #b9b9b3;
+  --line: #cbcbc5;
+  --text: #1b1c1e;
+  --muted: #494b4e;
+  --faint: #55575b;
+  --accent: #1b1c1e;
+  --accent-ink: #f6f6f3;
+  --accent-fill: #1b1c1e;
+  --accent-soft: rgba(27, 28, 30, 0.11);
+  --accent2: #1b1c1e;
+  --good: #0c6b43;
+  --warn: #a81f26;
+  --amber: #7a4f06;
+  --hover: rgba(27, 28, 30, 0.06);
+  --shadow: 0 18px 44px rgba(27, 28, 30, 0.22);
+}
+
+/* ink can't tell a link from a word, so links in running text are underlined */
+p a, .hint a, .cs-link, .foot a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.btn.primary { font-weight: 600; }
+/* what lies on the ink: a switch's knob, a tick */
+.switch:checked::after { background: var(--accent-ink); }
+:root:not([data-theme="light"]) :is(.sel > .al-tick, .al-tick.on) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2317181a' stroke-width='2.4'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E"); }
