@@ -21,7 +21,7 @@ export async function loadCubing(mod) {
 let twisty = null; // only fetched once a page wants a player
 const twistyReady = () => twisty ||= loadCubing('twisty')
   .then(() => customElements.whenDefined('twisty-player'))
-  .catch((e) => console.warn('twisty-player failed to load (offline?)', e));
+  .catch((e) => { twisty = null; console.warn('twisty-player failed to load (offline?)', e); }); // the next player tries again
 
 const ATTR_ORDER = ['puzzle', 'background', 'control-panel', 'experimental-setup-alg', 'alg'];
 
