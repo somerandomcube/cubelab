@@ -9,8 +9,7 @@ import { createPlayer } from './vendor.js';
 
 const $ = (sel) => document.querySelector(sel);
 
-const CUBEJS_CDN = 'https://cdn.jsdelivr.net/npm/cubejs@1/lib/cube.js';
-const SOLVE_CDN = 'https://cdn.jsdelivr.net/npm/cubejs@1/lib/solve.js';
+const CUBEJS_CDN = new URL('../vendor/cubejs/cube.js', import.meta.url).href, SOLVE_CDN = new URL('../vendor/cubejs/solve.js', import.meta.url).href;   // 1.3.2
 
 const WORKER_SRC = `
   importScripts('${CUBEJS_CDN}', '${SOLVE_CDN}');

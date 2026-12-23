@@ -9,6 +9,7 @@ import { COLOUR_NAMES, colourModelToJSON } from '../track/colour.js';
 import { ClipRecorder, recordingSupported } from './recorder.js';
 import { Capture } from './capture.js';
 import { USB_PREFIX } from './phonecam.js';
+import { makeRoom, noCard, cardAdvice } from './cores.js';
 import { Calibrator, PLACEMENTS, expectedPose, defaultFovY, mirrorAlg } from './calib.js';
 import { LiveTracker } from './tracker.js';
 import { saveCalibration, loadCalibration, clearCalibration } from './store.js';
@@ -410,4 +411,6 @@ if (saved) { summary(saved); show('done'); } else show('camera');
 const hashReplay = (location.hash.match(/^#replay=(.+)$/) || [])[1];
 if (hashReplay) { setMode('replays'); st.replay.open(decodeURIComponent(hashReplay)); }
 else setMode(saved ? 'live' : 'setup');
+if (noCard()) { $('#gpuNote').hidden = false; $('#gpuNote').textContent = cardAdvice(); }
+makeRoom(() => !!st.cap.stream || !!st.cap.usb);
 window.__ready = true;

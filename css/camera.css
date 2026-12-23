@@ -191,3 +191,4 @@
 .rp-steps td { padding: 3px 6px; border-top: 1px solid var(--panel-border); }
 .rp-steps td.num { text-align: right; white-space: nowrap; color: var(--muted); }
 .rp-steps tr.open td { color: var(--muted); font-style: italic; }
+.cam-gpu { margin: 0 0 12px; padding: 9px 13px; border-radius: 9px; font-size: 13px; line-height: 1.5; background: color-mix(in srgb, var(--amber) 12%, transparent); }

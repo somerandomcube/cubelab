@@ -25,7 +25,7 @@ import { emaAlpha } from './timebase.js';
 export const BLUR_GATE = { on: false, lo: 0.3, hi: 0.7, floor: 0.3, drop: 0.2, motionLo: 0.8, motionHi: 2.0, motionFloor: 0.35 };
 
 const ORT_VER = '1.20.1';
-const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VER}/dist/`;
+const ORT_BASE = new URL('../../../vendor/onnxruntime/', import.meta.url).href;   // 1.20.1, ours to serve
 const IN = 192, OUT = 96, NCLS = 57;
 
 let ortPromise = null;

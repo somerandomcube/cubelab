@@ -15,6 +15,7 @@ import { ClipRecorder, recordingSupported } from '../camera/app/recorder.js';
 import { SmartSession } from '../camera/smart/session.js';
 import { modelUrl } from '../camera/app/model.js';
 import { USB_PREFIX } from '../camera/app/phonecam.js';
+import { makeRoom, drawnBy, noCard, cardAdvice } from '../camera/app/cores.js';
 import { newScramble, preload } from '../scramble.js';
 import { fmtClock, toast } from '../state.js';
 import * as folder from './folder.js';
@@ -230,7 +231,7 @@ async function save(clip, rec, ended, ms, x) {
     // scrambledAt: the solve starts with this move (null: another scramble was done); ms: its time
     scramble: clip.scramble, scrambledAt: clip.scrambledAt, ms, startMoves: clip.startMoves, moves: clip.moves, gyro: clip.gyro, endState: C.toFaceletString(clip.state), endSolved: C.isSolved(clip.state),
     mismatches: lost.mismatches + lost.jumps, recovered: lost.recovered, worked: lost.worked, jumps: lost.jumps, packets: x.packets,
-    frames: v.frames, dropped: v.dropped + x.capped, clipT0: v.t0, fps: cap.fps(), load: cap.load(), ua: navigator.userAgent, gpu: gpu(), size: [v.width, v.height], codec: v.codec, src: cap.settings(), flip: !!cap.flip, turned: cap.turned,
+    frames: v.frames, dropped: v.dropped + x.capped, clipT0: v.t0, fps: cap.fps(), load: cap.load(), ua: navigator.userAgent, gpu: drawnBy(), size: [v.width, v.height], codec: v.codec, src: cap.settings(), flip: !!cap.flip, turned: cap.turned,
     // found from the looks at this spot, not in Setup; null: not sure yet, then it is worked out from the video
     placement: x.spot.placement, pose: s.pose, fovY: s.fovY, colour: s.colour, looks: s.looks, setup: 'auto',
   };
@@ -283,11 +284,6 @@ function stop(message = '') {
 
 // ---------------------------------------------------------------- what you see
 let gpuName = null;
-function gpu() {
-  if (gpuName === null) { try { const gl = document.createElement('canvas').getContext('webgl'), x = gl && gl.getExtension('WEBGL_debug_renderer_info'); gpuName = gl ? String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : 'none'; gl && gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { gpuName = 'none'; } }
-  return gpuName;
-}
-const slow = () => /swiftshader|llvmpipe|basic render|none/i.test(gpu());
 
 const step = (id, state, text) => { const e = $(id); e.dataset.state = state; e.querySelector('.rs-say').textContent = text; };
 function paint() {
@@ -302,7 +298,7 @@ function paint() {
   const names = $('#nameCube').value.trim() && $('#nameCam').value.trim();
   $('#btnStart').disabled = !ready();
   $('#startWhy').textContent = !recordingSupported() ? 'This browser can’t record video. Use Edge, Chrome or Opera.' : !cam ? 'Start the camera first.' : !on ? 'Connect the cube first.' : !folderOk() ? 'Choose a folder first.' : !names ? 'Fill in the names of the cube and the camera.' : '';
-  $('#gpuNote').hidden = !slow();
+  $('#gpuNote').hidden = !noCard();
   paintChecks();
 }
 const chip = (id, state, text, title = '') => { const e = $(id); e.dataset.state = state; e.querySelector('b').textContent = text; e.title = title; };
@@ -377,4 +373,6 @@ listCameras().then(() => { if (mem.camera) startCamera(false); });
 folder.remember().then(paint);
 preload(); fetchScramble();
 autoConnect({ busy: () => film.on });
+if (noCard()) $('#gpuNote').textContent = cardAdvice();
+makeRoom(() => camOn() || film.on);
 window.__ready = true;

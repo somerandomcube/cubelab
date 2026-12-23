@@ -34,12 +34,12 @@ const MAIN = [
 
 const DEFAULTS = { theme: 'dark', archived: {} };
 
-/** Record is in the menu by itself where it is of use: a browser that has had both a Bluetooth cube and a camera on this site. */
-const auto = () => ({ record: localStorage.getItem('cubelab.camera.device') !== null && Object.keys(localStorage).some((k) => k.startsWith('cubelab.smart.mac.')) });
+/** Record is in the menu by itself where it is of use: a browser that has had a Bluetooth cube and Camera Cube on this site. */
+const auto = (s) => { const has = (p) => Object.keys(localStorage).some((k) => k.startsWith(p)); return { record: has('cubelab.smart.mac.') && (has('cubelab.camera.') || !!(s.archived && s.archived.camera)) }; };
 export function siteSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || '{}');
-    return { ...DEFAULTS, ...s, archived: { ...auto(), ...(s.archived || {}) } };
+    return { ...DEFAULTS, ...s, archived: { ...auto(s), ...(s.archived || {}) } };
   } catch { return { ...DEFAULTS, archived: {} }; }
 }
 
