@@ -1,5 +1,6 @@
-/* The timer in its own layout: the time, the last solve as a tape of turns, what got stuck in it, and this sitting.
-   The same page can also look like csTimer (Options → Display); :root.tape is only there when it doesn't. */
+/* The timer's other layout (Options → Display → Layout): the time, the last solve as a tape of turns, what got stuck in it,
+   and this sitting. :root.tape is only there when it is switched on. */
+:root { --bed: #17181a; --gap: #55575c; --bed-ink: #f4f3ee; } /* under a solve's stripes; a stop in them; the frame */
 
 .tape { display: block; width: 100%; }
 .tp-bar, .tp-box, .tp-under, .tp-again { display: none; }

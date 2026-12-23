@@ -1,5 +1,5 @@
-// Timer tab. Its own layout shows the last solve as a tape under the time (tape.js, css/tape.css); switched to csTimer's
-// it has the button block with the logo, scramble bar, session panel with current / best / target, LCD time, tool panels. Named sessions, WCA inspection,
+// Timer tab, laid out like csTimer (the user didn't like the tape layout as the normal one, 23 Dec 2026: Options → Display → Layout has it,
+// with the last solve as a tape under the time: tape.js, css/tape.css). It has the button block with the logo, scramble bar, session panel with current / best / target, LCD time, tool panels. Named sessions, WCA inspection,
 // typing mode, case scrambles, csTimer import/export, and a live Bluetooth cube (timer-smart.js).
 
 import {
@@ -34,7 +34,7 @@ const OPTS = [
   { tab: 'timer', id: 'update', label: 'While the timer runs, show', note: '', type: 'choice', def: 'full', choices: [['full', '0.01'], ['tenths', '0.1'], ['seconds', '1 s'], ['none', 'nothing']] },
   { tab: 'timer', id: 'phases', label: 'Phases', note: 'Split a solve, e.g. 2 for BLD memo / execution: each key press ends a phase', type: 'choice', def: 1, choices: [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']] },
   { tab: 'timer', id: 'focus', label: 'Hide everything while timing', note: '', type: 'bool', def: true },
-  { tab: 'look', id: 'look', label: 'Layout', note: 'The tape shows every turn of your last solve under the time. csTimer’s has the times and the tools around it.', type: 'choice', def: 'tape', choices: [['tape', 'the tape'], ['cst', 'like csTimer']] },
+  { tab: 'look', id: 'layout', label: 'Layout', note: 'The tape shows every turn of your last solve under the time. csTimer’s has the times and the tools around it.', type: 'choice', def: 'cst', choices: [['cst', 'like csTimer'], ['tape', 'the tape']] },
   { tab: 'look', id: 'font', label: 'Digits', note: 'In the csTimer layout', type: 'choice', def: 'lcd', choices: [['lcd', 'LCD'], ['plain', 'plain']] },
   { tab: 'look', id: 'size', label: 'Time size', note: '', type: 'choice', def: 'm', choices: [['s', 'small'], ['m', 'medium'], ['l', 'large']] },
   { tab: 'look', id: 'diff', label: 'Difference from the last solve', note: 'Like (+1.78) next to the time', type: 'bool', def: true },
@@ -57,8 +57,8 @@ function loadOpts() {
 }
 const opts = loadOpts();
 /** which panels show: each layout has its own; the tape starts without any */
-const panels = () => (opts.look === 'cst' ? opts.panels : { scr: true, list: false, tools: false, ...(opts.tp || {}) });
-function togglePanel(k) { const on = { ...panels(), [k]: !panels()[k] }; if (opts.look === 'cst') opts.panels = on; else opts.tp = on; saveOpts(); applyOpts(); }
+const panels = () => (opts.layout !== 'tape' ? opts.panels : { scr: true, list: false, tools: false, ...(opts.tp || {}) });
+function togglePanel(k) { const on = { ...panels(), [k]: !panels()[k] }; if (opts.layout !== 'tape') opts.panels = on; else opts.tp = on; saveOpts(); applyOpts(); }
 const saveOpts = () => { try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch { /* ignore */ } };
 
 // ------------------------------------------------------------------ scramble state
@@ -721,7 +721,7 @@ function applyOpts() {
   if (typing) setTimeout(() => els.typeInput.focus(), 0);
   els.cst.dataset.size = opts.size;
   document.body.classList.toggle('cube-hidden', !opts.showCube);
-  const tape = opts.look !== 'cst', was = tapeOn(); document.documentElement.classList.toggle('tape', tape);
+  const tape = opts.layout === 'tape', was = tapeOn(); document.documentElement.classList.toggle('tape', tape);
   // which session it is stays in sight: in the tape layout the picker is in the bar, not in the times panel
   const ses = $('.side-ses'); if (tape !== ($('#tpBar').contains(ses))) (tape ? $('#tpBar') : $('#sidePanel')).prepend(ses);
   for (const [k, btn] of [['scr', '#tgScr'], ['list', '#tgList'], ['tools', '#tgTools']]) {
