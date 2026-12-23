@@ -8,6 +8,7 @@ import * as C from '../camera/cube/cube.js';
 import * as hub from '../smart/hub.js';
 import { openConnect } from '../smart/connect.js';
 import { autoConnect, autoText, onAuto } from '../smart/auto.js';
+import { knownCubes } from '../camera/smart/ble.js';
 import { ORI, REL } from '../smart/quat.js';
 import { humanMoves, joinHalves, writeHuman } from '../smart/human.js';
 import { scrambleTo, warmUp } from '../smart/solve.js';
@@ -36,7 +37,8 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
     <div class="ad-body"><aside class="ad-side"><div class="ad-last"></div><div class="ad-sum"></div><div class="ad-list"></div></aside><main class="ad-stage"></main></div>`;
   document.body.append(el); document.body.classList.add('al-drilling');
   const $ = (s) => el.querySelector(s), stage = $('.ad-stage'), right = () => session.filter((x) => x.ok).length, met = () => !!goal && right() >= goal;
-  let mode = A.mode === 'cube' && !hub.connected() && !hub.supported() ? 'space' : A.mode, picker = new Picker(cases, A.order), st = null, view = null, session = [], last = null, seq = 0, hold = 0, raf = 0, alive = true, tNext = 0, tWrong = 0, slip = -1, fixTo = 0;
+  let mode = A.mode === 'cube' && !hub.connected() && !(hub.supported() && knownCubes().length) ? 'space' : A.mode, // a browser that never had a cube starts with what works for every cube
+     picker = new Picker(cases, A.order), st = null, view = null, session = [], last = null, seq = 0, hold = 0, raf = 0, alive = true, tNext = 0, tWrong = 0, slip = -1, fixTo = 0;
   $('[data-order]').value = A.order; if ($('[data-auf]')) $('[data-auf]').checked = A.auf;
 
   const pickSlot = (c) => { if (set.id !== 'f2l') return null; const have = [...new Set(algsOf(c).map((a) => a.slot))], ok = have.filter((s) => A.slots.includes(s)); return (ok.length ? ok : have)[rnd((ok.length ? ok : have).length)]; };

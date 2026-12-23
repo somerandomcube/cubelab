@@ -127,3 +127,5 @@
 .cell.lint-problem input { box-shadow: inset 0 -2px 0 var(--warn); }
 .cell.lint-hint input { box-shadow: inset 0 -2px 0 var(--faint); }
 .cells .cell .back { top: 17px; }
+/* as high as they become, until they are filled: nothing below moves while the page loads */
+#lintList:empty { min-height: 440px; } #jump:empty { min-height: 27px; } #words:empty { min-height: 100vh; } @media (max-width: 760px) { #jump:empty { min-height: 89px; } }

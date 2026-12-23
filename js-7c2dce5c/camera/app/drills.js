@@ -54,14 +54,14 @@ export function initDrills(st) {
 
   async function start() {
     const cal = loadCalibration();
-    if (!cal) { $('#drillMsg').textContent = 'Run Setup first: the drills use its colours and camera position.'; return; }
+    if (!cal) { $('#drillMsg').textContent = 'Press Start on the Live tab once: that finds your camera and your cube, which the drills need.'; return; }
     if (st.smart && st.smart.session) { $('#drillMsg').textContent = 'Stop the smart cube session first.'; return; }
     if (!recordingSupported()) { $('#drillMsg').textContent = 'This browser can’t record clips (no WebCodecs). Use Edge, Chrome or Opera.'; return; }
     $('#btnDrill').disabled = true;
     if (!st.cap.stream) {
       const devs = await st.cap.devices();
       const d = devs.find((x) => x.label === cal.device) || devs[Capture.preferred(devs)];
-      await st.cap.open(d && d.deviceId);
+      await st.cap.open(d && d.deviceId, { like: cal });
       $('#camEmpty').classList.add('hidden');
     }
     st.flip = !!cal.flip;

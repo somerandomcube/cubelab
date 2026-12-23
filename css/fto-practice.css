@@ -123,3 +123,5 @@ body.timing .overview-card { opacity: 0.12; transition: opacity 0.25s; }
   main { padding: 12px 16px 32px; }
   .split-table td.name .long { display: none; }
 }
+/* as high as they become, until they are filled: nothing below moves while the page loads */
+.split-bar:empty { min-height: 35px; } .stage-flow:empty { min-height: 55px; } @media (max-width: 760px) { .split-bar:empty { min-height: 76px; } .stage-flow:empty { min-height: 109px; } #scrambleText.pending { min-height: 94px; } }

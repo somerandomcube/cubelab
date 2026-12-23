@@ -5,6 +5,7 @@
 // come with the phone camera's own time stamps. Everything after `open` is the same for both.
 
 import { PhoneCam, usbDevices, USB_PREFIX } from './phonecam.js';
+import { noCard } from './cores.js';
 
 export class Capture {
   constructor(video) {
@@ -34,26 +35,51 @@ export class Capture {
     return i >= 0 ? i : 0;
   }
 
-  async open(deviceId) {
+  /** like: { srcWidth, srcHeight } of a saved setup: the same picture size again (another one can show another part of the room) */
+  async open(deviceId, { like = null } = {}) {
     this.close();
     if (deviceId && deviceId.startsWith(USB_PREFIX)) return this._openUsb(deviceId);
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
-      deviceId: deviceId ? { exact: deviceId } : undefined, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } } });
+    const ask = (video) => navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: deviceId ? { exact: deviceId } : undefined, ...video } });
+    // Pictures a second count for more than pixels (turns at 10 a second: 60 pictures a second read right, 30 don't;
+    // the tracker works at 960 wide anyway). Left to choose, a browser takes 1080p at 30 over 720p at 60.
+    if (like) this.stream = await ask({ width: { ideal: like.srcWidth }, height: { ideal: like.srcHeight }, frameRate: { ideal: 60 } });
+    else {
+      try { this.stream = await ask({ width: { min: 1280, ideal: 1920 }, height: { min: 720, ideal: 1080 }, frameRate: { min: 50, ideal: 60 } }); } catch (e) {
+        if (e.name !== 'OverconstrainedError') throw e;
+        this.stream = await ask({ width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } });
+      }
+    }
     this.track = this.stream.getVideoTracks()[0];
     this.video.srcObject = this.stream; this.video.muted = true; this.video.playsInline = true;
     await this.video.play();
-    // short exposure where the driver allows it (less motion blur); most phone-webcam apps don't
-    const caps = this.track.getCapabilities ? this.track.getCapabilities() : {};
-    this.exposure = 'not exposed by this camera';
-    if (caps.exposureMode && caps.exposureMode.includes('manual') && caps.exposureTime) {
-      try {
-        await this.track.applyConstraints({ advanced: [{ exposureMode: 'manual', exposureTime: Math.max(caps.exposureTime.min, Math.min(caps.exposureTime.max, 20)) }] });
-        this.exposure = 'set short (manual)';
-      } catch { this.exposure = 'available, but refused'; }
-    }
+    await this._shortExposure();
     this._reset();
     this._tick();
     return this.settings();
+  }
+
+  /** A short exposure where the driver allows it (less motion blur; most phone-webcam apps don't): the shortest one that
+   *  still gives a bright enough picture, or the camera's own choice in a dark room. */
+  async _shortExposure() {
+    const track = this.track, caps = track.getCapabilities ? track.getCapabilities() : {}, set = (x) => track.applyConstraints({ advanced: [x] });
+    this.exposure = 'not exposed by this camera';
+    if (!caps.exposureMode || !caps.exposureMode.includes('manual') || !caps.exposureTime) return;
+    try {
+      const { min, max } = caps.exposureTime, tried = new Set();   // in tenths of a millisecond
+      for (const ms of [2, 4, 8, 16]) {
+        const e = Math.max(min, Math.min(max, ms * 10)); if (tried.has(e)) continue; tried.add(e);
+        await set({ exposureMode: 'manual', exposureTime: e }); await new Promise((r) => { setTimeout(r, 300); });
+        if (this.track !== track) return;   // another camera was opened meanwhile
+        if (this.brightness() >= 70) { this.exposure = `short: ${+(e / 10).toFixed(1)} ms`; return; }
+      }
+      if (caps.exposureMode.includes('continuous')) await set({ exposureMode: 'continuous' });
+      this.exposure = 'automatic: too dark here for a short one';
+    } catch { this.exposure = 'available, but refused'; }
+  }
+  /** mean brightness of the picture now, 0–255 */
+  brightness() {
+    const c = new OffscreenCanvas(32, 18).getContext('2d', { willReadFrequently: true }); c.drawImage(this.video, 0, 0, 32, 18);
+    const d = c.getImageData(0, 0, 32, 18).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; return s / (d.length / 4);
   }
 
   /** The phone over USB. Its pictures also go to the <video> as a stream, for the preview only. */
@@ -167,8 +193,9 @@ export class Capture {
     this.aw = Math.round(W * k); this.ah = Math.round(H * k);
     this.canvas = new OffscreenCanvas(this.aw, this.ah);
     // the phone's pictures are on the graphics card: shrinking them there takes 0.1 ms (+5 ms to read the
-    // small one back); a canvas in main memory reads the whole 1080p picture back first, 13 ms each
-    this.ctx = this.canvas.getContext('2d', { willReadFrequently: !this.usb });
+    // small one back); a canvas in main memory reads the whole 1080p picture back first, 13 ms each. In a browser
+    // without a graphics card they are in main memory already: 3.3 ms that way, 5.9 the other
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: !this.usb || noCard() });
     this.running = true; this.busy = 0;
     this.usbLoad = { n: 0, work: 0, late: 0, skipped0: this.usb ? this.usb.skipped : 0 };
   }
