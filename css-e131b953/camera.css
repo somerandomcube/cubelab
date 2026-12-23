@@ -62,7 +62,7 @@
 .cam-foot { color: var(--muted); font-size: 12px; margin-top: 18px; }
 
 /* mode tabs + live view */
-.mode-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.mode-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .mode-tabs .tab-btn { cursor: pointer; }
 .live-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .pill { font: 600 12px var(--font); padding: 5px 10px; border-radius: 999px; border: 1px solid var(--panel-border); color: var(--muted); }
@@ -191,3 +191,4 @@
 .rp-steps td { padding: 3px 6px; border-top: 1px solid var(--panel-border); }
 .rp-steps td.num { text-align: right; white-space: nowrap; color: var(--muted); }
 .rp-steps tr.open td { color: var(--muted); font-style: italic; }
+.cam-gpu { margin: 0 0 12px; padding: 9px 13px; border-radius: 9px; font-size: 13px; line-height: 1.5; background: color-mix(in srgb, var(--amber) 12%, transparent); }

@@ -128,6 +128,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 24px 24px 48px; }
 .tab-section.active { display: block; }
 
 .foot { text-align: center; color: var(--faint); font-size: 12px; padding: 20px; }
+main:has(~ .foot) { min-height: calc(100vh - 56px); } /* the footer starts below the screen: what loads late can't push it around */
 .foot a { color: var(--muted); }
 
 /* ---------- primitives ---------- */

@@ -1,6 +1,12 @@
 /* CubeLab — one quiet design system for every page.
    Tokens first; page stylesheets only use these variables. */
 
+/* the fonts are ours to serve (fonts/, SIL Open Font License): no page may wait for another server */
+@font-face { font-family: 'Inter'; font-weight: 400 800; font-display: swap; src: url(../fonts/inter.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Inter'; font-weight: 400 800; font-display: swap; src: url(../fonts/inter-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 400 700; font-display: swap; src: url(../fonts/jetbrains-mono.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 400 700; font-display: swap; src: url(../fonts/jetbrains-mono-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
 :root, :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #0c0d10;
@@ -49,6 +55,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; } /* a class with its own display would show it anyway */
 html, body { margin: 0; padding: 0; }
 html { min-width: 340px; }
 
@@ -121,6 +128,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 24px 24px 48px; }
 .tab-section.active { display: block; }
 
 .foot { text-align: center; color: var(--faint); font-size: 12px; padding: 20px; }
+main:has(~ .foot) { min-height: calc(100vh - 56px); } /* the footer starts below the screen: what loads late can't push it around */
 .foot a { color: var(--muted); }
 
 /* ---------- primitives ---------- */
@@ -314,6 +322,7 @@ input[type='number'] { font-family: var(--mono); width: 84px; }
 .tm-row .a { color: var(--muted); }
 .tm-row button:hover { color: var(--accent2); }
 .tm-row.dnf .t { color: var(--warn); }
+.cam { position: absolute; right: 1px; top: 50%; width: 9px; height: 7px; margin-top: -3.5px; fill: var(--muted); fill-rule: evenodd; } .cs-row .t { position: relative; } .sd-cam { white-space: pre-line; max-height: 9em; overflow: auto; text-align: left; } #sdCamGo { align-self: flex-start; }
 .cm { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); margin-left: 4px; vertical-align: middle; }
 
 .tm-stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 14px 24px 18px; }
