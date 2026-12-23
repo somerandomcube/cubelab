@@ -3,65 +3,76 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CubeLab — BLD Sprint</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='9' width='28' height='14' rx='7' fill='%235b8cff'/%3E%3Ccircle cx='10' cy='16' r='3.5' fill='%230a0d14'/%3E%3Ccircle cx='22' cy='16' r='3.5' fill='%230a0d14'/%3E%3C/svg%3E" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css-068f7661/style.css" />
-  <link rel="stylesheet" href="css-068f7661/bld.css" />
-  <link rel="stylesheet" href="css-068f7661/sprint.css" />
-  <link rel="stylesheet" href="css-068f7661/smart.css" />
+  <!-- head: tools/site/heads.py -->
+  <title>BLD Sprint · CubeLab</title>
+  <meta name="description" content="Daily 3BLD, 4BLD and FTO sessions." />
+  <meta property="og:title" content="BLD Sprint · CubeLab" />
+  <meta property="og:description" content="Daily 3BLD, 4BLD and FTO sessions." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://somerandomcube.github.io/cubelab/sprint.html" />
+  <meta property="og:image" content="https://somerandomcube.github.io/cubelab/icons/card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0c0d10" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
+  <!-- /head -->
+  <link rel="stylesheet" href="css-931ca68f/style.css" />
+  <link rel="stylesheet" href="css-931ca68f/bld.css" />
+  <link rel="stylesheet" href="css-931ca68f/sprint.css" />
+  <link rel="stylesheet" href="css-931ca68f/smart.css" />
   <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
   <!-- preload: tools/preload.py -->
-  <link rel="modulepreload" href="js-039e4a65/nav.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/app.js" />
-  <link rel="modulepreload" href="js-039e4a65/pairs/quick.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/plan.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/data.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/w-pairs.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/w-memo.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/w-exec.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/w-attempts.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/w-solves.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/w-ftoalgs.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/w-misc.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/ui.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/clock.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/cube.js" />
-  <link rel="modulepreload" href="js-039e4a65/pairs/store.js" />
-  <link rel="modulepreload" href="js-039e4a65/pairs/lint.js" />
-  <link rel="modulepreload" href="js-039e4a65/pairs/sync.js" />
-  <link rel="modulepreload" href="js-039e4a65/state.js" />
-  <link rel="modulepreload" href="js-039e4a65/pairs/train.js" />
-  <link rel="modulepreload" href="js-039e4a65/sprint/memo3.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/bldcheck.js" />
-  <link rel="modulepreload" href="js-039e4a65/vendor.js" />
-  <link rel="modulepreload" href="js-039e4a65/scramble.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/cube/cube.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/hub.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/guide.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/recon.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/connect.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/auto.js" />
-  <link rel="modulepreload" href="js-039e4a65/pairs/words.js" />
-  <link rel="modulepreload" href="js-039e4a65/bld/methods.js" />
-  <link rel="modulepreload" href="js-039e4a65/bld/cube.js" />
-  <link rel="modulepreload" href="js-039e4a65/bld/pieces.js" />
-  <link rel="modulepreload" href="js-039e4a65/bld/algbank.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/smart/ble.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/quat.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/solve.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/human.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/recon/steps.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/recon/moves.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/methods.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/recon/cases.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/gyro.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/smart/gan4.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/smart/helper.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/eval/score.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/cubie.js" />
+  <link rel="modulepreload" href="js-af75aaa2/nav.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/app.js" />
+  <link rel="modulepreload" href="js-af75aaa2/pairs/quick.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/plan.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/data.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/w-pairs.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/w-memo.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/w-exec.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/w-attempts.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/w-solves.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/w-ftoalgs.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/w-misc.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/ui.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/clock.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/cube.js" />
+  <link rel="modulepreload" href="js-af75aaa2/pairs/store.js" />
+  <link rel="modulepreload" href="js-af75aaa2/pairs/lint.js" />
+  <link rel="modulepreload" href="js-af75aaa2/pairs/sync.js" />
+  <link rel="modulepreload" href="js-af75aaa2/state.js" />
+  <link rel="modulepreload" href="js-af75aaa2/pairs/train.js" />
+  <link rel="modulepreload" href="js-af75aaa2/sprint/memo3.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/bldcheck.js" />
+  <link rel="modulepreload" href="js-af75aaa2/vendor.js" />
+  <link rel="modulepreload" href="js-af75aaa2/scramble.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/cube/cube.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/hub.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/guide.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/recon.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/connect.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/auto.js" />
+  <link rel="modulepreload" href="js-af75aaa2/pairs/words.js" />
+  <link rel="modulepreload" href="js-af75aaa2/bld/methods.js" />
+  <link rel="modulepreload" href="js-af75aaa2/bld/cube.js" />
+  <link rel="modulepreload" href="js-af75aaa2/bld/pieces.js" />
+  <link rel="modulepreload" href="js-af75aaa2/bld/algbank.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/smart/ble.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/quat.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/solve.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/human.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/recon/steps.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/recon/moves.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/methods.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/recon/cases.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/gyro.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/smart/gan4.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/smart/helper.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/eval/score.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/cubie.js" />
   <!-- /preload -->
 </head>
 <body>
@@ -101,8 +112,8 @@
 
   <footer class="foot">Plan to 2 Jan 2027. Memo checks use your settings from the 3×3 BLD page. Letter-pair progress is shared with the Pair trainer.</footer>
   <div id="toast" class="toast" role="status"></div>
-  <script type="module" src="js-039e4a65/nav.js"></script>
-  <script type="module" src="js-039e4a65/sprint/app.js"></script>
-  <script type="module" src="js-039e4a65/pairs/quick.js"></script>
+  <script type="module" src="js-af75aaa2/nav.js"></script>
+  <script type="module" src="js-af75aaa2/sprint/app.js"></script>
+  <script type="module" src="js-af75aaa2/pairs/quick.js"></script>
 </body>
 </html>

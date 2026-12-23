@@ -174,3 +174,11 @@ render();
 
 // times and alg progress on every device (js/sync), once it's switched on
 try { if (localStorage.getItem('cubelab.times.sync.v1') && ['timer', 'sprint3', 'stats', 'algs', 'match'].includes(document.querySelector('header.topbar')?.dataset.page)) import('./sync/times.js').then((m) => m.start()).catch(() => { /* sync is optional */ }); } catch { /* storage off */ }
+
+// the site stays on this device (sw.js): opens at once, works offline, never waits for a dead connection.
+// Only on the published site: on localhost it would get in the way of editing ('cubelab.sw.test' is for tools/site)
+try {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || localStorage.getItem('cubelab.sw.test'))) addEventListener('load', () => setTimeout(async () => {
+    try { await navigator.serviceWorker.register(new URL('../sw.js', import.meta.url)); const r = await navigator.serviceWorker.ready; setTimeout(() => r.active.postMessage('warm'), 3000); } catch { /* private window, or storage full: the site works without it */ }
+  }, 1000));
+} catch { /* storage off */ }

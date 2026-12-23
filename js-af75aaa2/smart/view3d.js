@@ -29,6 +29,7 @@ for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <
 const frame = (n, u, v, c, s) => [u[0] * s, u[1] * s, u[2] * s, 0, v[0] * s, v[1] * s, v[2] * s, 0, n[0], n[1], n[2], 0, c[0], c[1], c[2], 1];
 const BODY = CUBIES.flatMap((c) => [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map((n) => { const u = n[0] ? [0, 1, 0] : [1, 0, 0]; return { cubie: c, m: frame(n, u, cross(n, u), c.map((v, a) => v + n[a] * 0.49), 0.985) }; }));
 const VIEW0 = { yaw: -32, pitch: 27 };
+const LAG = 220; // ms: a turn the picture is this far behind on is shown done
 
 export class CubeView {
   /** opts.home: orientation shown without a gyro; opts.mask: Uint8Array(54) of stickers to grey out;
@@ -61,7 +62,7 @@ export class CubeView {
   turn(m) {
     const before = this.queue.length ? this.queue[this.queue.length - 1].after : this.anim ? this.anim.after : this.state;
     const dir = m.length > 1 ? -1 : 1;
-    this.queue.push({ before, after: C.apply(before, m[0], dir), f: m[0], dir }); this.dirty = true;
+    this.queue.push({ before, after: C.apply(before, m[0], dir), f: m[0], dir, at: performance.now() }); this.dirty = true;
     if (document.hidden) { this.set(this.queue[this.queue.length - 1].after); }
   }
   /** draw one picture now: `state` held at `q`, with layer `face` part of the way round (`quarters` signed quarter turns) */
@@ -74,14 +75,17 @@ export class CubeView {
     const dt = Math.min(100, now - this.last); this.last = now;
     if (qangle(this.q, this.target) > 0.05) { this.q = qnorm(slerp(this.q, this.target, 1 - Math.exp(-dt / 55))); this.dirty = true; }
     let turn = null;
-    // opposite or repeated turns that are waiting go faster, so the picture never falls behind your hands
-    if (!this.anim && this.queue.length) this.anim = { ...this.queue.shift(), t0: now };
-    if (this.anim) {
-      const p = Math.min(1, (now - this.anim.t0) / (this.turnMs / (1 + this.queue.length)));
+    // Each turn plays from when it came in (or when the one before ended), on the clock, not one per picture: a
+    // busy page that draws few pictures used to fall further behind with every turn, and the cube kept turning after
+    // the solve was over. Turns waiting go faster, and one that came in more than LAG ms ago is shown done at once.
+    for (;;) {
+      if (!this.anim && this.queue.length) { const q = this.queue.shift(); this.anim = { ...q, t0: Math.max(this.end || 0, q.at), dur: this.turnMs / (1 + this.queue.length) }; }
+      if (!this.anim) break;
       this.dirty = true;
-      if (p >= 1) { this.state = this.anim.after; this.anim = null; } else {
-        const d = C.MOVE_DEFS[this.anim.f]; turn = { ...d, m: mat4.fromRot3(qmat(qaxis(d.axis, d.dir * this.anim.dir * 90 * (1 - (1 - p) ** 2)))), state: this.anim.before };
-      }
+      const p = (now - this.anim.t0) / this.anim.dur;
+      if (p >= 1 || now - this.anim.at > LAG) { this.state = this.anim.after; this.end = Math.min(now, this.anim.t0 + this.anim.dur); this.anim = null; continue; }
+      const d = C.MOVE_DEFS[this.anim.f], e = Math.max(0, p); turn = { ...d, m: mat4.fromRot3(qmat(qaxis(d.axis, d.dir * this.anim.dir * 90 * (1 - (1 - e) ** 2)))), state: this.anim.before };
+      break;
     }
     if (this.dirty) { this.dirty = false; this.draw(turn); }
   }

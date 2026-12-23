@@ -4,7 +4,7 @@
 // holding the cube, where awkward turns and rotations cost more, plus the gyro when there is one.
 
 import * as C from '../camera/cube/cube.js';
-import { ORI, REL, turnOri, qangle } from './quat.js';
+import { ORI, REL, turnOri, qangle, qmul, qconj } from './quat.js';
 
 const F = 'URFDLB', OPP = [3, 4, 5, 0, 1, 2];
 const PLAIN = { U: 0, R: 0, F: 0.8, D: 1.1, L: 0.9, B: 2.2 };
@@ -45,6 +45,9 @@ export function humanMoves(turns, { cross = null, start = null, rotCost = 1, sli
   const n = turns.length;
   const code = turns.map((x) => ({ p: F.indexOf(x.m[0]), d: x.m.length > 1 ? 1 : 0 }));
   const gyro = turns.map((x) => (x.q ? ORI.map((o) => Math.min(6, gyroWeight * (qangle(o.q, x.q) / 45) ** 2)) : null));
+  // x.dq: how the cube turned in your hands since the turn before (gyro, body frame), when that is known well:
+  // the price of each rotation (from hold a to hold b) is how far it is from what the gyro saw
+  const turned = turns.map((x) => x.dq && ORI.map((a) => ORI.map((b) => Math.min(6, gyroWeight * (qangle(qmul(qconj(a.q), b.q), x.dq) / 45) ** 2))));
   const lean = ORI.map((o) => (cross === null || o.u2p[3] === cross ? 0 : tilt));
   const cost = Array.from({ length: n + 1 }, () => new Float64Array(24).fill(Infinity)), from = Array.from({ length: n + 1 }, () => new Array(24).fill(null));
   for (let o = 0; o < 24; o++) cost[0][o] = start === null ? (cross === null || ORI[o].u2p[3] === cross ? 0 : 3) + (o ? 0.01 : 0) : o === start ? 0 : 1e6;
@@ -52,8 +55,9 @@ export function humanMoves(turns, { cross = null, start = null, rotCost = 1, sli
     // rotate first (free to stay), then read the next turn
     const base = cost[i], best = new Float64Array(24), via = new Int8Array(24);
     for (let b = 0; b < 24; b++) {
-      best[b] = base[b]; via[b] = b;
-      if (i) for (let a = 0; a < 24; a++) { if (a === b) continue; const c = base[a] + ROTCOST[REL[a][b]] * rotCost; if (c < best[b]) { best[b] = c; via[b] = a; } }
+      const tb = i && turned[i];
+      best[b] = base[b] + (tb ? tb[b][b] : 0); via[b] = b;
+      if (i) for (let a = 0; a < 24; a++) { if (a === b) continue; const c = base[a] + ROTCOST[REL[a][b]] * rotCost + (tb ? tb[a][b] : 0); if (c < best[b]) { best[b] = c; via[b] = a; } }
     }
     const { p, d } = code[i], nx = i + 1 < n && turns[i + 1].t - turns[i].t <= sliceMs ? code[i + 1] : null;
     for (let o = 0; o < 24; o++) {
@@ -79,7 +83,7 @@ export function humanMoves(turns, { cross = null, start = null, rotCost = 1, sli
     if (s.via !== s.o) for (const m of C.parseAlg(ORI[REL[s.via][s.o]].alg)) moves.push({ face: m.face, amount: m.amount, t0: before, t1: t0, n: 0 });
     moves.push({ face: s.r.face, amount: s.r.amount, t0, t1, n: s.j - s.i });
   }
-  return { start: o, moves, end };
+  return { start: o, moves, end, cost: cost[n][end], holds: steps.map((s) => ({ i: s.i, o: s.o, n: s.j - s.i })) };
 }
 
 /** two quarter turns of one layer in one go are a half turn */
@@ -108,4 +112,62 @@ export function reported(alg, ori = 0) {
     }
   }
   return { turns, end: o };
+}
+
+/**
+ * A last-layer step done with an alg you know. The turns the cube reported can be read many ways once slices and
+ * wide turns come in (a Ja done as x R2 F R F' … x' also reads as R2 D R u' B …). If they are exactly one of the
+ * algs (in the hold the step starts in, or that turned about U), with only top-layer turns before or after it
+ * (the AUF), it is written as that alg. names/times: the cube's turns in the step; o: the hold it starts in.
+ * Returns { moves, end } or null.
+ */
+const AXIS = { U: 0, D: 0, R: 1, L: 1, F: 2, B: 2 };
+/** turns → one key per run of turns about one axis: how many turns of each face and where they leave it */
+function runs(names) {
+  const out = []; let cur = null;
+  const close = () => { if (cur) out.push(Object.keys(cur.f).sort().map((f) => `${f}${cur.f[f].n}/${((cur.f[f].q % 4) + 4) % 4}`).join()); };
+  for (const n of names) {
+    const ax = AXIS[n[0]];
+    if (!cur || cur.ax !== ax) { close(); cur = { ax, f: {} }; }
+    const e = (cur.f[n[0]] ||= { n: 0, q: 0 }); e.n++; e.q += n[1] === "'" ? -1 : 1;
+  }
+  close(); return out;
+}
+export function snapAlg(names, times, o, algs) {
+  if (!names.length || !algs.length) return null;
+  const U = reported('U', o).turns[0].m[0], isU = (k) => names[k][0] === U;
+  let lead = 0; while (lead < names.length && isU(lead)) lead++;
+  const quarter = (n) => (n[1] === "'" ? -1 : 1);
+  const turnsOf = (a, b) => { let q = 0; for (let k = a; k < b; k++) q += quarter(names[k]); q = ((q % 4) + 4) % 4; return q === 3 ? -1 : q; };
+  for (const [ry, ya] of [['', 0], ['y', 1], ["y'", -1], ['y2', 2]]) {
+    const oy = ya ? turnOri(o, tok('y', ya === -1 ? -1 : 1)) : o, o2 = ya === 2 ? turnOri(oy, tok('y', 1)) : oy;
+    for (const alg of algs) {
+      let parsed; try { parsed = C.parseAlg(alg); } catch { continue; }
+      // the alg's turns against the cube's, in runs of turns about one axis: within a run the order doesn't matter
+      // (the halves of a slice, U' D or D U') and a half turn can go either way round (U2 done as U' U')
+      while (parsed.length && parsed[0].face === 'U') parsed.shift(); // the AUF is matched on its own
+      while (parsed.length && parsed[parsed.length - 1].face === 'U') parsed.pop();
+      const S = reported(parsed, o2).turns.map((x) => x.m), len = S.length, want = runs(S);
+      for (let i = 0; i <= lead && i + len <= names.length; i++) {
+        const have = runs(names.slice(i, i + len));
+        let ok = len > 0 && have.length === want.length; for (let k = 0; ok && k < want.length; k++) ok = have[k] === want[k];
+        for (let k = i + len; ok && k < names.length; k++) ok = isU(k);
+        if (!ok) continue;
+        const moves = [], at = (k) => times[Math.min(times.length - 1, k)];
+        let prev = i ? at(0) - 90 : at(0) - 90;
+        const auf = (a, b) => { const q = turnsOf(a, b); if (b > a && q) { moves.push({ face: 'U', amount: q, t0: Math.max(prev, at(a) - 90), t1: at(b - 1), n: b - a }); prev = at(b - 1); } else if (b > a) prev = at(b - 1); };
+        auf(0, i);
+        if (ry) moves.push({ face: 'y', amount: ya, t0: prev, t1: Math.max(prev, at(i) - 90), n: 0 });
+        let k = i, oc = o2;
+        for (const m of parsed) {
+          const r = reported([m], oc), n = r.turns.length; oc = r.end;
+          if (!n) { moves.push({ face: m.face, amount: m.amount, t0: prev, t1: Math.max(prev, at(k) - 90), n: 0 }); continue; }
+          moves.push({ face: m.face, amount: m.amount, t0: Math.max(prev, at(k) - 90), t1: at(k + n - 1), n }); prev = at(k + n - 1); k += n;
+        }
+        auf(k, names.length);
+        return { moves, end: oc, alg };
+      }
+    }
+  }
+  return null;
 }

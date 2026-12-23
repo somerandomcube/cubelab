@@ -86,9 +86,10 @@ export class Trainer {
   _again(note) { this.note = note; this.retry = false; this.failed = this.hinted = false; this.saved = null; this._setup(); }
   _guided(g) { this.g = g; if (g.ready && (this.phase === 'setup' || this.phase === 'back')) { this._arm(this.state, this.at ?? performance.now()); return; } this.change(); }
   _arm(state, t) {
-    const list = ranked(this.cs); this.phase = 'look'; this.start = state; this.ways = waysFor(state, list); this.follow = new Follow(this.ways, (s) => waysFor(s, list)); this.turns = []; this.readyAt = t; this.shown = 0; this.wrong = null;
+    const list = ranked(this.cs); this.phase = 'look'; this.start = state; this.ways = waysFor(state, list); this.follow = this._follow(); this.turns = []; this.readyAt = t; this.shown = 0; this.wrong = null;
     this.note = ''; if (this.retry || this.item.kind === 'repeat' || this.item.kind === 'mix') this.timer = setTimeout(() => { if (this.phase === 'look') this.hint(); }, this.times.start); const nx = this.queue[0]; this.guide.prepare(['show', 'repeat'].includes(this.item.kind) || !nx ? this.item.id : nx.id); this.change();
   }
+  _follow() { const list = ranked(this.cs); return new Follow(this.ways, (s) => waysFor(s, list)); }
   // ---------------------------------------------------------------- the cube
   /** a turn as you hold it: m = "R" | "R'", the state after it, when */
   turn(m, state, t) {
@@ -98,7 +99,7 @@ export class Trainer {
     clearTimeout(this.timer); this.turns.push({ m, t }); this.phase = 'run'; const f = this.follow, was = f.way, pre = f.pre; f.move(m, state, this.shown > 0 || this.item.kind === 'show');
     if (this.shown && f.way !== was) { if (f.pre !== pre) this.shown += (f.way.units[0].trig === 0) - (was.units[0].trig === 0); else this._reach(); }
     if (C.isSolved(state)) { this._done(); return; }
-    if (this.turns.length === 4 && same(this.turns)) { this.turns = []; this.phase = 'look'; this.hint(); return; } // the same side four times: "help"
+    if (this.turns.length === 4 && same(this.turns)) { this.turns = []; this.phase = 'look'; this.follow = this._follow(); this.hint(); return; } // the same side four times: "help". The cube is back at the start, so the alg is too
     if (this.item.kind !== 'show' && this.follow.lost && countMoves(this.turns) > Math.max(this.ways[0].moves, this.follow.way.moves) + SPARE) { this._fail('Too many turns.'); return; }
     if (this.item.kind === 'show' && this.follow.cur.off.length > 5) { this._fail(''); return; } // far off: a fresh way back is shorter
     this._wait(); this.change();

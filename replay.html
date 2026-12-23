@@ -3,45 +3,53 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CubeLab — Solve replay</title>
-  <meta name="description" content="A smart-cube solve shared from CubeLab: replayed turn by turn, with its steps and reconstruction." />
-  <meta property="og:title" content="A solve, replayed on CubeLab" />
-  <meta property="og:description" content="Watch the solve turn by turn, with its steps and reconstruction." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1115'/%3E%3Cpath d='M12 9.5v13l11-6.5z' fill='%235b8cff'/%3E%3C/svg%3E" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css-068f7661/style.css" />
-  <link rel="stylesheet" href="css-068f7661/smart.css" />
-  <link rel="stylesheet" href="css-068f7661/report.css" />
-  <link rel="stylesheet" href="css-068f7661/replay.css" />
+  <!-- head: tools/site/heads.py -->
+  <title>A solve, replayed · CubeLab</title>
+  <meta name="description" content="Watch a smart-cube solve turn by turn, with its steps and reconstruction." />
+  <meta property="og:title" content="A solve, replayed · CubeLab" />
+  <meta property="og:description" content="Watch a smart-cube solve turn by turn, with its steps and reconstruction." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://somerandomcube.github.io/cubelab/replay.html" />
+  <meta property="og:image" content="https://somerandomcube.github.io/cubelab/icons/card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0c0d10" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
+  <!-- /head -->
+  <link rel="stylesheet" href="css-931ca68f/style.css" />
+  <link rel="stylesheet" href="css-931ca68f/smart.css" />
+  <link rel="stylesheet" href="css-931ca68f/report.css" />
+  <link rel="stylesheet" href="css-931ca68f/replay.css" />
   <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
   <!-- preload: tools/preload.py -->
-  <link rel="modulepreload" href="js-039e4a65/nav.js" />
-  <link rel="modulepreload" href="js-039e4a65/link/app.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/share.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/report.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/recon.js" />
-  <link rel="modulepreload" href="js-039e4a65/state.js" />
-  <link rel="modulepreload" href="js-039e4a65/lib/lz-string.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/gyro.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/replay.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/steptable.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/study.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/cube/cube.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/recon/steps.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/recon/moves.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/methods.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/recon/cases.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/human.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/quat.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/view3d.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/cubie.js" />
-  <link rel="modulepreload" href="js-039e4a65/algs/data.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/eval/score.js" />
-  <link rel="modulepreload" href="js-039e4a65/camera/synth/gl.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/sets.js" />
-  <link rel="modulepreload" href="js-039e4a65/smart/solve.js" />
+  <link rel="modulepreload" href="js-af75aaa2/nav.js" />
+  <link rel="modulepreload" href="js-af75aaa2/link/app.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/share.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/report.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/recon.js" />
+  <link rel="modulepreload" href="js-af75aaa2/state.js" />
+  <link rel="modulepreload" href="js-af75aaa2/lib/lz-string.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/gyro.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/replay.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/steptable.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/study.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/cube/cube.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/recon/steps.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/recon/moves.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/methods.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/recon/cases.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/human.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/quat.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/view3d.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/cubie.js" />
+  <link rel="modulepreload" href="js-af75aaa2/algs/data.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/eval/score.js" />
+  <link rel="modulepreload" href="js-af75aaa2/camera/synth/gl.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/sets.js" />
+  <link rel="modulepreload" href="js-af75aaa2/smart/solve.js" />
   <!-- /preload -->
 </head>
 <body>
@@ -64,7 +72,7 @@
     <p class="rl-wait muted" id="wait">Loading the solve…</p>
     <p class="rl-foot">Shared from <a href="index.html">CubeLab</a>. The whole solve is in the link: nothing about it is kept on a server.</p>
   </main>
-  <script type="module" src="js-039e4a65/nav.js"></script>
-  <script type="module" src="js-039e4a65/link/app.js"></script>
+  <script type="module" src="js-af75aaa2/nav.js"></script>
+  <script type="module" src="js-af75aaa2/link/app.js"></script>
 </body>
 </html>

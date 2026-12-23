@@ -9,7 +9,7 @@
 
 import * as C from '../camera/cube/cube.js';
 import { CubeView } from './view3d.js';
-import { ORI, slerp, qaxis, qmul, qangle } from './quat.js';
+import { ORI, slerp, qaxis, qmul, qangle, qnorm } from './quat.js';
 import { gyroAt } from './gyro.js';
 import { analysisOf, turnsOf, gyroOf, scrambledState } from './recon.js';
 import { shortLabel } from './steptable.js';
@@ -52,7 +52,7 @@ async function clipOf(solve, { blind = false, fast = false } = {}) {
   }
   const holds = gyro.length ? null : holdTrack(turns);
   Object.assign(c, { turns, gyro, a, states, segs, end: Math.max(c.ms, turns.length ? turns[turns.length - 1].t : 0) });
-  c.qAt = (T) => (gyro.length ? gyroAt(gyro, T) : holds.length ? gyroAt(holds, T) : ORI[0].q);
+  c.qAt = (T) => (gyro.length ? smoothAt(gyro, T) : holds.length ? gyroAt(holds, T) : ORI[0].q);
   c.q0 = c.qAt(-LEAD);
   // the rows under the cube: each step with its moves, or the cube's own turns if the solve couldn't be read
   const rows = [];
@@ -72,7 +72,38 @@ async function clipOf(solve, { blind = false, fast = false } = {}) {
     c.stm = toks.length; c.method = '';
   }
   c.rows = rows; c.steps = rows.filter((r) => r.label !== 'Inspection');
+  // with a reconstruction, the reconstruction is what plays: in your own hold, from one steady view, slices, wide
+  // turns and rotations turning as what they are. (The gyro can't follow a slice or a wide turn: they spin it faster
+  // than it measures, and it came out of an M2 tens of degrees off, so the cube on screen lurched about.)
+  if (a && a.steps.length) {
+    const moves = a.steps.flatMap((s) => s.list), st = [C.applyAlg(start, a.hold || '')], sg = []; let prev = -Infinity;
+    moves.forEach((m, k) => {
+      const t1 = m.t1, t0 = m.n ? Math.min(t1, Math.max(prev, m.t0)) : Math.min(t1, Math.max(prev, m.t0, t1 - 220));
+      sg.push({ i: k, n: Math.abs(m.amount), face: m.face, dir: Math.sign(m.amount), t0, t1 }); prev = t1;
+      st.push(C.apply(st[k], m.face, m.amount));
+    });
+    Object.assign(c, { states: st, segs: sg, played: true, start, hold: C.parseAlg(a.hold || '') });
+    c.qAt = () => ORI[0].q;
+  }
   return c;
+}
+/** inspection with a reconstruction: the cube turned from how it was scrambled to how you held it, p from 0 to 1 */
+function holdAt(c, p) {
+  const h = c.hold, n = h.length; if (!n || p >= 1) return { state: c.states[0] };
+  const k = Math.min(n - 1, Math.floor(p * n)); let s = c.start; for (let j = 0; j < k; j++) s = C.apply(s, h[j].face, h[j].amount);
+  return { state: s, face: h[k].face, quarters: h[k].amount * ease(p * n - k) };
+}
+// the hand as it moved, without the sensor's shake: the readings around each moment averaged (±90 ms, more weight
+// near it). Real tilts and regrips stay; the jitter that made the whole cube tremble (and cost the video its
+// sharpness: every picture differed from the last everywhere) goes.
+const SMOOTH = [[-90, 1], [-60, 2], [-30, 3], [0, 4], [30, 3], [60, 2], [90, 1]];
+function smoothAt(track, T) {
+  const c = gyroAt(track, T), s = [0, 0, 0, 0];
+  for (const [dt, w] of SMOOTH) {
+    const q = dt ? gyroAt(track, T + dt) : c, k = q[0] * c[0] + q[1] * c[1] + q[2] * c[2] + q[3] * c[3] < 0 ? -w : w;
+    for (let i = 0; i < 4; i++) s[i] += k * q[i];
+  }
+  return qnorm(s);
 }
 /** a solve from before the gyro was kept: whole quarter turns from one hold to the next, between two turns */
 function holdTrack(turns) {
@@ -90,7 +121,7 @@ function holdTrack(turns) {
 function cubeAt(c, T) {
   const s = c.segs; let lo = 0, hi = s.length;
   while (lo < hi) { const m = (lo + hi) >> 1; if (s[m].t1 <= T) lo = m + 1; else hi = m; }
-  if (lo === s.length) return { state: c.states[c.turns.length] };
+  if (lo === s.length) return { state: c.states[c.states.length - 1] };
   const g = s[lo];
   if (T < g.t0 || g.t1 <= g.t0) return { state: c.states[g.i] };
   return { state: c.states[g.i], face: g.face, quarters: g.dir * g.n * ease((T - g.t0) / (g.t1 - g.t0)) };
@@ -110,7 +141,7 @@ function groupFacts(solves, mean) {
 /**
  * @param spec { solves: [solve], event: '333', mean: false } – one solve makes a single, more make an average
  *             (trimmed from 5 solves on, unless mean), played one after the other
- * @returns { W, H, ms, canvas, title, name, draw(ms), destroy() }
+ * @returns { W, H, ms, canvas, title, caption, name, draw(ms), destroy() }
  */
 export async function film(spec, format = 'square') {
   const F = FORMATS[format] || FORMATS.square, W = F.w, H = F.h, solves = spec.solves, ev = eventById(spec.event || '333'), blind = /bf$/.test(ev.id);
@@ -146,7 +177,9 @@ export async function film(spec, format = 'square') {
   }
   const s0 = solves[0], title = many ? `${ev.name} ${g.label.toLowerCase()}: ${g.text}` : `${ev.name} ${blind ? 'solve' : 'single'}: ${timeOf(s0)}`;
   const name = `cubelab-${many ? g.short : ev.id}-${g.text.replace(':', 'm')}-${when.toISOString().slice(0, 10)}`;
-  return { W, H, ms, canvas, title, name, scenes, clips, draw, destroy() { view.destroy(); }, at: (i, T) => cubeAt(clips[i], T) };
+  // the words that go with the file when it is shared: "My 11.89 3×3 single, reconstructed with CubeLab"
+  const caption = `My ${many ? g.text : timeOf(s0)} ${ev.name} ${many ? g.label.toLowerCase() : blind ? 'solve' : 'single'}, reconstructed with CubeLab`;
+  return { W, H, ms, canvas, title, caption, name, cubeBox: L.cube, scenes, clips, draw, destroy() { view.destroy(); }, at: (i, T) => cubeAt(clips[i], T) };
 }
 
 async function fontsReady() {
@@ -188,10 +221,10 @@ function background({ ctx, W, H, L }, sc) {
 }
 function header(D, left) {
   const { ctx, W, L } = D, u = L.u, y = L.headH / 2;
-  ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; font(ctx, 600, 24 * u); spaced(ctx, 2.5 * u); ctx.fillStyle = INK.muted; ctx.fillText(left, L.pad, y); spaced(ctx, 0);
-  ctx.textAlign = 'right'; font(ctx, 800, 27 * u); ctx.fillStyle = INK.text; const bw = ctx.measureText('CubeLab').width; ctx.fillText('CubeLab', W - L.pad, y);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'right'; font(ctx, 800, 27 * u); ctx.fillStyle = INK.text; const bw = ctx.measureText('CubeLab').width; ctx.fillText('CubeLab', W - L.pad, y);
   ctx.fillStyle = INK.accent; rrect(ctx, W - L.pad - bw - 30 * u, y - 10 * u, 20 * u, 20 * u, 5 * u); ctx.fill();
-  font(ctx, 500, 23 * u); ctx.fillStyle = INK.faint; ctx.fillText(D.date, W - L.pad - bw - 48 * u, y);
+  font(ctx, 500, 23 * u); ctx.fillStyle = INK.faint; const dw = ctx.measureText(D.date).width; ctx.fillText(D.date, W - L.pad - bw - 48 * u, y);
+  ctx.textAlign = 'left'; font(ctx, 600, 24 * u); spaced(ctx, 2.5 * u); ctx.fillStyle = INK.muted; ctx.fillText(ellipsis(ctx, left, W - 2 * L.pad - bw - dw - 90 * u), L.pad, y); spaced(ctx, 0);
   ctx.fillStyle = INK.line; ctx.fillRect(0, L.headH - u, W, Math.max(1, u));
 }
 function cubePic(D, x, y, s, state, q, face = null, quarters = 0) {
@@ -266,7 +299,7 @@ function strip(D, cur, curDone) {
 /** a solve: scrambling, inspection, the solve itself, the time */
 function main(D, sc, l) {
   const { ctx, L, many, clips } = D, u = L.u, c = sc.c, I = L.info;
-  header(D, many ? `${D.head} · SOLVE ${sc.i + 1}/${clips.length}` : D.head);
+  header(D, `${many ? `${D.ev.name} · ${D.g.short} · SOLVE ${sc.i + 1}/${clips.length}` : D.head}${c.method ? ` · ${c.method}` : ''}`.toUpperCase());
   strip(D, sc.i, sc.kind === 'done');
   const T = sc.kind === 'solve' ? l - LEAD : sc.kind === 'done' ? c.end : -LEAD;
   // the cube
@@ -276,7 +309,7 @@ function main(D, sc, l) {
     if (!c.scrMoves) pic = { state: c.states[0], q: ORI[0].q };
     else if (k < 0) pic = { state: c.scrStates[c.scrStates.length - 1], q: ORI[0].q };
     else { const x = c.scrTimes[k], m = c.scrMoves[k]; pic = { state: c.scrStates[k], q: ORI[0].q, face: l >= x.t0 ? m.face : null, quarters: m.amount * ease((l - x.t0) / (x.t1 - x.t0)) }; }
-  } else if (sc.kind === 'inspect') pic = { state: c.states[0], q: slerp(ORI[0].q, c.q0, ease(l / (sc.dur * 0.85))) };
+  } else if (sc.kind === 'inspect') pic = c.played ? { ...holdAt(c, clamp(l / (sc.dur * 0.85), 0, 1)), q: ORI[0].q } : { state: c.states[0], q: slerp(ORI[0].q, c.q0, ease(l / (sc.dur * 0.85))) };
   else { const at = cubeAt(c, T); pic = { ...at, q: c.qAt(T) }; }
   cubePic(D, L.cube.x, L.cube.y, L.cube.s, pic.state, pic.q, pic.face, pic.quarters);
   // the clock and what's happening
@@ -391,30 +424,38 @@ function progress(D, c, T) {
 
 // ---------------------------------------------------------------- making the file
 const yieldNow = () => new Promise((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });
-const bitrate = (W, H, fps) => Math.round(W * H * fps * 0.02);
-/** an H.264 setting this browser can encode at this size, or null */
-async function avcConfig(W, H, fps) {
+const bitrate = (W, H, fps, bpp = 0.04) => Math.round(W * H * fps * bpp);
+/** H.264's quantizer for every picture (lower = sharper, bigger): 24 kept every picture of a shaky-handed solve sharp
+ *  (34 dB or better in the cube, 7.5 MB for a 23 s single); a steady 1.4 Mbps smeared the cube whenever it moved */
+const QP = 24;
+/** an H.264 setting this browser can encode at this size, or null; `tune` { modes, hws, bpp, qp } is for trying others.
+ *  The same quality for every picture first (the encoder spends what a moving cube needs), else a bitrate: 0.12 bits a
+ *  pixel at 60 fps (0.16 at 30) is what Chromium's software encoder needs to be as sharp (Opera GX 122 has no hardware
+ *  H.264 and no quantizer: at 0.04 it made the grainy videos, 29 dB at worst) */
+async function avcConfig(W, H, fps, tune = {}) {
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
-  // a steady bitrate keeps the file small (a free-running one came out nearly twice as big, looking no better)
-  for (const mode of ['constant', 'variable']) for (const codec of ['avc1.64002A', 'avc1.4D402A', 'avc1.42E02A', 'avc1.640033', 'avc1.42E033']) {
-    for (const hw of ['no-preference', 'prefer-software']) {
-      const cfg = { codec, width: W, height: H, bitrate: bitrate(W, H, fps), bitrateMode: mode, framerate: fps, avc: { format: 'avc' }, latencyMode: 'quality', hardwareAcceleration: hw };
+  for (const mode of tune.modes || ['quantizer', 'variable', 'constant']) for (const codec of ['avc1.64002A', 'avc1.4D402A', 'avc1.42E02A', 'avc1.640033', 'avc1.42E033']) {
+    for (const hw of tune.hws || ['no-preference', 'prefer-software']) {
+      const cfg = { codec, width: W, height: H, bitrate: bitrate(W, H, fps, tune.bpp ?? (fps > 40 ? 0.12 : 0.16)), bitrateMode: mode, framerate: fps, avc: { format: 'avc' }, latencyMode: 'quality', hardwareAcceleration: hw };
+      if (mode === 'quantizer') delete cfg.bitrate;
       try { const s = await VideoEncoder.isConfigSupported(cfg); if (s.supported) return s.config || cfg; } catch { /* next */ }
     }
   }
   return null;
 }
+/** 60 pictures a second, 30 for a video over 40 s (averages): half the size, and smooth enough */
+export const fpsFor = (ms) => (ms > 40000 ? 30 : 60);
 /** the type MediaRecorder will make here, MP4 first */
 export const recorderType = () => (typeof MediaRecorder === 'undefined' ? null : ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || null);
 /** how this browser will make the video: 'mp4' quickly, 'live' in real time, or null (can't) */
 export async function howFor(format = 'square', fps = 60) { const F = FORMATS[format] || FORMATS.square; return (await avcConfig(F.w, F.h, fps)) ? 'mp4' : recorderType() && HTMLCanvasElement.prototype.captureStream ? 'live' : null; }
 
 /**
- * @returns { blob, type, ext, how: 'mp4' | 'live', frames }
+ * @returns { blob, type, ext, how: 'mp4' | 'live', frames, fps } – fps 60, or 30 past 40 s unless given
  * onProgress(0…1) while it works; signal (AbortSignal) stops it
  */
-export async function encode(f, { fps = 60, onProgress = () => {}, signal = null, live = false } = {}) {
-  const cfg = live ? null : await avcConfig(f.W, f.H, fps);
+export async function encode(f, { fps = 0, onProgress = () => {}, signal = null, live = false, tune = {} } = {}) {
+  fps = fps || fpsFor(f.ms); const cfg = live ? null : await avcConfig(f.W, f.H, fps, tune);
   if (!cfg) return recordLive(f, { fps: Math.min(fps, 30), onProgress, signal });
   const n = Math.ceil((f.ms * fps) / 1000), out = []; let desc = null, fail = null;
   const enc = new VideoEncoder({
@@ -428,7 +469,7 @@ export async function encode(f, { fps = 60, onProgress = () => {}, signal = null
       if (signal && signal.aborted) throw new DOMException('Stopped', 'AbortError'); if (fail) throw fail;
       f.draw((i * 1000) / fps);
       const frame = new VideoFrame(f.canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
-      enc.encode(frame, { keyFrame: i % (fps * 4) === 0 }); frame.close();
+      enc.encode(frame, { keyFrame: i % (fps * 4) === 0, ...(cfg.bitrateMode === 'quantizer' ? { avc: { quantizer: tune.qp ?? QP } } : {}) }); frame.close();
       while (enc.encodeQueueSize > 6 && !fail) await room();
       if (i % 12 === 0) { onProgress(i / n); await yieldNow(); }
     }
@@ -436,13 +477,14 @@ export async function encode(f, { fps = 60, onProgress = () => {}, signal = null
   } finally { if (enc.state !== 'closed') enc.close(); }
   if (!desc) throw new Error('The encoder gave no H.264 settings');
   onProgress(1);
-  return { blob: muxMp4({ width: f.W, height: f.H, chunks: out, description: desc, end: Math.round((n * 1e6) / fps) }), type: 'video/mp4', ext: 'mp4', how: 'mp4', frames: n };
+  return { blob: muxMp4({ width: f.W, height: f.H, chunks: out, description: desc, end: Math.round((n * 1e6) / fps) }), type: 'video/mp4', ext: 'mp4', how: 'mp4', frames: n, fps, cfg, ...(tune.keep ? { chunks: out, desc } : {}) };
 }
 
-/** real time: draw each picture when its moment comes while MediaRecorder films the canvas */
+/** real time: draw each picture when its moment comes while MediaRecorder films the canvas (a real-time encoder
+ *  needs far more bits for the same picture, hence 0.1 bit a pixel) */
 async function recordLive(f, { fps, onProgress, signal }) {
   const type = recorderType(); if (!type || !f.canvas.captureStream) throw new Error('This browser can’t make videos');
-  const stream = f.canvas.captureStream(fps), rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: bitrate(f.W, f.H, fps) }), parts = [];
+  const stream = f.canvas.captureStream(fps), rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: bitrate(f.W, f.H, fps, 0.1) }), parts = [];
   rec.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
   const stopped = new Promise((r) => { rec.onstop = r; });
   // a worker's clock keeps going when the tab is in the background (the page's own timers slow to once a second)

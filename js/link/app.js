@@ -13,7 +13,7 @@ let report = null, shown = null, run = 0;
 
 function fail(text) {
   $('#solve').hidden = true; $('#wait').hidden = true; $('#bad').hidden = false; $('#why').textContent = text;
-  document.title = 'CubeLab — Solve replay';
+  document.title = 'Solve replay · CubeLab';
 }
 
 async function show() {
@@ -28,7 +28,7 @@ async function show() {
   const when = solve.ts ? new Date(solve.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const sub = (extra = []) => { $('#what').textContent = [`${ev.name} ${kind}`, solve.pen === 'dnf' ? `DNF (${fmtClock(solve.ms)})` : solve.pen === 2 ? `${fmtClock(solve.ms)} + 2` : '', ...extra, when].filter(Boolean).join(' · '); };
   sub(); $('#scr').textContent = solve.scr || '(none)';
-  document.title = `CubeLab — ${ev.name} ${kind}: ${time}`;
+  document.title = `${ev.name} ${kind}: ${time} · CubeLab`;
   $('#bad').hidden = true; $('#wait').hidden = true; $('#solve').hidden = false;
   try {
     let lead = '';

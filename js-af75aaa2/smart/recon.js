@@ -6,9 +6,9 @@ import { detectSteps, crossSolved } from '../camera/recon/steps.js';
 import { stepStats } from '../camera/recon/moves.js';
 import { findRoux, findZZ, cmllAt } from './methods.js';
 import { toLLFrame, loadCaseTables, llKeys, homeColours } from '../camera/recon/cases.js';
-import { humanMoves, joinHalves, writeHuman, reported } from './human.js';
-import { ORI, nearestOri } from './quat.js';
-import { packGyro, unpackGyro } from './gyro.js';
+import { humanMoves, joinHalves, writeHuman, reported, snapAlg } from './human.js';
+import { ORI, nearestOri, qmul, qconj, qangle } from './quat.js';
+import { packGyro, unpackGyro, gyroAt } from './gyro.js';
 
 // "R120u95…": letter (lower case = anticlockwise) + ms since the previous turn
 export const packTurns = (turns) => { let p = 0; return turns.map((x) => { const t = Math.max(p, Math.round(x.t)), d = t - p; p = t; return (x.m.length > 1 ? x.m[0].toLowerCase() : x.m[0]) + d; }).join(''); };
@@ -49,11 +49,11 @@ function findCross(state, turns) {
  * @returns { method: 'cfop' | 'roux' | 'zz' | null, steps: [{ label, kind, pair?, moves, time, recog, exec, n, tps, from, to, before }], … }
  *   from/to count the cube's own quarter turns; before = the cube as that step starts, last layer on U, centres home
  */
-export async function analyseSolve({ scramble, state = null, turns, ms }) {
+export async function analyseSolve({ scramble, state = null, turns, ms, gyro = [] }) {
   const start = state || scrambledState(scramble), path = [start];
   for (const x of turns) path.push(C.apply(path[path.length - 1], x.m[0], x.m.length > 1 ? -1 : 1));
-  const roux = findRoux(path), cross = roux ? roux.down : findCross(start, turns);
-  const h = humanMoves(turns, roux ? { cross, lean: 0 } : { cross });
+  const roux = findRoux(path), cross = roux ? roux.down : findCross(start, turns), opts = roux ? { cross, lean: 0 } : { cross };
+  const h = gyro.length > 3 && turns.length ? squaredRead(turns, gyro, opts) : humanMoves(turns, opts);
   const held = C.applyAlg(start, ORI[h.start].alg);
   const tables = await loadCaseTables();
   // your moves ↔ the cube's turns: how many turns were done after move i
@@ -66,10 +66,11 @@ export async function analyseSolve({ scramble, state = null, turns, ms }) {
       if (zz) { method = 'zz'; raw[ci].label = raw[ci].label.replace(/^x*cross/, (w) => (count[raw[ci].to] - zz.line < 5 ? w.replace('cross', 'EOCross') : 'EOLine, then the cross')); }
     }
   }
+  if (!roux) await snapSteps(raw, h, turns);
   const steps = raw.filter((s) => s.kind !== 'auf' || s.moves.length).map((s) => {
     const list = joinHalves(s.moves), n = list.filter((m) => !C.isRotation(m.face)).length, exec = Math.round(s.stats.time - s.stats.recog), from = count[s.from], to = count[s.to];
     const pair = s.kind === 'f2l' ? /^F2L ([\d+]+)/.exec(s.label) : null;
-    return { label: s.label, kind: s.kind || null, ...(pair ? { pair: pair[1] } : {}), ...(s.name ? { name: s.name } : {}), moves: writeHuman(list), n, time: Math.round(s.stats.time), recog: Math.round(s.stats.recog), exec, tps: exec > 0 ? n / (exec / 1000) : 0, list, from, to, before: roux ? path[from] : cross === null ? null : homeColours(toLLFrame(path[from], cross)) };
+    return { label: s.label, kind: s.kind || null, ...(pair ? { pair: pair[1] } : {}), ...(s.name ? { name: s.name } : {}), ...(s.alg ? { alg: s.alg } : {}), moves: writeHuman(list), n, time: Math.round(s.stats.time), recog: Math.round(s.stats.recog), exec, tps: exec > 0 ? n / (exec / 1000) : 0, list, from, to, before: roux ? path[from] : cross === null ? null : homeColours(toLLFrame(path[from], cross)) };
   });
   const stm = steps.reduce((a, s) => a + s.n, 0);
   const total = ms ?? (turns.length ? turns[turns.length - 1].t : 0);
@@ -80,6 +81,44 @@ export async function analyseSolve({ scramble, state = null, turns, ms }) {
     end: roux || cross === null ? path[path.length - 1] : homeColours(toLLFrame(path[path.length - 1], cross)),
     alg: [hold && `${hold} // inspection`, ...steps.filter((s) => s.moves).map((s) => `${s.moves} // ${s.label}`)].filter(Boolean).join('\n'),
   };
+}
+// ---------------------------------------------------------------- last-layer steps written as the algs you know
+let LL = null;
+/** the alg lists (OLL, PLL, ZBLL) and the algs you added yourself on the Algs page, yours first */
+function llAlgs() {
+  return (LL ||= (async () => {
+    const base = new URL('../camera/data/algs/', import.meta.url).href, get = async (n) => { try { return (await (await fetch(base + n + '.json')).json()).cases; } catch { return {}; } };
+    const [oll, pll, zbll] = await Promise.all(['OLL', 'PLL', 'ZBLL'].map(get)), list = (cs) => Object.values(cs).flatMap((c) => Object.keys(c.algs || {}));
+    let own = []; try { own = Object.values(JSON.parse(localStorage.getItem('cubelab.algs.v1') || '{}').cases || {}).flatMap((c) => (c.own || []).map((x) => x.alg)); } catch { /* no storage here */ }
+    return { oll: [...own, ...list(oll)], pll: [...own, ...list(pll)], zbll: [...own, ...list(zbll)] };
+  })());
+}
+async function snapSteps(raw, h, turns) {
+  const want = raw.filter((s) => s.kind === 'oll' || s.kind === 'pll' || s.kind === 'zbll'); if (!want.length) return;
+  const algs = await llAlgs(), count = [0]; for (const m of h.moves) count.push(count[count.length - 1] + m.n);
+  const oriAt = (i) => reported(h.moves.slice(0, i), h.start).end;
+  for (const s of want) {
+    const a = count[s.from], b = count[s.to], o = oriAt(s.from), end = oriAt(s.to), x = turns.slice(a, b);
+    const got = snapAlg(x.map((t) => t.m), x.map((t) => t.t), o, algs[s.kind]); if (!got) continue;
+    // the hold it ends in must be the one the next steps were read in (or differ only by turning about U, when only the AUF is left)
+    const rest = raw.slice(raw.indexOf(s) + 1);
+    if (got.end !== end && !(rest.every((r) => r.kind === 'auf') && ORI[got.end].u2p[0] === ORI[end].u2p[0])) continue;
+    s.moves = got.moves; s.alg = got.alg;
+  }
+}
+
+/**
+ * With the gyro track. The cube's gyro is good at slow movement (turning the cube over in your hands between
+ * turns) and bad at fast: a wide turn or a slice spins it 90 degrees in about 50 ms, and it comes out of that
+ * tens of degrees off, for the rest of the solve. So it isn't asked how the cube is held, only whether it
+ * turned in your hands between two calm turns, and by how much. Slices and wide turns are read from the turns.
+ */
+export function squaredRead(turns, gyro, opts, { still = 30, win = 160, weight = 2.5 } = {}) {
+  // just before each turn (a turn takes about 70 ms), and whether the cube was swinging round then
+  const at = turns.map((x, i) => gyroAt(gyro, Math.max(i ? turns[i - 1].t + 10 : -Infinity, x.t - 70)));
+  const calm = turns.map((x) => qangle(gyroAt(gyro, x.t - win), gyroAt(gyro, x.t + win)) < still);
+  const read = turns.map((x, i) => { const { q, ...y } = x; return i && calm[i] && calm[i - 1] ? { ...y, dq: qmul(qconj(at[i - 1]), at[i]) } : y; });
+  return { ...humanMoves(read, { ...opts, gyroWeight: weight }), at, calm };
 }
 function rouxSteps(moves, count, r, path, tables) {
   const at = (k) => { let i = 0; while (i < count.length - 1 && count[i] < k) i++; return i; }, out = []; let prev = 0, end = 0;
@@ -109,7 +148,7 @@ const cache = new Map();
 export function analysisOf(solve) {
   if (!solve || !solve.bt) return Promise.resolve(null);
   const key = solve.id + '|' + solve.bt.m.length;
-  if (!cache.has(key)) cache.set(key, analyseSolve({ scramble: solve.scr, turns: turnsOf(solve), ms: solve.ms }).catch((e) => { console.warn(e); return null; }));
+  if (!cache.has(key)) cache.set(key, analyseSolve({ scramble: solve.scr, turns: turnsOf(solve), ms: solve.ms, gyro: gyroOf(solve) }).catch((e) => { console.warn(e); return null; }));
   return cache.get(key);
 }
 export const turnsOf = (solve) => unpackHold(solve.bt.h, unpackTurns(solve.bt.m));

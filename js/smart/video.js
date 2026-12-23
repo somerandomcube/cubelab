@@ -72,7 +72,26 @@ async function clipOf(solve, { blind = false, fast = false } = {}) {
     c.stm = toks.length; c.method = '';
   }
   c.rows = rows; c.steps = rows.filter((r) => r.label !== 'Inspection');
+  // with a reconstruction, the reconstruction is what plays: in your own hold, from one steady view, slices, wide
+  // turns and rotations turning as what they are. (The gyro can't follow a slice or a wide turn: they spin it faster
+  // than it measures, and it came out of an M2 tens of degrees off, so the cube on screen lurched about.)
+  if (a && a.steps.length) {
+    const moves = a.steps.flatMap((s) => s.list), st = [C.applyAlg(start, a.hold || '')], sg = []; let prev = -Infinity;
+    moves.forEach((m, k) => {
+      const t1 = m.t1, t0 = m.n ? Math.min(t1, Math.max(prev, m.t0)) : Math.min(t1, Math.max(prev, m.t0, t1 - 220));
+      sg.push({ i: k, n: Math.abs(m.amount), face: m.face, dir: Math.sign(m.amount), t0, t1 }); prev = t1;
+      st.push(C.apply(st[k], m.face, m.amount));
+    });
+    Object.assign(c, { states: st, segs: sg, played: true, start, hold: C.parseAlg(a.hold || '') });
+    c.qAt = () => ORI[0].q;
+  }
   return c;
+}
+/** inspection with a reconstruction: the cube turned from how it was scrambled to how you held it, p from 0 to 1 */
+function holdAt(c, p) {
+  const h = c.hold, n = h.length; if (!n || p >= 1) return { state: c.states[0] };
+  const k = Math.min(n - 1, Math.floor(p * n)); let s = c.start; for (let j = 0; j < k; j++) s = C.apply(s, h[j].face, h[j].amount);
+  return { state: s, face: h[k].face, quarters: h[k].amount * ease(p * n - k) };
 }
 // the hand as it moved, without the sensor's shake: the readings around each moment averaged (±90 ms, more weight
 // near it). Real tilts and regrips stay; the jitter that made the whole cube tremble (and cost the video its
@@ -102,7 +121,7 @@ function holdTrack(turns) {
 function cubeAt(c, T) {
   const s = c.segs; let lo = 0, hi = s.length;
   while (lo < hi) { const m = (lo + hi) >> 1; if (s[m].t1 <= T) lo = m + 1; else hi = m; }
-  if (lo === s.length) return { state: c.states[c.turns.length] };
+  if (lo === s.length) return { state: c.states[c.states.length - 1] };
   const g = s[lo];
   if (T < g.t0 || g.t1 <= g.t0) return { state: c.states[g.i] };
   return { state: c.states[g.i], face: g.face, quarters: g.dir * g.n * ease((T - g.t0) / (g.t1 - g.t0)) };
@@ -290,7 +309,7 @@ function main(D, sc, l) {
     if (!c.scrMoves) pic = { state: c.states[0], q: ORI[0].q };
     else if (k < 0) pic = { state: c.scrStates[c.scrStates.length - 1], q: ORI[0].q };
     else { const x = c.scrTimes[k], m = c.scrMoves[k]; pic = { state: c.scrStates[k], q: ORI[0].q, face: l >= x.t0 ? m.face : null, quarters: m.amount * ease((l - x.t0) / (x.t1 - x.t0)) }; }
-  } else if (sc.kind === 'inspect') pic = { state: c.states[0], q: slerp(ORI[0].q, c.q0, ease(l / (sc.dur * 0.85))) };
+  } else if (sc.kind === 'inspect') pic = c.played ? { ...holdAt(c, clamp(l / (sc.dur * 0.85), 0, 1)), q: ORI[0].q } : { state: c.states[0], q: slerp(ORI[0].q, c.q0, ease(l / (sc.dur * 0.85))) };
   else { const at = cubeAt(c, T); pic = { ...at, q: c.qAt(T) }; }
   cubePic(D, L.cube.x, L.cube.y, L.cube.s, pic.state, pic.q, pic.face, pic.quarters);
   // the clock and what's happening
@@ -410,12 +429,14 @@ const bitrate = (W, H, fps, bpp = 0.04) => Math.round(W * H * fps * bpp);
  *  (34 dB or better in the cube, 7.5 MB for a 23 s single); a steady 1.4 Mbps smeared the cube whenever it moved */
 const QP = 24;
 /** an H.264 setting this browser can encode at this size, or null; `tune` { modes, hws, bpp, qp } is for trying others.
- *  The same quality for every picture first (the encoder spends what a moving cube needs), else a bitrate */
+ *  The same quality for every picture first (the encoder spends what a moving cube needs), else a bitrate: 0.12 bits a
+ *  pixel at 60 fps (0.16 at 30) is what Chromium's software encoder needs to be as sharp (Opera GX 122 has no hardware
+ *  H.264 and no quantizer: at 0.04 it made the grainy videos, 29 dB at worst) */
 async function avcConfig(W, H, fps, tune = {}) {
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
   for (const mode of tune.modes || ['quantizer', 'variable', 'constant']) for (const codec of ['avc1.64002A', 'avc1.4D402A', 'avc1.42E02A', 'avc1.640033', 'avc1.42E033']) {
     for (const hw of tune.hws || ['no-preference', 'prefer-software']) {
-      const cfg = { codec, width: W, height: H, bitrate: bitrate(W, H, fps, tune.bpp), bitrateMode: mode, framerate: fps, avc: { format: 'avc' }, latencyMode: 'quality', hardwareAcceleration: hw };
+      const cfg = { codec, width: W, height: H, bitrate: bitrate(W, H, fps, tune.bpp ?? (fps > 40 ? 0.12 : 0.16)), bitrateMode: mode, framerate: fps, avc: { format: 'avc' }, latencyMode: 'quality', hardwareAcceleration: hw };
       if (mode === 'quantizer') delete cfg.bitrate;
       try { const s = await VideoEncoder.isConfigSupported(cfg); if (s.supported) return s.config || cfg; } catch { /* next */ }
     }
