@@ -116,7 +116,7 @@ export function initSmart(st) {
 
   async function start() {
     const cal = loadCalibration();
-    if (!cal) { say('Run Setup first, in this browser and with this cube: the recordings use its colours and camera position.'); return; }
+    if (!cal) { say('Press Start on the Live tab once, in this browser and with this cube: the recordings use its colours and the camera’s place.'); return; }
     if (!recordingSupported()) { say('This browser can’t record clips.'); return; }
     if (!readLabels().cube || !readLabels().camera) { say('Fill in Cube and Camera above first: the tests for “any cube, any camera” sort the clips by them.'); return; }
     if (st.drills && st.drills.rec) { say('Stop the drill recording first.'); return; }
@@ -126,7 +126,7 @@ export function initSmart(st) {
       if (!st.cap.stream) {
         const devs = await st.cap.devices();
         const d = devs.find((x) => x.label === cal.device) || devs[Capture.preferred(devs)];
-        await st.cap.open(d && d.deviceId);
+        await st.cap.open(d && d.deviceId, { like: cal });
         $('#camEmpty').classList.add('hidden');
       }
       st.flip = !!cal.flip;

@@ -19,9 +19,9 @@
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
   <!-- /head -->
-  <link rel="stylesheet" href="css-4485ff1d/style.css" />
-  <link rel="stylesheet" href="css-4485ff1d/legacy.css" />
-  <link rel="stylesheet" href="css-4485ff1d/camera.css" />
+  <link rel="stylesheet" href="css-868dcdc4/style.css" />
+  <link rel="stylesheet" href="css-868dcdc4/legacy.css" />
+  <link rel="stylesheet" href="css-868dcdc4/camera.css" />
   <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
 </head>
 <body>
@@ -41,8 +41,13 @@
           <video id="video" playsinline muted></video>
           <canvas id="overlay"></canvas>
           <div class="frame-warn hidden" id="frameWarn" role="status"></div>
+          <div class="hold-note hidden" id="holdNote" role="status">
+            <svg viewBox="0 0 60 66" aria-hidden="true"><g id="introCube" stroke="#0b0e14" stroke-width="1.6" stroke-linejoin="round"><path fill="#f4f6fa" d="M30 3 56 17 30 31 4 17z"/><path fill="#2fb36a" d="M4 17 30 31v31L4 47z"/><path fill="#e2504a" d="M56 17 30 31v31l26-15z"/>
+              <path fill="none" stroke-width="1.1" d="M12.7 12.3 38.7 26.3M21.3 7.7 47.3 21.7M47.3 12.3 21.3 26.3M38.7 7.7 12.7 21.7M4 27l26 14 26-14M4 37l26 14.6L56 37M12.7 21.7v30M21.3 26.3v30.5M47.3 21.7v30M38.7 26.3v30.5"/></g></svg>
+            <div><b id="holdSay"></b><div class="progress"><div id="holdBarLive"></div></div><button type="button" class="btn sm hidden" id="btnTurnPicture">The picture is upside down: turn it</button></div>
+          </div>
           <video id="rpVideo" playsinline muted></video>
-          <div class="cam-empty" id="camEmpty">Camera off — press “Start camera” (Setup) or “Start tracking” (Live)</div>
+          <div class="cam-empty" id="camEmpty">Camera off</div>
         </div>
         <div class="cam-stats" id="camStats"></div>
         <label class="chk"><input type="checkbox" id="mirrorPreview" /> Mirror the preview <span class="hint-inline">(display only; tracking always uses the real picture)</span></label>
@@ -53,16 +58,33 @@
           <span class="pill" id="phasePill">Off</span>
           <span class="pill" id="confPill">—</span>
           <div class="spacer"></div>
-          <button id="btnLiveDebug" class="btn ghost hidden" title="Records what the camera sees and what the tracker made of it (up to 60 s) and downloads it, so a problem can be looked at frame by frame. Nothing is uploaded.">● Record for a bug report</button>
-          <button id="btnLiveStart" class="btn primary">Start tracking</button>
+          <button id="btnLiveAgain" class="btn ghost hidden" title="Moved the camera? Hold the solved cube still again, white on top, green toward you.">Find the cube again</button>
+          <button id="btnLiveStop" class="btn hidden">Stop</button>
+        </div>
+        <div class="live-intro">
+          <h2>Your cube, through the camera</h2>
+          <p class="muted">Any normal cube. It follows your turns, checks your scramble, times the solve and writes it down step by step.</p>
+          <ol class="li-steps">
+            <li><span id="introSpot"></span><div><b>Put the camera here</b><p>Over your right shoulder, 30 to 40 cm from the cube, looking down at it. In front of you works too.</p></div></li>
+            <li><svg viewBox="0 0 60 66" aria-hidden="true"><use href="#introCube"/></svg><div><b>Hold the solved cube still</b><p>White on top, green toward you, for a second. That is all the setup it needs.</p></div></li>
+          </ol>
+          <label class="lbl" for="liveDevice">Camera</label>
+          <select id="liveDevice" class="select"></select>
+          <button id="btnLiveStart" class="btn primary xl">Start</button>
+          <p class="hint-inline">Best picture: an Android phone on a USB cable (60 a second). <a href="camera-howto.html#usb">How to</a></p>
+        </div>
+        <div class="verdicts" id="liveMsg"></div>
+        <div class="live-scr">
+        <div class="row"><span class="lbl">Scramble</span><div class="spacer"></div>
+          <button id="btnScrambledOk" class="btn ghost hidden" title="If you're sure you followed the scramble, tracking restarts from the scrambled state">I scrambled it correctly</button>
+          <button id="btnScramble" class="btn">New scramble</button></div>
+        <div class="scr-moves mono" id="scrMoves">—</div>
+        <div class="scr-fix" id="scrFix"></div>
         </div>
         <div class="cam-timer" id="camTimer">
           <div class="t mono" id="timerTime">0.00</div>
           <div class="hint-inline" id="timerHint">Scramble, then hold space to start (any key stops)</div>
         </div>
-        <label class="chk"><input type="checkbox" id="inspToggle" /> WCA inspection (15 s) <span class="hint-inline">— overtime and face turns are flagged, never penalised</span></label>
-        <label class="chk" title="Test switch: finds a lost cube a few network runs per frame instead of all at once (scoreboard log 13). Bug reports record which one was on."><input type="checkbox" id="acqSpreadToggle" /> New lost-cube search <span class="hint-inline">— test: fewer freezes when the cube is lost?</span></label>
-        <div class="verdicts" id="liveMsg"></div>
         <div class="live-cube-wrap">
           <canvas class="live-cube3d hidden" id="liveCube3d" aria-label="Your cube as you hold it right now"></canvas>
           <div class="live-cube" id="liveCube"></div>
@@ -71,13 +93,8 @@
             <button data-view="camera" title="From where the camera is — compare with the video">Camera view</button>
           </div>
         </div>
-        <div class="row"><span class="lbl">Scramble</span><div class="spacer"></div>
-          <button id="btnScrambledOk" class="btn ghost hidden" title="If you're sure you followed the scramble, tracking restarts from the scrambled state">I scrambled it correctly</button>
-          <button id="btnScramble" class="btn">New scramble</button></div>
-        <div class="scr-moves mono" id="scrMoves">—</div>
-        <div class="scr-fix" id="scrFix"></div>
         <div class="row"><span class="lbl">Moves</span><span class="hint-inline" id="moveStats"></span><div class="spacer"></div>
-          <button id="btnSolvedReset" class="btn ghost" title="Restart tracking from a solved cube">Cube is solved — reset</button></div>
+          <button id="btnSolvedReset" class="btn ghost" title="Restart tracking from a solved cube">The cube is solved: start over</button></div>
         <div class="move-list mono" id="moveList"><span class="pv">—</span></div>
         <div class="live-report hidden" id="liveReport">
           <div class="row"><span class="lbl">Solve report</span><span class="hint-inline rp-note"></span></div>
@@ -93,9 +110,14 @@
           <table class="recon-steps" id="reconSteps"></table>
           <pre class="recon-text mono" id="reconText"></pre>
         </div>
-        <p class="hint-inline">Solid moves are confirmed; faded ones may still be revised as more frames come in.
-          Solves are saved to your 3×3 session (📷 in the timer's list). After each solve the whole recording is decoded again
-          in both directions (start = your scramble, end = solved) for the reconstruction.</p>
+        <details class="live-more"><summary>Options and how it works</summary>
+        <label class="chk"><input type="checkbox" id="inspToggle" /> WCA inspection (15 s) </label>
+        <label class="chk" title="When the camera loses the cube, look for it a little in every picture instead of everywhere at once: fewer freezes, but it can take longer to find."><input type="checkbox" id="acqSpreadToggle" /> Look for a lost cube bit by bit</label>
+          <button id="btnLiveDebug" class="btn ghost sm" title="Records what the camera sees and what the tracker made of it (up to 60 s) and downloads it, so a problem can be looked at frame by frame. Nothing is uploaded.">● Record for a bug report</button>
+          <p class="hint-inline">Solid moves are certain; faded ones may still change as more pictures come in. Solves go into your
+            3×3 session, marked with a small camera. After each solve the whole recording is read again in both directions
+            (from your scramble, and back from solved) for the reconstruction.</p>
+        </details>
       </section>
 
       <section class="card cam-replay hidden" id="replayPanel">
@@ -168,7 +190,7 @@
         <div class="smart-cube" id="smartPanel">
           <h3>Smart cube session</h3>
           <p class="muted">Got a Bluetooth cube (GAN i4 or 16 ui)? It writes down every turn while the camera films you, so real
-            solves become test and training clips with their true moves. Run Setup with that cube first. Camera Cube itself
+            solves become test and training clips with their true moves. Press Start on the Live tab with that cube once first. Camera Cube itself
             never needs one.</p>
           <p><a class="btn primary" href="record.html">Record solves</a> <span class="hint-inline">the easier way: no Setup needed, and it checks the picture while you film</span></p>
           <div class="row"><b class="mono" id="smState">Not connected</b><div class="spacer"></div>
@@ -204,6 +226,7 @@
         </ol>
 
         <div class="step" data-step="camera">
+          <p class="v ok">You can skip all this: <b>Live</b> finds the camera and your cube by itself. Do this longer setup if tracking keeps going wrong. It also learns the colours of all six sides.</p>
           <h2>1 · Camera</h2>
           <p class="muted">Use your phone as a webcam (DroidCam, Iriun …) or any webcam. Set the phone app to its
             highest resolution and frame rate. Tracking runs on this PC; video is never uploaded.</p>
@@ -273,8 +296,7 @@
         <div class="step" data-step="done">
           <h2>Setup saved</h2>
           <div class="verdicts" id="doneSummary"></div>
-          <p class="muted">Live tracking, the timer and reconstructions come in the next phases of Camera Cube and will
-            use this calibration. Re-run setup if you move the camera, change the light or use another cube.</p>
+          <p class="muted">Live, Replays and Train use this. If you only move the camera, Live notices that by itself.</p>
           <div class="row end"><button id="btnRedo" class="btn">Run setup again</button><button id="btnGoLive" class="btn primary">Go live</button></div>
         </div>
       </section>
@@ -283,8 +305,8 @@
       partly on the <a href="https://github.com/KingBobJoeIV/cubed-core" target="_blank" rel="noopener">Cubed Core dataset</a>
       (© 2026 Manas, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</p>
   </main>
-  <script type="module" src="js-22aa2af8/nav.js"></script>
-  <script type="module" src="js-22aa2af8/camera/app/wizard.js"></script>
-  <script type="module" src="js-22aa2af8/pairs/quick.js"></script>
+  <script type="module" src="js-c233cd9d/nav.js"></script>
+  <script type="module" src="js-c233cd9d/camera/app/wizard.js"></script>
+  <script type="module" src="js-c233cd9d/pairs/quick.js"></script>
 </body>
 </html>

@@ -17,6 +17,7 @@ import { initLive } from './live.js';
 import { initReplay } from './replay.js';
 import { initDrills } from './drills.js';
 import { initLabels, initSmart } from './smartrec.js';
+import { ROUND1, drawing } from '../../record/spots.js';
 
 const $ = (s) => document.querySelector(s);
 const STEPS = ['camera', 'place', 'hold', 'faces', 'check', 'done'];
@@ -381,7 +382,6 @@ $('#btnGoLive').onclick = () => setMode('live');
 
 // ---------- Live / Setup modes ----------
 function setMode(mode) {
-  if (mode === 'live' && !loadCalibration()) mode = 'setup';
   st.mode = null;
   document.querySelectorAll('#modeTabs .tab-btn[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
   $('#livePanel').classList.toggle('hidden', mode !== 'live');
@@ -392,13 +392,14 @@ function setMode(mode) {
   $('#setupPanel').classList.toggle('hidden', mode !== 'setup');
   if (mode !== 'replays') { $('#stage').classList.remove('replaying'); $('#rpVideo').pause(); }
   else { st.replay.refreshList(); if (st.replay.cur && st.replay.cur.clip) $('#stage').classList.add('replaying'); }
-  if (mode === 'live' && st.live.tracker) st.mode = st.live.frame;
+  if (mode === 'live') st.live.resume();
   if (mode !== 'live') $('#frameWarn').classList.add('hidden');
   st.viewMode = mode;
 }
 document.querySelectorAll('#modeTabs .tab-btn[data-mode]').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
 
 // ---------- start ----------
+$('#introSpot').innerHTML = drawing(ROUND1[0]).replace('0 0 100 100', '20 32 66 66');
 listDevices();
 initLive(st);
 initReplay(st);
@@ -410,7 +411,7 @@ if (saved && saved.turned) { $('#turned').checked = true; st.cap.setTurned(true)
 if (saved) { summary(saved); show('done'); } else show('camera');
 const hashReplay = (location.hash.match(/^#replay=(.+)$/) || [])[1];
 if (hashReplay) { setMode('replays'); st.replay.open(decodeURIComponent(hashReplay)); }
-else setMode(saved ? 'live' : 'setup');
+else setMode('live');
 if (noCard()) { $('#gpuNote').hidden = false; $('#gpuNote').textContent = cardAdvice(); }
 makeRoom(() => !!st.cap.stream || !!st.cap.usb);
 window.__ready = true;

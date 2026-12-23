@@ -19,8 +19,8 @@
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
   <!-- /head -->
-  <link rel="stylesheet" href="css-4485ff1d/style.css" />
-  <link rel="stylesheet" href="css-4485ff1d/camera.css" />
+  <link rel="stylesheet" href="css-868dcdc4/style.css" />
+  <link rel="stylesheet" href="css-868dcdc4/camera.css" />
   <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
 </head>
 <body>
@@ -32,14 +32,14 @@
       CFOP reconstruction from the cube's state, and lets you replay and correct it. Everything runs in this browser —
       the video is never uploaded.</p>
     <div class="note">
-      <b>How far it's been proven:</b> on rendered video, and on six real solves recorded by someone else (2–3 turns per
-      second). It has <b>not yet been measured on your camera, cube, light or speed</b> — the numbers below say exactly
-      what was measured where.
+      <b>How far it’s been proven:</b> slow and normal solving (2 to 4 turns a second) usually comes out exactly right, also from
+      recordings by somebody else. Fast algs at 6 or more turns a second mostly don’t yet, and a 60 fps camera helps a lot there.
+      The numbers below say exactly what was measured where.
     </div>
 
     <nav class="toc">
       <a href="#need">What you need</a> · <a href="#place">Where the camera goes</a> · <a href="#light">Light</a> ·
-      <a href="#phone">Phone app</a> · <a href="#setup">Setup</a> · <a href="#solve">Solving</a> ·
+      <a href="#phone">Phone app</a> · <a href="#setup">Starting</a> · <a href="#solve">Solving</a> ·
       <a href="#after">After the solve</a> · <a href="#accuracy">How accurate</a> · <a href="#trouble">Troubleshooting</a> ·
       <a href="#privacy">Privacy &amp; storage</a> · <a href="#credits">Credits</a>
     </nav>
@@ -48,9 +48,9 @@
       <h2>What you need</h2>
       <ul>
         <li><b>A camera:</b> your phone as a webcam (DroidCam, Iriun, …) or a USB webcam. 720p or more; 60 fps if it can.</li>
-        <li><b>A PC with a GPU and a Chromium browser</b> (Edge or Chrome). Tracking runs on WebGPU: measured
-          <span class="num">14–16 ms</span> per frame on an RTX 4060 at 960×540. Without WebGPU it falls back to the
-          CPU and is slower. Replays need WebCodecs (Edge/Chrome have it; Firefox records no clips).</li>
+        <li><b>A computer with Edge, Chrome or Opera.</b> With a graphics card one picture takes about 8 ms (RTX 4060). Without
+          one it runs on four processor cores: about 47 pictures a second from a 60 fps camera on a Ryzen 7 7700X. If your
+          browser has its graphics card switched off, Camera Cube says so and how to turn it on.</li>
         <li><b>A normal stickerless or stickered 3×3</b> in the standard colour scheme (white opposite yellow, green
           opposite blue, red opposite orange).</li>
         <li><b>Something to hold the camera still:</b> a tripod, desk arm or a stack of books.</li>
@@ -173,29 +173,24 @@
     </section>
 
     <section id="setup" class="card">
-      <h2>Setup (once, and whenever the camera, light or cube changes)</h2>
+      <h2>Starting</h2>
       <ol>
-        <li><b>Camera</b> — pick your phone/webcam. Setup measures the real frame rate from the frames themselves
-          (≥ 50 fps good, 25–50 works, below 25 too slow for fast turns) and the resolution.</li>
-        <li><b>Placement</b> — say roughly where the camera is (over your shoulder, facing you, above, or somewhere
-          else). No measuring.</li>
-        <li><b>Hold</b> the <b>solved</b> cube still for ~3 s in scrambling orientation — <b>white on top, green
-          facing you</b> — fingers on the sides. Setup measures the camera's position from the cube itself (no printed
-          sheet needed) and whether the picture is mirrored.</li>
-        <li><b>Colours</b> — turn the solved cube slowly so every face is seen: tip it forward four times
-          (x x x x), then turn it four times (y y y y). Setup learns your cube's colours under your light and reports
-          how many reads were right on frames it didn't learn from.</li>
-        <li><b>Move check</b> — do <span class="mono">R U R' U'</span>. It must come out exactly; a mirrored camera
-          would show it as <span class="mono">L' U' L U</span>, which setup catches and fixes.</li>
+        <li>Choose your camera on the <b>Live</b> tab and press <b>Start</b>.</li>
+        <li>Hold the <b>solved</b> cube still where you solve, <b>white on top, green toward you</b>. After about a second it
+          has found the camera’s place and your cube, and it says “Got it”. If it can’t tell whether your camera app mirrors the
+          picture, it asks you to tilt the cube a little.</li>
       </ol>
-      <p class="small">Setup is saved in this browser. Re-run it after moving the camera, changing the light, or using
-        a different cube.</p>
+      <p>That is all. The next time it starts by itself with what it knows, and it notices when the camera has moved. Press
+        <b>Find the cube again</b> if you move the camera while it runs.</p>
+      <p class="small">The <b>Setup</b> tab still has the long version: it also learns the colours of all six sides before you
+        start and checks the picture with R U R' U'. On our recordings it read slightly more solves exactly (47 of 96 against 44
+        while solving, in six kinds of light and frame rate), so it is worth doing if tracking keeps going wrong.</p>
     </section>
 
     <section id="solve" class="card">
       <h2>Solving</h2>
       <ol>
-        <li><b>Start tracking</b> with the cube <b>solved</b> and in view. Tracking always starts from a solved cube; the
+        <li><b>Start</b> with the cube <b>solved</b> and in view. Tracking always starts from a solved cube; the
           page tells you if what it sees doesn't look solved.</li>
         <li><b>New scramble</b> — scramble with white on top and green in front. The next move is highlighted; a wrong
           turn shows how to undo it. When it's scrambled, the page says so.
@@ -286,7 +281,7 @@
         <dt>"Couldn't recognise the solved cube clearly"</dt>
         <dd>More light, cube closer to the middle of the picture, fingers off the top face, and make sure it is solved.</dd>
         <dt>"Only N% of sticker reads fit a solved cube"</dt>
-        <dd>Tracking assumes the cube starts solved. Solve it, then press "Cube is solved — reset".</dd>
+        <dd>Tracking assumes the cube starts solved. Solve it, then press "The cube is solved: start over".</dd>
         <dt>Red and orange (or white and yellow) get confused</dt>
         <dd>Whiter, brighter light; avoid warm lamps; then redo the Colours step.</dd>
         <dt>The move check fails</dt>
@@ -303,8 +298,8 @@
         <dt>A solve is marked 📷⚠ review</dt>
         <dd>The camera's reading didn't end solved. Open it in Replays, look at the red/orange moves, fix them with
           "Edit moves" — or just ignore it; nothing is ever penalised automatically.</dd>
-        <dt>"The camera now sends a different size"</dt>
-        <dd>The phone app's resolution changed since setup: run Setup again.</dd>
+        <dt>It doesn’t find the cube when it starts</dt>
+        <dd>More light, the cube closer to the camera, and fingers off the top. It has to be solved.</dd>
       </dl>
     </section>
 
@@ -333,6 +328,6 @@
       </ul>
     </section>
   </main>
-<script type="module" src="js-22aa2af8/nav.js"></script>
+<script type="module" src="js-c233cd9d/nav.js"></script>
   </body>
 </html>

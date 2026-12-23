@@ -8,7 +8,10 @@ import { BeamDecoder } from '../decode/beam.js';
 import { Capture } from './capture.js';
 import { LiveTracker } from './tracker.js';
 import { ScrambleGuide } from './guide.js';
-import { loadCalibration, cameraFrom } from './store.js';
+import { loadCalibration, saveCalibration, cameraFrom } from './store.js';
+import { QuickStart, ColourLearner, withSaved } from './quick.js';
+import { CameraModel } from '../track/camera.js';
+import { USB_PREFIX } from './phonecam.js';
 import { newScramble, preload as preloadScrambles } from '../../scramble.js';
 import { createPlayer } from '../../vendor.js';
 import { mergeQuarterTurns, writeMove } from '../recon/moves.js';
@@ -28,6 +31,7 @@ import { SOLVE_PRIOR } from '../decode/ngram.js';
 const written = (moves) => mergeQuarterTurns(moves.map((m) => ({ face: m.face, amount: m.amount, t0: m.t0 ?? m.t, t1: m.t })));
 
 const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const verdict = (el, items) => { el.innerHTML = items.map(([cls, html]) => `<div class="v ${cls}">${html}</div>`).join(''); };
 
 export function initLive(st) {
@@ -44,71 +48,122 @@ export function initLive(st) {
   const setPhase = (p) => {
     lv.phase = p;
     $('#btnScrambledOk').classList.toggle('hidden', p !== 'scrambling');
-    const names = { off: 'Off', free: 'Free', scrambling: 'Scrambling', ready: 'Scrambled — ready', inspection: 'Inspection', solving: 'Solving', done: 'Done' };
+    const names = { off: 'Off', finding: 'Finding your cube', free: 'Tracking', scrambling: 'Scrambling', ready: 'Scrambled — ready', inspection: 'Inspection', solving: 'Solving', done: 'Done' };
     $('#phasePill').textContent = names[p] || p;
     $('#phasePill').className = 'pill ' + (p === 'ready' || p === 'done' ? 'good' : p === 'scrambling' || p === 'inspection' ? 'warn' : p === 'solving' ? 'good' : '');
   };
 
+  // ---------------- start: camera on, hold the solved cube still for a second, go ----------------
+  const say = (t) => { $('#holdSay').textContent = t; };
+  async function listCameras(pick = null) {
+    let devs = []; try { devs = await st.cap.devices(); } catch { /* the default camera then */ }
+    const saved = loadCalibration(), i = devs.findIndex((d) => d.label === (pick || (saved && saved.device))), best = i >= 0 ? i : Capture.preferred(devs);
+    $('#liveDevice').innerHTML = devs.map((d, k) => `<option value="${esc(d.deviceId)}"${k === best ? ' selected' : ''}>${esc(d.label)}</option>`).join('') || '<option value="">Default camera</option>';
+    return devs;
+  }
+  /** off: the introduction; hold: finding the cube; on: tracking */
+  function show(how) {
+    $('#livePanel').dataset.on = how; $('#holdNote').classList.toggle('hidden', how !== 'hold');
+    $('#btnLiveStop').classList.toggle('hidden', how === 'off'); $('#btnLiveAgain').classList.toggle('hidden', how !== 'on');
+    $('#btnLiveStart').disabled = how !== 'off';
+  }
+
   async function start() {
-    const cal = loadCalibration();
-    if (!cal) { verdict($('#liveMsg'), [['bad', 'No saved setup — run Setup first.']]); return; }
-    $('#btnLiveStart').disabled = true;
+    if ($('#livePanel').dataset.on !== 'off') return;
+    show('hold'); $('#holdNote').classList.add('hidden'); verdict($('#liveMsg'), []);
     try {
+      const saved = loadCalibration();
       if (!st.cap.stream) {
-        const waiting = setTimeout(() => st.cap.usb || verdict($('#liveMsg'), [['ok', 'Waiting for the browser: look for a camera prompt next to the address bar and choose Allow.']]), 2000);
-        lv.camWait = waiting;
-        const devs = await st.cap.devices();
-        const d = devs.find((x) => x.label === cal.device) || devs[Capture.preferred(devs)];
-        await st.cap.open(d && d.deviceId);
-        clearTimeout(waiting);
-        $('#camEmpty').classList.add('hidden');
+        const usb = $('#liveDevice').value.startsWith(USB_PREFIX);
+        verdict($('#liveMsg'), [['ok', usb ? 'Starting the phone’s camera… (2–5 seconds)' : 'Starting the camera…']]);
+        lv.camWait = setTimeout(() => usb || verdict($('#liveMsg'), [['ok', 'Waiting for the browser: look for a camera prompt next to the address bar and choose Allow.']]), 2000);
+        const name = $('#liveDevice').selectedOptions[0]?.textContent;
+        await st.cap.open($('#liveDevice').value || undefined, { like: saved && saved.device === name ? saved : null });
+        clearTimeout(lv.camWait);
+        $('#camEmpty').classList.add('hidden'); $('#camEmpty').classList.remove('over');
       }
-      const s = st.cap.settings();
+      const s = st.cap.settings(); listCameras(s.label);
       $('#stage').style.aspectRatio = `${s.width} / ${s.height}`;
-      if (Math.abs(s.width / s.height - cal.srcWidth / cal.srcHeight) > 0.02) {
-        verdict($('#liveMsg'), [['bad', `The camera now sends ${s.width}×${s.height}, but setup was done at ${cal.srcWidth}×${cal.srcHeight}. Run Setup again.`]]);
-        return;
-      }
-      st.flip = !!cal.flip;
-      st.cap.start(st.onFrame, { maxWidth: cal.width, flip: st.flip, turned: !!cal.turned, more: () => st.mode === frame && lv.tracker.ready() });
-      const cam = cameraFrom(cal);
-      if (!st.fe) { st.fe = new FrontEndB(cam, cal.colour, { modelUrl: await modelUrl() }); st.ep = await st.fe.init(); }
-      st.fe.cam = cam; st.fe.colour = cal.colour;
-      lv.tracker = new LiveTracker(st.fe, cam, { acquireRuns: acquireRuns() });
-      lv.framing = new FramingMonitor(); lv.coverage = new CoverageMonitor();
-      reset();
-      // the cube as you hold it, every frame (WebGL2); the plain player only where that isn't available
-      if (!lv.view3d && !lv.player && webgl2Available()) {
-        let view = 'you';
-        try { view = localStorage.getItem('cubelab.camera.view3d') || 'you'; } catch { /* ignore */ }
-        lv.view3d = new LiveCubeView($('#liveCube3d'), { view, cam });
-        $('#liveCube3d').classList.remove('hidden'); $('#cubeViewToggle').classList.remove('hidden'); $('#liveCube').classList.add('hidden');
-        const mark = () => $('#cubeViewToggle').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.view === lv.view3d.view));
-        mark();
-        $('#cubeViewToggle').addEventListener('click', (e) => {
-          const v = e.target.closest('button')?.dataset.view; if (!v) return;
-          lv.view3d.view = v; mark();
-          try { localStorage.setItem('cubelab.camera.view3d', v); } catch { /* ignore */ }
-        });
-      }
-      if (lv.view3d) lv.view3d.cam = cam;
-      else if (!lv.player) lv.player = createPlayer($('#liveCube'), { background: 'none', 'control-panel': 'none' });
+      // what an earlier start or Setup found out, if it was this camera with this picture
+      lv.saved = saved && saved.device === s.label && Math.abs(s.width / s.height - saved.srcWidth / saved.srcHeight) <= 0.02 ? saved : null;
+      st.flip = !!(lv.saved && lv.saved.flip);
+      st.cap.start(st.onFrame, { maxWidth: lv.saved ? lv.saved.width : 960, flip: st.flip, ...(lv.saved ? { turned: !!lv.saved.turned } : {}), more: () => st.mode === frame && lv.tracker.ready() });
+      if (!st.fe) { verdict($('#liveMsg'), [['ok', 'Loading…']]); st.fe = new FrontEndB(CameraModel.fromFov(st.cap.aw, st.cap.ah, 44, [1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 20]), null, { modelUrl: await modelUrl() }); st.ep = await st.fe.init(); }
       preloadScrambles();
-      st.mode = frame;
-      $('#btnLiveStart').textContent = 'Tracking';
-      $('#btnLiveDebug').classList.remove('hidden');
-      // the saved camera may be a phone app that isn't connected right now (a still placeholder)
+      findCube();
+      // the camera may be a phone app that isn't connected right now (a still placeholder)
       setTimeout(() => {
-        if (st.cap.frozen()) verdict($('#liveMsg'), [['bad', `“${st.cap.settings().label || 'The camera'}” keeps sending the same still picture — its phone app probably isn’t running or connected. Start it and reload — or, to use another camera, run Setup again with it.`]]);
+        if (st.mode && st.cap.frozen()) verdict($('#liveMsg'), [['bad', `“${esc(st.cap.settings().label || 'The camera')}” keeps sending the same still picture. Its phone app probably isn’t running or connected: start it, or press Stop and choose another camera.`]]);
       }, 2600);
     } catch (e) {
-      clearTimeout(lv.camWait);
-      verdict($('#liveMsg'), [['bad', e.name === 'NotAllowedError'
-        ? `The browser didn't allow the camera (${e.message}). Click the camera icon in the address bar, choose Allow, then press Start tracking again.`
-        : e.name === 'NotReadableError' ? 'The camera is busy: another app or browser tab is using it (close that one), or the phone app isn’t connected. Then press Start tracking again.'
-        : `Couldn't start: ${e.message}`]]);
-      $('#btnLiveStart').disabled = false;
+      clearTimeout(lv.camWait); st.cap.close(); $('#video').srcObject = null; $('#camEmpty').classList.remove('hidden'); show('off');
+      verdict($('#liveMsg'), [['bad', e.name === 'PhoneError' ? e.message : e.name === 'NotAllowedError'
+        ? 'The browser didn’t allow the camera. Click the camera icon in the address bar, choose Allow, then press Start again.'
+        : e.name === 'NotReadableError' ? 'The camera is busy: another app or browser tab is using it (close that one), or the phone app isn’t connected. Then press Start again.'
+        : e.name === 'NotFoundError' ? 'No camera found. Plug one in, or connect your phone with a USB cable, then press Start again.'
+        : `The camera didn’t start: ${esc(e.message)}`]]);
     }
+  }
+  function stop() {
+    if (['inspection', 'solving'].includes(lv.phase) || (lv.phase === 'done' && !lv.finished)) return;   // not in the middle of a solve
+    if (lv.dbg) toggleDebug();   // saves the bug report
+    st.mode = null; st.cap.close(); $('#video').srcObject = null; lv.tracker = null; lv.guide = null; lv.quick = null;
+    $('#camEmpty').classList.remove('hidden', 'over'); $('#camEmpty').textContent = 'Camera off'; $('#frameWarn').classList.add('hidden');
+    show('off'); setPhase('off'); verdict($('#liveMsg'), []);
+  }
+
+  /** the solved cube, held still: gives the camera's place, mirroring and colours (quick.js) */
+  function findCube() {
+    if (['inspection', 'solving'].includes(lv.phase) || (lv.phase === 'done' && !lv.finished)) return;
+    lv.quick = new QuickStart(st.fe, st.cap.aw, st.cap.ah, { mirrorKnown: !!lv.saved }); lv.quickT = null; lv.lostT = null; st.mode = hold; setPhase('finding');
+    show('hold'); $('#holdBarLive').style.width = '0'; say('Hold the solved cube still'); verdict($('#liveMsg'), []);
+  }
+  const HOLD = {
+    find: 'Hold the solved cube still, white on top, green toward you', still: 'Keep it still…', white: 'White goes on top, green toward you',
+    third: 'Tilt it a little, so that the camera sees three sides', solved: 'This only works with a solved cube. Is it solved?',
+  };
+  async function hold(img, t) {
+    const q = lv.quick, r = await q.frame(img, t);
+    if (st.mode !== hold || lv.quick !== q) return;
+    if (lv.quickT === null) lv.quickT = t;
+    if (r.flip) { st.flip = !st.flip; st.cap.setFlip(st.flip); }
+    if (r.say) say(r.say === 'find' && t - lv.quickT > 6000 ? 'No cube found yet. Bring it closer, or turn on a light' : HOLD[r.say]);
+    $('#holdBarLive').style.width = `${Math.round(100 * r.share)}%`;
+    $('#btnTurnPicture').classList.toggle('hidden', !(r.say === 'white' && r.upsideDown));
+    if (r.done) {
+      const s = st.cap.settings(), old = lv.saved, p = old ? withSaved(old, q.pose) : { ...q.pose, moved: true };
+      const cal = old && !old.quick ? { ...old, Rwc: p.Rwc, z0: p.z0, flip: st.flip } : {
+        v: 1, quick: true, device: s.label, width: st.cap.aw, height: st.cap.ah, srcWidth: s.width, srcHeight: s.height, fpsMeasured: st.cap.fps(), flip: st.flip, turned: st.cap.turned,
+        placement: 'other', fovY: q.fovY, Rwc: p.Rwc, z0: p.z0, colour: q.colour(), quality: { holdAgree: q.pose.agree } };
+      saveCalibration(cal); lv.saved = cal; track(cal, true);
+    } else if (lv.saved && t - lv.quickT > 4000 && !q.looks.length) track(lv.saved, false);   // not held up to be found: as last time then
+  }
+
+  /** go: the camera is where cal says; sure: the solved cube was just seen */
+  function track(cal, sure) {
+    const cam = cameraFrom(cal), box = st.fe.box && { ...st.fe.box };
+    st.fe.cam = cam; st.fe.colour = cal.colour; lv.cal = cal;
+    lv.tracker = new LiveTracker(st.fe, cam, { acquireRuns: acquireRuns() });
+    lv.framing = new FramingMonitor(); lv.coverage = new CoverageMonitor();
+    lv.learn = cal.quick && !cal.sixColours ? new ColourLearner() : null; lv.lastUi = lv.learnT = 0;
+    show('on'); reset();
+    if (sure) { st.fe.box = box; lv.solvedChk = null; verdict($('#liveMsg'), [['good', 'Got it. Turn away, or press New scramble.']]); }
+    // the cube as you hold it, every frame (WebGL2); the plain player only where that isn't available
+    if (!lv.view3d && !lv.player && webgl2Available()) {
+      let view = 'you';
+      try { view = localStorage.getItem('cubelab.camera.view3d') || 'you'; } catch { /* ignore */ }
+      lv.view3d = new LiveCubeView($('#liveCube3d'), { view, cam });
+      $('#liveCube3d').classList.remove('hidden'); $('#cubeViewToggle').classList.remove('hidden'); $('#liveCube').classList.add('hidden');
+      const mark = () => $('#cubeViewToggle').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.view === lv.view3d.view));
+      mark();
+      $('#cubeViewToggle').addEventListener('click', (e) => {
+        const v = e.target.closest('button')?.dataset.view; if (!v) return;
+        lv.view3d.view = v; mark();
+        try { localStorage.setItem('cubelab.camera.view3d', v); } catch { /* ignore */ }
+      });
+    }
+    if (lv.view3d) { lv.view3d.cam = cam; lv.view3d.reset(null); } else if (!lv.player) lv.player = createPlayer($('#liveCube'), { background: 'none', 'control-panel': 'none' });
+    st.mode = frame;
   }
 
   /** Tracking always starts from a solved cube (any grip). */
@@ -156,7 +211,7 @@ export function initLive(st) {
       if (lv.solvedChk.length >= 10 && t - lv.solvedChkT >= 1000) {
         const m = lv.solvedChk.sort((a, b) => a - b)[lv.solvedChk.length >> 1];
         verdict($('#liveMsg'), m >= 0.7 ? [['good', 'Cube recognised. Turn away — or press New scramble.']]
-          : [['bad', `Only ${(100 * m).toFixed(0)}% of sticker reads fit a solved cube. Tracking assumes the cube starts solved: solve it, then press “Cube is solved — reset”.`]]);
+          : [['bad', `Only ${(100 * m).toFixed(0)}% of sticker reads fit a solved cube. Tracking assumes the cube starts solved: solve it, then press “The cube is solved: start over”.`]]);
         lv.solvedChk = null;
       }
     }
@@ -184,8 +239,17 @@ export function initLive(st) {
         verdict($('#liveMsg'), [['ok', `Tracking had lost the scramble and re-synced from the colours (${lv.resyncs}×). If the guide looks wrong, trust your cube — or press “I scrambled it correctly”.`]]);
       }
     }
-    if (t - lv.lastUi > 120) { lv.lastUi = t; render(t); }
+    if (lv.learn && ok && (lv.phase === 'free' || lv.phase === 'scrambling') && Math.abs(t - (lv.learnT || 0)) > 30) learnColours(tr, obs, t);
+    if (Math.abs(t - lv.lastUi) > 120) { lv.lastUi = t; render(t); }
     lv.frameMs = performance.now() - fStart;   // this frame's whole time in the page (logged with the next one)
+  }
+
+  /** after a quick start: the other sides' colours, as they come by. Used from the next time tracking starts over. */
+  function learnColours(tr, obs, t) {
+    lv.learnT = t; const h = tr.dec.hyps; if (h.length > 1 && h[1].score > -4) return;   // only while the tracker is sure
+    lv.learn.push(st.fe.lastLabs, obs, tr.state());
+    if (!lv.learn.ready()) return;
+    lv.cal = { ...lv.cal, colour: lv.learn.model(), sixColours: true }; lv.learn = null; st.fe.colour = lv.cal.colour; saveCalibration(lv.cal); lv.saved = lv.cal;
   }
 
   function render(t) {
@@ -205,7 +269,8 @@ export function initLive(st) {
     const mr = tr.misread();
     const recentTracked = tr.lastObs && tr.lastObs.nVis > 0;
     const level = !recentTracked ? 'lost' : margin > 8 ? 'high' : margin > 3 ? 'medium' : 'low';
-    $('#confPill').textContent = `confidence ${level}${mr.recentEps !== null ? ` · ${(100 * mr.recentEps).toFixed(0)}% misreads` : ''}`;
+    $('#confPill').textContent = { high: 'Reads it clearly', medium: 'Reads it fairly well', low: 'Not sure', lost: 'Can’t see the cube' }[level];
+    $('#confPill').title = mr.recentEps !== null ? `${(100 * mr.recentEps).toFixed(0)}% of the stickers read differently from the cube it follows` : '';
     $('#confPill').className = 'pill ' + (level === 'high' ? 'good' : level === 'medium' ? 'warn' : 'bad');
     // 3D cube in your grip: the start grip, then everything you did (rotations included)
     const cube = [C.ROTATIONS[best.start].alg, all.map((m) => C.formatMove(m.face, m.amount)).join(' ')].filter(Boolean).join(' ');
@@ -232,11 +297,11 @@ export function initLive(st) {
   }
 
   async function scramble() {
-    if (!lv.tracker) { await start(); if (!lv.tracker) return; }
+    if (!lv.tracker || st.mode !== frame) return;
     if (['inspection', 'solving'].includes(lv.phase)) return;
     const s = lv.tracker.state();
     if (C.sameUpToRotation(s, C.solved()) === null) {
-      verdict($('#liveMsg'), [['bad', 'The tracked cube isn’t solved. Solve it first — or, if it is solved, press “Cube is solved — reset”.']]);
+      verdict($('#liveMsg'), [['bad', 'The tracked cube isn’t solved. Solve it first — or, if it is solved, press “The cube is solved: start over”.']]);
       return;
     }
     $('#btnScramble').disabled = true;
@@ -403,7 +468,7 @@ export function initLive(st) {
     $('#btnLiveDebug').textContent = '● Record for a bug report';
     let clip = null;
     try { clip = await d.rec.stop(); } catch { clip = null; }
-    const cal = loadCalibration();
+    const cal = lv.cal;
     const json = { kind: 'camera-cube-live-debug', v: 1, when: d.when, phase: lv.phase, fps: st.cap.fps(), size: [st.cap.aw, st.cap.ah],
       src: st.cap.settings(), flip: st.flip, model: st.fe && st.fe.o.modelUrl, view: lv.view3d ? { stats: lv.view3d.stats, view: lv.view3d.view } : null,
       calibration: cal && { placement: cal.placement, Rwc: cal.Rwc, z0: cal.z0, fovY: cal.fovY, width: cal.width, height: cal.height, srcWidth: cal.srcWidth, srcHeight: cal.srcHeight },
@@ -528,7 +593,11 @@ export function initLive(st) {
   lv.scrambledOk = scrambledOk;
   lv.frame = frame;
   lv.start = start; lv.reset = reset; lv.scramble = scramble;
-  $('#btnLiveStart').onclick = start;
+  $('#btnLiveStart').onclick = start; $('#btnLiveStop').onclick = stop; $('#btnLiveAgain').onclick = findCube;
+  $('#btnTurnPicture').onclick = () => { st.cap.setTurned(!st.cap.turned); $('#turned').checked = st.cap.turned; findCube(); };
+  $('#liveDevice').onchange = () => { if ($('#livePanel').dataset.on !== 'off') { stop(); start(); } };
+  lv.stop = stop; lv.resume = () => { if (lv.tracker) st.mode = frame; else if (lv.quick) st.mode = hold; };
+  listCameras(); show('off');
   $('#btnLiveDebug').onclick = toggleDebug;
   $('#btnSolvedReset').onclick = () => { if (lv.tracker) reset(); };
   $('#btnScramble').onclick = scramble;
