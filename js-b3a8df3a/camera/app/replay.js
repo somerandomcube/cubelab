@@ -86,7 +86,7 @@ export function initReplay(st) {
     if (!rp.player) rp.player = createPlayer($('#rpCube'), { background: 'none', 'control-panel': 'none' });
     if (rp.url) URL.revokeObjectURL(rp.url);
     rp.url = clip ? URL.createObjectURL(clip.blob) : null;
-    video.src = rp.url || '';
+    rp.at = null; video.src = rp.url || '';
     $('#stage').classList.toggle('replaying', !!clip);
     update(clip ? 0 : Infinity);
     refreshList();
@@ -96,6 +96,8 @@ export function initReplay(st) {
   function update(tau) {
     const cur = rp.cur;
     if (!cur) return;
+    // after a jump to a move, the picture on screen began up to a frame before that moment: the move stays the one asked for
+    if (rp.at != null && tau < rp.at && rp.at - tau < 0.25) tau = rp.at;
     const tRel = Number.isFinite(tau) ? relMs(tau) : Infinity;
     // +2 ms: move times are stored rounded to 1 ms, frame times are exact (a frame is 16.7 ms)
     const i = moveAt(cur.moves, tRel + 2);
@@ -117,7 +119,7 @@ export function initReplay(st) {
     if (!rp.cur || !rp.url) return;
     video.requestVideoFrameCallback((now, md) => { update(md.mediaTime); loop(); });
   };
-  video.addEventListener('play', () => { $('#rpPlay').textContent = '❚❚'; });
+  video.addEventListener('play', () => { rp.at = null; $('#rpPlay').textContent = '❚❚'; });
   video.addEventListener('pause', () => { $('#rpPlay').textContent = '▶'; });
   video.addEventListener('seeked', () => update(video.currentTime));
   video.addEventListener('loadeddata', () => { update(video.currentTime); loop(); });
@@ -128,13 +130,13 @@ export function initReplay(st) {
     i = Math.max(-1, Math.min(cur.moves.length - 1, i));
     const tRel = i < 0 ? cur.moves[0].t0 - 300 : cur.moves[i].t1 + 1;   // just after move i (or before the first)
     video.pause();
-    video.currentTime = Math.max(0, (tRel + cur.clip.startOffsetMs) / 1000);
+    rp.at = Math.max(0, (tRel + cur.clip.startOffsetMs) / 1000); video.currentTime = rp.at;
   }
   $('#rpPlay').onclick = () => (video.paused ? video.play() : video.pause());
   $('#rpPrev').onclick = () => seekMove((rp.cur ? rp.cur.shown : 0) - 1);
   $('#rpNext').onclick = () => seekMove((rp.cur ? rp.cur.shown : -1) + 1);
   $('#rpSpeed').onchange = (e) => { video.playbackRate = +e.target.value; };
-  $('#rpScrub').oninput = (e) => { video.pause(); video.currentTime = (+e.target.value / 1000) * (video.duration || 0); };
+  $('#rpScrub').oninput = (e) => { video.pause(); rp.at = null; video.currentTime = (+e.target.value / 1000) * (video.duration || 0); };
   $('#rpPin').onclick = async () => {
     const c = rp.cur && rp.cur.clip; if (!c) return;
     c.pinned = !c.pinned; await store.setPinned(c.id, c.pinned);

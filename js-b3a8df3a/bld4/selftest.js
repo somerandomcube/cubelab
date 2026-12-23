@@ -10,6 +10,7 @@ import {
   R2_NOAH, R2_WIKI, R2_MINE, U2_CENTRES, PARITY, PARITY_STD, OROZCO_CORNERS, tau, findAlg, findParity, sameUpToCentres, withoutCentres,
 } from './algbank.js';
 import { solveBLD, METHODS, SWAP, swapFor, TYPES, defaultHelper, planOP, ALL_ROTATIONS } from './methods.js';
+import { loadCubing } from '../vendor.js';
 
 const S = slotOf;
 
@@ -211,7 +212,7 @@ export async function run(n = 1, { custom = false, sd = 12345, only = null } = {
 // Independent check: replay scramble + rotation + solution in cubing.js and look for a solved cube.
 export async function crossCheck(n = 10, { sd = 777 } = {}) {
   seed = sd;
-  const { puzzles } = await import('/cubing/v0/js/cubing/puzzles');
+  const { puzzles } = await loadCubing('puzzles');
   const kp = await puzzles['4x4x4'].kpuzzle();
   const out = { ok: 0, bad: [] };
   for (let k = 0; k < n; k++) {

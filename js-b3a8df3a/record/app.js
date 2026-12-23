@@ -65,17 +65,18 @@ const why = (e) => (e.name === 'PhoneError' ? e.message
   : e.name === 'NotAllowedError' ? 'The browser didn’t allow the camera. Click the camera icon in the address bar, choose Allow, then press Start camera again.'
   : e.name === 'NotReadableError' ? 'Another app or tab is using the camera. Close it there, then press Start camera again.'
   : e.name === 'NotFoundError' ? 'No camera found. Plug one in, or connect your phone with a USB cable.' : `The camera didn’t start: ${e.message}`);
+let going = 0;   // cameras that are starting (another one can be picked meanwhile)
 async function startCamera(byHand = true) {
   if (film.on) return;
   const id = $('#camPick').value, usb = id.startsWith(USB_PREFIX), b = $('#btnCam');
-  b.disabled = true; empty(usb ? 'Starting the phone’s camera…' : 'Starting the camera…');
+  b.disabled = true; going++; empty(usb ? 'Starting the phone’s camera…' : 'Starting the camera…');
   try {
     const s = await cap.open(id || undefined);
     await listCameras(); $('#stage').style.aspectRatio = `${s.width} / ${s.height}`;
     run(); empty(''); look.reset(); mem.camera = true; keep();
     if (!$('#nameCam').value) $('#nameCam').value = usb ? 'Phone' : s.label.replace(/\s*\(.*\)$/, '');
     saveNames(); modelUrl().then((u) => look.load(u)).catch(() => { look.failed = 'did not load'; paintChecks(); });
-  } catch (e) { empty(byHand ? why(e) : 'Camera off'); } finally { b.disabled = false; paint(); }
+  } catch (e) { if (e.name === 'AbortError') return; empty(byHand ? why(e) : 'Camera off'); } finally { going--; b.disabled = going > 0; paint(); }   // AbortError: another one is starting
 }
 /** pictures from now on, at the size that this computer keeps up with */
 function run() {
@@ -90,7 +91,7 @@ function picture(canvas, t) {
 }
 cap.onLink = (up, message, retrying) => { empty(up ? '' : message + (retrying ? ' Trying again…' : '')); };
 $('#btnCam').addEventListener('click', () => (camOn() ? (cap.close(), $('#video').srcObject = null, empty('Camera off'), paint()) : startCamera()));
-$('#camPick').addEventListener('change', () => { if (camOn()) startCamera(); });
+$('#camPick').addEventListener('change', () => { if (camOn() || going) startCamera(); });
 $('#turned').addEventListener('change', (e) => { cap.setTurned(e.target.checked); look.reset(); });
 
 // ---------------------------------------------------------------- 2. cube
