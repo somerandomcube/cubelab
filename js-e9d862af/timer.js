@@ -813,9 +813,9 @@ export function initTimer() {
   $('#btnMenu').addEventListener('click', (e) => { menu(!document.body.classList.contains('menu-open')); e.currentTarget.blur(); });
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.topbar, #btnMenu')) menu(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
-  const dot = () => { $('#menuDot').hidden = !document.querySelector('.topbar .nav-badge.todo'); };
+  const dot = () => { $('#menuDot').hidden = !document.querySelector('.topbar .nav-badge.todo, .topbar #navNews'); };
   dot();
-  document.addEventListener('sprint-changed', dot);
+  document.addEventListener('sprint-changed', dot); document.addEventListener('news-seen', dot);
   new ResizeObserver(() => els.cst.style.setProperty('--scrh', `${$('#scrPanel').offsetHeight}px`)).observe($('#scrPanel'));
   // the headings stay over their columns however wide this browser's scrollbar is
   new ResizeObserver(() => { $('.cs-list-head').style.paddingRight = `${els.solves.offsetWidth - els.solves.clientWidth - 2}px`; }).observe(els.solves);

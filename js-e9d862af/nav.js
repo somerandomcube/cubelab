@@ -12,7 +12,7 @@ export const ARCHIVED = [
   { id: 'sprint',      label: 'BLD Sprint',    href: 'sprint.html',       note: 'Daily 3BLD, 4BLD and FTO sessions up to the Pretoria comp' },
   { id: 'recon',       label: 'Reconstruct',   href: 'index.html#recon',  note: 'Replay a solve and type its reconstruction' },
   { id: 'solver',      label: '3×3 Solver',    href: 'index.html#solver', note: 'Kociemba two-phase sticker solver' },
-  { id: 'camera',      label: 'Camera Cube',   href: 'camera.html',       note: 'Webcam move tracking and camera reconstructions' },
+  { id: 'camera',      label: 'Camera Cube',   href: 'camera.html',       note: 'Webcam move tracking and camera reconstructions', quiet: true },
   { id: 'record',      label: 'Record',        href: 'record.html',       note: 'Film solves with a Bluetooth cube, for Camera Cube to learn from', quiet: true },
   { id: 'ftoLab',      label: 'FTO Lab',       href: 'fto.html',          note: 'Bencisco solver and 3D FTO viewer' },
   { id: 'ftoSolver',   label: 'FTO Solver',    href: 'fto-solver.html',   note: 'Optimal partial-state FTO solver' },
@@ -89,6 +89,13 @@ export function edgeFade(n) {
   n.classList.add('fade-x'); n.addEventListener('scroll', go, { passive: true }); new ResizeObserver(go).observe(n); new MutationObserver(go).observe(n, { childList: true, subtree: true }); go();
 }
 
+// "New" in the bar until it is opened once, for people who have been here before (js/news.js has the list); a first visit starts without
+const NEWS = '2026-12-23', NEWS_KEY = 'cubelab.news.v1';
+const newsSeen = () => { try { return localStorage.getItem(NEWS_KEY) >= NEWS; } catch { return true; } };
+const seeNews = () => { try { localStorage.setItem(NEWS_KEY, NEWS); } catch { /* storage off */ } };
+try { if (!Object.keys(localStorage).some((k) => k.startsWith('cubelab.'))) seeNews(); } catch { /* storage off */ }
+function openNews() { seeNews(); document.getElementById('navNews')?.remove(); document.dispatchEvent(new Event('news-seen')); import('./news.js').then((m) => m.openNews()).catch(() => { /* offline before it was ever loaded */ }); }
+
 function render() {
   const bar = document.querySelector('header.topbar');
   if (!bar) return;
@@ -108,9 +115,10 @@ function render() {
       ${extra.length ? `<span class="nav-sep" aria-hidden="true"></span>${extra.map((a) => link(a)).join('')}` : ''}
     </nav>
     <div class="nav-tools">
+      ${newsSeen() ? '' : '<button class="nav-new" id="navNews" title="What\'s new on CubeLab">New</button>'}
       <button class="icon-btn" id="navSettings" title="Settings" aria-label="Settings">${GEAR}</button>
     </div>`;
-  bar.append(...others); bar.querySelector('#navSettings').addEventListener('click', openSettings);
+  bar.append(...others); bar.querySelector('#navSettings').addEventListener('click', openSettings); bar.querySelector('#navNews')?.addEventListener('click', openNews);
   edgeFade(bar.querySelector('.nav')); showActive();
   // archived sub-pages linked from page-level menus (BLD: Speffz)
   for (const a of document.querySelectorAll('.size-switch a[href="speffz.html"]')) a.hidden = !s.archived.speffz;
@@ -160,7 +168,9 @@ function openSettings() {
       <p class="sd-note">Scrambles and puzzle images by <a href="https://js.cubing.net" target="_blank" rel="noopener">cubing.js</a>.
         L3T cases from <a href="https://github.com/mihlefeld/Alg-Trainers" target="_blank" rel="noopener">mihlefeld's FTO L3T Trainer</a> (GPL-3.0).
         Everything you save stays in this browser, unless you switch sync on.</p>
+      <p class="sd-note"><button type="button" class="linkish" id="sdNews">What's new on CubeLab</button></p>
     </form>`;
+  dlg.querySelector('#sdNews').addEventListener('click', () => { dlg.close(); openNews(); });
   dlg.querySelectorAll('input[name="theme"]').forEach((r) => r.addEventListener('change', () => {
     const cur = siteSettings(); cur.theme = r.value; saveSettings(cur); applyTheme(r.value);
   }));

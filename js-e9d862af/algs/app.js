@@ -47,7 +47,7 @@ function grid() {
   $('grid').innerHTML = [...by].map(([sub, cs]) => `<section class="al-sub"><h2><button type="button" class="al-tick${cs.every((c) => p.has(c.id)) ? ' on' : ''}" data-sub="${esc(sub)}" aria-label="Select all ${esc(sub)}"></button>${esc(sub)} <small>${cs.length}</small></h2><div class="al-cards">${cs.map((c) => card(c, p)).join('')}</div></section>`).join('') || `<p class="hint">${filter === 'due' ? 'Nothing is due. Cases come back here after their break.' : 'No cases match.'}</p>`;
 }
 const paint = () => { tabs(); sum(); bar(); grid(); };
-async function show(id) { A.set = id; save(); filter = 'all'; find = ''; $('grid').innerHTML = '<p class="hint">Loading…</p>'; set = { ...setById(id), cases: [] }; tabs(); const s = await loadSet(id); if (A.set !== id) return; set = s; if (s.problems.length) console.info(`${s.name}: left out`, s.problems); paint(); fromSolves(); if (location.hash.slice(1) !== id) history.replaceState(null, '', `#${id}`); }
+async function show(id) { A.set = id; save(); filter = 'all'; find = ''; $('grid').innerHTML = '<p class="hint">Loading…</p>'; for (const b of $('bar').querySelectorAll('button')) b.disabled = true; /* they are the last set's */ set = { ...setById(id), cases: [] }; tabs(); const s = await loadSet(id); if (A.set !== id) return; set = s; if (s.problems.length) console.info(`${s.name}: left out`, s.problems); paint(); fromSolves(); if (location.hash.slice(1) !== id) history.replaceState(null, '', `#${id}`); }
 
 // ---------------------------------------------------------------- OLL and PLL times from timer solves with a smart cube
 async function fromSolves() {
@@ -87,11 +87,11 @@ async function play(alg) {
   const { mountReplay } = await import('../smart/replay.js'); if (rp) rp.destroy(); const { alg: base } = splitAuf(alg), o = ori(), state = startFrom(base), turns = []; let t = 500, h = 0;
   for (const tok of base.split(' ')) { const r = reported(tok, h); h = r.end; r.turns.forEach((x) => turns.push({ m: x.m, t })); t += 420; }
   // the turns are in the frame you start in; the 3D cube wants them by the cube's own faces
-  const F = 'URFDLB', phys = turns.map((x) => ({ m: F[ORI[o].u2p[F.indexOf(x.m[0])]] + x.m.slice(1), t: x.t })); rp = mountReplay(document.querySelector('.al-play'), { state: toPhysical(state, o), turns: phys, hold: o }); document.querySelector('.al-play [data-play]').click(); document.querySelector('.al-play').scrollIntoView({ block: 'nearest' });
+  const F = 'URFDLB', phys = turns.map((x) => ({ m: F[ORI[o].u2p[F.indexOf(x.m[0])]] + x.m.slice(1), t: x.t })); rp = mountReplay(document.querySelector('.al-play'), { state: toPhysical(state, o), turns: phys, hold: o }); document.querySelector('.al-play [data-play]')?.click(); document.querySelector('.al-play').scrollIntoView({ block: 'nearest' });
 }
 
 // ---------------------------------------------------------------- clicks
-function drill(cases) { const d = $('caseDialog'); if (d.open) d.close(); openDrill({ set, cases, onClose: () => paint() }); }
+function drill(cases) { if (!cases.length) return; const d = $('caseDialog'); if (d.open) d.close(); openDrill({ set, cases, onClose: () => paint() }); }
 $('sets').addEventListener('click', (e) => { const b = e.target.closest('[data-set]'); if (b) show(b.dataset.set); });
 $('sum').addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) showCase(b.dataset.open); });
 $('bar').addEventListener('click', (e) => {
