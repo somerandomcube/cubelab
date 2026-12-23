@@ -13,6 +13,7 @@ export const ARCHIVED = [
   { id: 'recon',       label: 'Reconstruct',   href: 'index.html#recon',  note: 'Replay a solve and type its reconstruction' },
   { id: 'solver',      label: '3×3 Solver',    href: 'index.html#solver', note: 'Kociemba two-phase sticker solver' },
   { id: 'camera',      label: 'Camera Cube',   href: 'camera.html',       note: 'Webcam move tracking and camera reconstructions' },
+  { id: 'record',      label: 'Record',        href: 'record.html',       note: 'Film solves with a Bluetooth cube, for Camera Cube to learn from', quiet: true },
   { id: 'ftoLab',      label: 'FTO Lab',       href: 'fto.html',          note: 'Bencisco solver and 3D FTO viewer' },
   { id: 'ftoSolver',   label: 'FTO Solver',    href: 'fto-solver.html',   note: 'Optimal partial-state FTO solver' },
   { id: 'ftoPractice', label: 'FTO Practice',  href: 'fto-practice.html', note: 'Split timer for single Bencisco stages' },
@@ -33,10 +34,12 @@ const MAIN = [
 
 const DEFAULTS = { theme: 'dark', archived: {} };
 
+/** Record is in the menu by itself where it is of use: a browser that has had both a Bluetooth cube and a camera on this site. */
+const auto = () => ({ record: localStorage.getItem('cubelab.camera.device') !== null && Object.keys(localStorage).some((k) => k.startsWith('cubelab.smart.mac.')) });
 export function siteSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || '{}');
-    return { ...DEFAULTS, ...s, archived: { ...(s.archived || {}) } };
+    return { ...DEFAULTS, ...s, archived: { ...auto(), ...(s.archived || {}) } };
   } catch { return { ...DEFAULTS, archived: {} }; }
 }
 
@@ -106,7 +109,7 @@ function render() {
   for (const a of document.querySelectorAll('.size-switch a[href="speffz.html"]')) a.hidden = !s.archived.speffz;
   // an archived page opened directly says so
   const own = ARCHIVED.find((x) => x.id === page);
-  if (own && !s.archived[own.id] && !document.querySelector('.archived-note')) {
+  if (own && !own.quiet && !s.archived[own.id] && !document.querySelector('.archived-note')) {
     const note = document.createElement('div');
     note.className = 'archived-note';
     note.innerHTML = `${esc(own.label)} is archived. It still works; switch it on in <button type="button">Settings</button> to show it in the menu.`;

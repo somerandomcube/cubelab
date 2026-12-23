@@ -63,7 +63,7 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
   }
   function done(x) {
     const before = times(x.c.id).best; last = { total: x.exec === null || x.exec === undefined ? null : (x.recog || 0) + x.exec, ...x }; last.pb = last.ok && !last.shown && last.total !== null && before !== null && last.total < before;
-    log(x.c.id, x); session.push(last); if (!x.ok) picker.again(x.c, 3); side(); if (met() && x.ok) setTimeout(close, mode === 'space' ? 1500 : 900);
+    log(x.c.id, x); session.push(last); if (!x.ok) picker.again(x.c, 3); side(); if (met() && x.ok) setTimeout(() => met() && close(), mode === 'space' ? 1500 : 900);
   }
 
   // ------------------------------------------------------------ smart cube
@@ -81,6 +81,7 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
   const say = (t, cls = '') => { const s = stage.querySelector('.ad-say'); if (s) { s.innerHTML = t; s.className = `ad-say ${cls}`; } };
   function nextCube(same = null) {
     if (!alive || mode !== 'cube' || !hub.connected()) return; clearTimeout(tNext); clearTimeout(tWrong);
+    if (met()) { say('That was the last one.', 'good'); return; } // the drill is closing: a new case now would only catch turns meant for nothing
     const c = same ? same.c : picker.next(), shown = same ? true : needsAlg(c.id), d = dealCase(c, { plain: shown, same }), o = hold = pickHold(hold, A.cross);
     st = { ...d, shown, hold: o, states: ORI.map(() => d.state), path: pathOf(d.state, d.tokens), at: 0, turns: [], t0: performance.now(), missed: !!(same && same.missed), over: false };
     if (view) { view.set(toPhysical(d.state, o)); view.orient(hub.cube.q || ORI[o].q, true); }
@@ -139,6 +140,7 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
   let ahead = null, run = 'idle', t0 = 0, th = 0;
   const prepare = async () => { const c = picker.next(), d = dealCase(c), m = await scrambleTo(d.state, { ms: 60 }); return { ...d, scr: sideways(m, holdFor(A.cross)).join(' ') }; };
   async function nextSpace(same = null) {
+    if (met()) { close(); return; }
     const me = ++seq; run = 'idle'; stage.innerHTML = `<div class="ad-scr">…</div><div class="ad-time big">0.00</div><div class="ad-say">${TOUCH ? 'press and hold, let go to start, tap to stop' : 'hold <kbd>Space</kbd>, let go to start, any key to stop'}</div>`;
     const d = same || (await (ahead || prepare())); ahead = null; if (me !== seq || mode !== 'space' || !alive) return; st = d; stage.querySelector('.ad-scr').textContent = d.scr; ahead = prepare(); ahead.catch(() => { ahead = null; });
   }
@@ -155,6 +157,7 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
 
   // ------------------------------------------------------------ recognition quiz
   function nextQuiz() {
+    if (met()) return;
     const c = picker.next(), d = dealCase(c), f = fronts(A.cross), near = set.cases.filter((x) => x !== c && x.sub === c.sub), far = set.cases.filter((x) => x !== c && x.sub !== c.sub), take = (a, n) => { const l = [...a], out = []; while (l.length && out.length < n) out.push(l.splice(rnd(l.length), 1)[0]); return out; };
     const wrong = take(near, 3); wrong.push(...take(far, 3 - wrong.length)); const opts = [c, ...wrong].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
     const name = (x) => (set.id === 'pll' ? x.name : mainAlg(x, set.id === 'f2l' ? d.slot : null)?.alg || mainAlg(x).alg);
@@ -195,5 +198,5 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
   let lock = null; navigator.wakeLock?.request('screen').then((l) => { if (alive) lock = l; else l.release(); }).catch(() => {});
   function close() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(tNext); clearTimeout(tWrong); offs.forEach((f) => f()); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); if (view) view.destroy(); if (lock) lock.release(); el.remove(); document.body.classList.remove('al-drilling', 'timing'); save(true); onClose(session, met()); }
   start(); cubeMode = () => alive && mode === 'cube'; autoConnect({ when: wantsCube });
-  return { close, get state() { return st; }, get mode() { return mode; } };
+  return (el.drill = { close, get state() { return st; }, get mode() { return mode; } }); // on the element too: for the tests
 }

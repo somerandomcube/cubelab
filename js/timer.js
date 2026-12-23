@@ -527,6 +527,7 @@ function finder(q) {
   return (s) => (s.comment || '').toLowerCase().includes(q) || (s.scr || '').toLowerCase().includes(q) || fmtSolve(s).startsWith(q);
 }
 
+const CAM = '<svg class="cam" viewBox="0 0 16 12" aria-label="read by Camera Cube"><path d="M2 2h2.6L6 .5h4L11.4 2H14a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 14 11H2A1.5 1.5 0 0 1 .5 9.5v-6A1.5 1.5 0 0 1 2 2Zm6 1.5a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z"/></svg>';
 function renderSolves() {
   const solves = session().solves;
   const digits = opts.digits ? 3 : 2, want = els.find.hidden ? null : finder(els.find.value);
@@ -537,10 +538,10 @@ function renderSolves() {
     const s = solves[i];
     if (want && !want(s)) continue;
     if (rows.length >= listLimit) { left++; continue; }
-    const tip = [s.comment, s.bt ? 'recorded from the cube' : ''].filter(Boolean).join(' · ');
+    const tip = [s.comment, s.bt ? 'recorded from the cube' : '', s.camera ? 'read by Camera Cube' : ''].filter(Boolean).join(' · ');
     rows.push(`<div class="cs-row cs-cols${s.pen === 'dnf' ? ' dnf' : ''}" data-i="${i}">
       <button class="n" data-act="solve" tabindex="-1">${i + 1}</button>
-      <button class="t" data-act="solve"${tip ? ` title="${esc(tip)}"` : ''}>${fmt(s)}${s.comment ? '<i class="cm"></i>' : ''}</button>
+      <button class="t" data-act="solve"${tip ? ` title="${esc(tip)}"` : ''}>${fmt(s)}${s.comment ? '<i class="cm"></i>' : ''}${s.camera ? CAM : ''}</button>
       <button class="a" data-act="avg" data-n="5" data-end="${i + 1}">${fmtStat(rolling.ao5[i])}</button>
       <button class="a" data-act="avg" data-n="12" data-end="${i + 1}">${fmtStat(rolling.ao12[i])}</button>
     </div>`);
@@ -573,6 +574,7 @@ function openSolveDialog(i) {
   $('#sdComment').value = s.comment || '';
   $('#sdRecon').hidden = !archivedOn('recon');
   smart.showSolve($('#sdCube'), s);
+  $('#sdCamera').hidden = !s.camera; if (s.camera) { $('#sdCamText').textContent = s.camera.recon ? s.camera.recon.text || s.camera.recon.alg : (s.camera.live || []).map((x) => x.m).join(' '); $('#sdCamGo').href = `camera.html#replay=${encodeURIComponent(s.id)}`; }
   d.showModal();
 }
 

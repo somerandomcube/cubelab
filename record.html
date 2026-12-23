@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- head: tools/site/heads.py -->
+  <title>Record solves · CubeLab</title>
+  <meta name="description" content="Film solves with a smart cube, so Camera Cube can learn from them." />
+  <meta property="og:title" content="Record solves · CubeLab" />
+  <meta property="og:description" content="Film solves with a smart cube, so Camera Cube can learn from them." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://somerandomcube.github.io/cubelab/record.html" />
+  <meta property="og:image" content="https://somerandomcube.github.io/cubelab/icons/card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0c0d10" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
+  <!-- /head -->
+  <link rel="stylesheet" href="css-6fad188e/style.css" />
+  <link rel="stylesheet" href="css-6fad188e/smart.css" />
+  <link rel="stylesheet" href="css-6fad188e/record.css" />
+  <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
+  <!-- preload: tools/preload.py -->
+  <link rel="modulepreload" href="js-871513dc/nav.js" />
+  <link rel="modulepreload" href="js-871513dc/record/app.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/cube/cube.js" />
+  <link rel="modulepreload" href="js-871513dc/smart/hub.js" />
+  <link rel="modulepreload" href="js-871513dc/smart/auto.js" />
+  <link rel="modulepreload" href="js-871513dc/smart/connect.js" />
+  <link rel="modulepreload" href="js-871513dc/smart/guide.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/app/capture.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/app/recorder.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/smart/session.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/app/model.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/app/phonecam.js" />
+  <link rel="modulepreload" href="js-871513dc/scramble.js" />
+  <link rel="modulepreload" href="js-871513dc/state.js" />
+  <link rel="modulepreload" href="js-871513dc/record/folder.js" />
+  <link rel="modulepreload" href="js-871513dc/record/look.js" />
+  <link rel="modulepreload" href="js-871513dc/record/spots.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/smart/ble.js" />
+  <link rel="modulepreload" href="js-871513dc/smart/quat.js" />
+  <link rel="modulepreload" href="js-871513dc/smart/solve.js" />
+  <link rel="modulepreload" href="js-871513dc/smart/human.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/app/adb.js" />
+  <link rel="modulepreload" href="js-871513dc/vendor.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/app/calib.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/track/orient.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/track/colour.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/smart/gan4.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/smart/helper.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/app/acquire.js" />
+  <link rel="modulepreload" href="js-871513dc/camera/track/frontA.js" />
+  <!-- /preload -->
+</head>
+<body>
+  <header class="topbar" data-page="record"></header>
+  <main class="r-main">
+    <header class="r-head">
+      <h1>Record solves</h1>
+      <p>The camera films you while your Bluetooth cube writes down every turn. Camera Cube learns from these videos. They stay on this computer.</p>
+    </header>
+
+    <section class="card r-run" id="run" data-phase="idle">
+      <div class="r-top"><span class="r-live" aria-hidden="true"></span><span id="runSpot"></span><span class="r-space"></span>
+        <button type="button" class="btn ghost" id="btnToss" hidden title="Escape">Start this one over</button><button type="button" class="btn" id="btnStop" hidden>Stop filming</button></div>
+      <h2 id="runTitle" role="status"></h2>
+      <p class="r-more" id="runMore"></p>
+      <div class="scramble follow r-scr" id="scr"></div>
+      <div class="scr-fix" id="scrFix"></div>
+      <div class="r-time" id="time"></div>
+      <button type="button" class="btn primary r-big" id="btnGo" hidden>The camera is ready</button>
+      <p class="r-say" id="say" role="status"></p>
+    </section>
+
+    <div class="r-grid">
+      <section class="card r-cam">
+        <div class="r-stage" id="stage"><video id="video" playsinline muted></video><div class="r-empty" id="camEmpty">Camera off</div></div>
+        <div class="r-checks">
+          <span class="r-chk" id="ckFps"><small>Pictures</small><b>–</b></span>
+          <span class="r-chk" id="ckLight"><small>Light</small><b>–</b></span>
+          <span class="r-chk" id="ckCube"><small>Cube in view</small><b>–</b></span>
+          <span class="r-chk" id="ckRead"><small>Stickers read</small><b>–</b></span>
+        </div>
+        <p class="r-advice" id="advice"></p>
+      </section>
+
+      <section class="card r-setup">
+        <ol class="r-steps">
+          <li id="stCam" data-state="todo"><div><b>Camera</b><span class="rs-say"></span></div>
+            <div class="r-row"><select id="camPick" class="select" aria-label="Camera"></select><button type="button" class="btn primary" id="btnCam">Start camera</button></div>
+            <label class="r-chkbox"><input type="checkbox" id="turned" /> The camera hangs upside down</label></li>
+          <li id="stCube" data-state="todo"><div><b>Cube</b><span class="rs-say"></span></div>
+            <div class="r-row"><button type="button" class="btn primary" id="btnCube">Connect cube</button><button type="button" class="btn" id="btnSolved" hidden>It is solved</button></div></li>
+          <li id="stDir" data-state="todo"><div><b>Folder</b><span class="rs-say"></span></div>
+            <div class="r-row"><button type="button" class="btn primary" id="btnDir">Choose folder</button></div></li>
+          <li id="stNames" class="r-names"><label>Cube<input type="text" id="nameCube" class="text-input" autocomplete="off" placeholder="GAN i4" /></label><label>Camera<input type="text" id="nameCam" class="text-input" autocomplete="off" placeholder="S24 Ultra back" /></label></li>
+        </ol>
+        <button type="button" class="btn primary xl" id="btnStart" disabled>Start filming</button>
+        <p class="r-why" id="startWhy"></p>
+        <p class="r-gpu" id="gpuNote" hidden>This browser runs without your graphics card, which makes all 3D and video slower. In Opera: Settings → System → “Use hardware acceleration when available”, then restart Opera.</p>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="r-title"><h2>First: 12 solves from three places</h2><span id="n1"></span></div>
+      <p class="r-note">You are at the bottom, looking up. These 12 show which place works best, so do them before anything else.</p>
+      <div class="r-spots three" id="round1"></div>
+      <details id="more"><summary>Then: more variety, about 80 solves <span id="n2"></span></summary>
+        <p class="r-note">One thing changes per block of 10. In any order, on any day; skip what you can’t do.</p>
+        <div class="r-spots" id="round2"></div></details>
+    </section>
+
+    <section class="card" id="clips" hidden>
+      <div class="r-title"><h2>Recorded</h2><span id="clipSum"></span></div>
+      <div class="r-tablewrap"><table class="r-table"><thead><tr><th></th><th>Where</th><th>Time</th><th>Turns</th><th>Pictures/s</th><th>Size</th><th></th><th></th></tr></thead><tbody id="clipRows"></tbody></table></div>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="js-871513dc/nav.js"></script>
+  <script type="module" src="js-871513dc/record/app.js"></script>
+</body>
+</html>

@@ -34,7 +34,7 @@ async function loadOrt(prefer) {
     ortPromise = (async () => {
       const useGpu = prefer !== 'wasm' && 'gpu' in navigator && (await navigator.gpu.requestAdapter().catch(() => null));
       const ort = await import(ORT_BASE + (useGpu ? 'ort.webgpu.min.mjs' : 'ort.wasm.min.mjs'));
-      ort.env.wasm.wasmPaths = ORT_BASE;
+      ort.env.wasm.wasmPaths = ORT_BASE; ort.env.logLevel = 'error';
       return { ort, ep: useGpu ? 'webgpu' : 'wasm' };
     })();
   }
@@ -101,7 +101,7 @@ export class FrontEndB {
   async init() {
     const { ort, ep } = await loadOrt(this.o.ep);
     this.ort = ort; this.ep = ep;
-    this.session = await ort.InferenceSession.create(this.o.modelUrl, { executionProviders: [ep], graphOptimizationLevel: 'all' });
+    this.session = await ort.InferenceSession.create(this.o.modelUrl, { executionProviders: [ep], graphOptimizationLevel: 'all', logSeverityLevel: 3 });
     this.input = new Float32Array(3 * IN * IN);
     return ep;
   }

@@ -154,8 +154,9 @@ export function openRun({ block, k, focus, num, steps, next, onNext, onClose }) 
     } else { const list = day(k).flow, was = before(k, 'flow', (x) => x.n); big = list.length ? mean(list.map((x) => x.n)).toFixed(1) : '–'; lines.push('stops in an F2L, on average.'); if (was !== null) lines.push(`Earlier days: ${was.toFixed(1)}.`); }
     const nx = next(); return `<div class="s3-sum"><h2>${esc(block.title)}: done</h2><div class="s3-big">${big}</div>${lines.map((l) => `<p>${l}</p>`).join('')}<div class="btn-row center">${btn('next', nx ? `Next: ${esc(nx.title)}` : 'Finish', { key: cubeOn() ? 'U4' : 'Space', cls: 'primary' })}${btn('more', 'Do more')}</div>${cubeOn() ? roundHint() : ''}</div>`;
   }
-  function picture() { // the live cube, or the scrambled cube as a picture
-    const box = $('.tv-img'); if (live) { live.destroy(); live = null; } if (still) { still.destroy(); still = null; } box.innerHTML = ''; if (sum) return; if (cubeOn()) { live = liveCube(box); return; } if (!scr) return;
+  function picture() { // the live cube, or the scrambled cube as a picture; one view for the whole block
+    const box = $('.tv-img'), want = sum ? '' : cubeOn() ? 'live' : scr ? 'still' : ''; if (live && want !== 'live') { live.destroy(); live = null; } if (still && want !== 'still') { still.destroy(); still = null; } if (!live && !still) box.innerHTML = '';
+    if (want === 'live') { live = live || liveCube(box); return; } if (!want) return; if (still) { still.set(scrambledState(scr.alg)); return; }
     const at = scr; import('../smart/view3d.js').then(({ CubeView }) => { if (!alive || at !== scr || live || still) return; const cv = document.createElement('canvas'); cv.className = 'sx-live'; cv.setAttribute('aria-label', 'The scrambled cube'); box.append(cv); try { still = new CubeView(cv); still.set(scrambledState(scr.alg)); } catch { cv.remove(); } });
   }
   function redraw() { if (!alive) return; tools(); side(); scramble(); zone(); el.classList.toggle('sum', sum); if (sum) picture(); }
@@ -193,5 +194,5 @@ export function openRun({ block, k, focus, num, steps, next, onNext, onClose }) 
   window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);
   navigator.wakeLock?.request('screen').then((l) => { if (alive) lock = l; else l.release(); }).catch(() => {});
   prefetch('333'); redraw(); if (kind === 'cross') setTimeout(() => import('../smart/cross.js').then((m) => m.solveCrosses(C.solved(), { max: 1 })), 300); load(); // the cross table takes a moment the first time
-  return { close, get scramble() { return scr && scr.alg; }, get last() { return last; }, busy };
+  return (el.run = { close, get scramble() { return scr && scr.alg; }, get ready() { return run.ready; }, get last() { return last; }, busy }); // on the element too: for the tests
 }

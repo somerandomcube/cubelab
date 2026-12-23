@@ -116,6 +116,8 @@ async function gen(ev) {
   }
 }
 
+/** the next scramble will be this one (tests with a solve that belongs to it) */
+export async function putNext(ev, alg) { if (pending[ev]) await pending[ev]; ready[ev] = { alg, official: false }; }
 export function prefetch(ev) {
   if (ready[ev] || pending[ev]) return;
   pending[ev] = gen(ev).then((s) => { ready[ev] = s; pending[ev] = null; });

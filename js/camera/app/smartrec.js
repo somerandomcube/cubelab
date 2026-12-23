@@ -110,6 +110,10 @@ export function initSmart(st) {
 
   const newRecorder = () => new ClipRecorder({ width: st.cap.aw, height: st.cap.ah, ...st.cap.clipRate(5_000_000) }).start();
 
+  /** what went wrong in the cube's log so far: a clip gets only what happened while it was filmed */
+  const counts = () => { const l = sm.cube.log; return { mismatches: l.mismatches || 0, recovered: l.recovered || 0, worked: l.worked || 0, jumps: l.jumps || 0 }; };
+  const since = (now, base) => Object.fromEntries(Object.keys(now).map((k) => [k, now[k] - base[k]]));
+
   async function start() {
     const cal = loadCalibration();
     if (!cal) { say('Run Setup first, in this browser and with this cube: the recordings use its colours and camera position.'); return; }
@@ -129,7 +133,7 @@ export function initSmart(st) {
       st.cap.start(st.onFrame, { maxWidth: cal.width, flip: st.flip, turned: !!cal.turned });
       st.cap.recordOnly = true;   // every camera frame, no live tracking (as in the drills)
       sm.cal = cal; sm.rec = await newRecorder(); sm.packets = [];
-      sm.session = new SmartSession();
+      sm.session = new SmartSession(); sm.base = counts();
       sm.session.begin(performance.now(), sm.cube.log.state);
       st.cap.onCanvas = (canvas, t) => { if (sm.rec) sm.rec.add(canvas, t); };
       sm.timer = setInterval(tick, 100); sm.seen = { frames: 0, t: performance.now() }; awake(true); nextScramble();
@@ -153,18 +157,18 @@ export function initSmart(st) {
     sm.cutting = true;
     try {
       const next = await newRecorder();
-      const done = sm.session.clip, ms = why === 'solved' ? sm.session.time() : null, rec = sm.rec, packets = sm.packets;
-      sm.rec = next; sm.packets = [];
+      const done = sm.session.clip, ms = why === 'solved' ? sm.session.time() : null, rec = sm.rec, packets = sm.packets, now = counts(), base = sm.base;
+      sm.rec = next; sm.packets = []; sm.base = now;
       sm.session.begin(performance.now(), sm.cube.log.state);
       if (why === 'solved') nextScramble();
-      await save(done, rec, packets, why, ms);
+      await save(done, rec, packets, why, ms, since(now, base));
     } finally { sm.cutting = false; }
   }
 
-  async function save(c, rec, packets, why, ms = null) {
+  async function save(c, rec, packets, why, ms, log) {
     if (rec.frames < 10) { rec.cancel(); alarm(); say('That solve wasn’t filmed (no picture came in), so nothing was saved for it.'); return; }
     const secs = (performance.now() - c.t0) / 1000, clip = await rec.stop();
-    const cal = sm.cal, when = new Date().toISOString(), stamp = when.slice(0, 19).replace(/[:T]/g, '-'), log = sm.cube.log;
+    const cal = sm.cal, when = new Date().toISOString(), stamp = when.slice(0, 19).replace(/[:T]/g, '-');
     const json = {
       kind: 'camera-cube-smart', v: 1, when, ended: why, ...readLabels(), smartCube: sm.cube.model || sm.cube.name, note: $('#drillNote').value.trim(),
       // moves: m = turn by centre colour (white U, green F), tc = the cube's clock, tl = arrival on the page's clock (ms); tc null = recovered from the cube's history
@@ -193,7 +197,7 @@ export function initSmart(st) {
     const c = s.clip, rec = sm.rec;
     sm.session = null; sm.rec = null;
     try {
-      if (c.moves.length) await save(c, rec, sm.packets, 'stopped'); else rec.cancel();
+      if (c.moves.length) await save(c, rec, sm.packets, 'stopped', null, since(counts(), sm.base)); else rec.cancel();
       say(message || 'Session stopped.');
     } catch (e) { say('Couldn’t save the last clip: ' + e.message); } finally { sm.busy = false; $('#smTime').textContent = ''; show(); }
   }

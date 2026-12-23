@@ -5,12 +5,12 @@
 // it only has to write a WebM file here, which it does.)
 // Without WebCodecs (e.g. Firefox) there is no recording: the page says so.
 
-const MUXER_URL = 'https://cdn.jsdelivr.net/npm/webm-muxer@5.1.4/build/webm-muxer.mjs';
+const MUXER_URL = new URL('../../../vendor/webm-muxer/webm-muxer.mjs', import.meta.url).href;   // 5.1.4, ours to serve
 let muxerMod = null;
 const loadMuxer = () => (muxerMod ||= import(MUXER_URL));
 
 const CODECS = [
-  { codec: 'vp09.00.10.08', webm: 'V_VP9' },
+  { codec: 'vp09.00.40.08', webm: 'V_VP9' },   // level 4: up to 1080p (1.0 is meant for 256 pixels wide)
   { codec: 'vp8', webm: 'V_VP8' },
 ];
 
@@ -50,6 +50,8 @@ export class ClipRecorder {
     if (!this.ready || this.error) return false;
     if (this.encoder.encodeQueueSize > 8) { this.dropped++; return false; }   // never build a backlog
     if (this.t0 === null) this.t0 = t;
+    if (this.tLast !== undefined && t <= this.tLast) t = this.tLast + 0.1;   // the file format wants times that go up
+    this.tLast = t;
     const frame = new VideoFrame(source, { timestamp: Math.round((t - this.t0) * 1000) });
     const key = t - this.lastKey >= this.keyEveryMs;
     if (key) this.lastKey = t;

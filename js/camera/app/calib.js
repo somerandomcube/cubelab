@@ -57,6 +57,9 @@ const yawOf = (Rwc) => (Math.atan2(Rwc[6], -Rwc[8]) * 180) / Math.PI;
 /** Vertical field of view guess for a phone/webcam stream (the sheet would have measured it). */
 export const defaultFovY = (w, h) => (h > w ? 66 : w / h > 1.6 ? 44 : 52);
 
+let USE_NET = true;
+export const _useNet = (on) => { USE_NET = on; };   // (to measure the difference)
+
 /** Best of the 24 orientations of a solved cube for front-end B's reads (body slots).
  *  scheme: SOLVED (default) or the mirrored scheme. */
 export function bestOrientation(reads, scheme = SOLVED) {
@@ -65,7 +68,10 @@ export function bestOrientation(reads, scheme = SOLVED) {
   for (let s = 0; s < 54; s++) {
     const r = reads[s];
     if (!r) continue;
-    let b = 0; for (let c = 1; c < 6; c++) if (r.p[c] > r.p[b]) b = c;
+    // the network's own colour where it has one, as the tracker does (observer.js 'auto'): r.p is a guess from
+    // average sticker colours until Setup has seen this cube, and on a phone's picture often a bad one
+    const p = USE_NET && r.pNet ? r.pNet : r.p;
+    let b = 0; for (let c = 1; c < 6; c++) if (p[c] > p[b]) b = c;
     am[s] = b; n++;
   }
   let best = -1, ba = -1, second = 0;

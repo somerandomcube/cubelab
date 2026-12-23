@@ -2,6 +2,7 @@
 // Everything that uses a cube listens here, so it never matters which one is connected.
 //   on('status' | 'move' | 'gyro' | 'state' | 'battery', fn) → unsubscribe ('hand': you start connecting by hand, 'cube' or 'virtual', or that ended, '')
 //   move: { m: "R" | "R'", p, dir, t (ms, performance clock, smoothed by the cube's own clock), q, state }
+//   'raw' (what the cube itself said, for recordings): { move: {m, tc, tl, state…} } | { gyro: [w x y z] } | { packet: bytes }, each with t
 
 import * as C from '../camera/cube/cube.js';
 import { SmartCube, NeedMac, pickCube, findKnown, smartSupported, bluetoothState, bluetoothText, helperCan, NoHelper } from '../camera/smart/ble.js';
@@ -81,6 +82,9 @@ export const supported = () => smartSupported() || helperCan();
 export { NeedMac, NoHelper, bluetoothState, bluetoothText, helperCan };
 export const connected = () => cube.status === 'on';
 
+/** the real cube's own log: { mismatches, recovered, worked, jumps, state } or null */
+export const cubeLog = () => (dev && dev.sc && dev.sc.log) || null;
+
 /** nothing connected, and nobody is connecting by hand */
 export const free = () => cube.status === 'off' && !hands;
 /** What you do by hand comes first: 'hand' stops the search that runs by itself (auto.js) and says when it may go on. */
@@ -107,8 +111,9 @@ export async function connectKnown(signal, looking) {
 async function open(mac, signal = null) {
   const me = dev, mine = () => dev === me && me.sc === sc; // an earlier connection to the same cube has nothing to say any more
   const sc = new SmartCube(dev.device, {
-    move: (mv, t) => { if (mine()) onMove(mv.m, mv.tc, t, mv.state, mv.te); },
-    gyro: (q, t) => { if (mine()) onGyro(q, t); },
+    move: (mv, t) => { if (!mine()) return; emit('raw', { move: mv, t }); onMove(mv.m, mv.tc, t, mv.state, mv.te); },
+    gyro: (q, t) => { if (!mine()) return; emit('raw', { gyro: q, t }); onGyro(q, t); },
+    packet: (b, t) => { if (mine()) emit('raw', { packet: b, t }); },
     state: (log) => { if (mine() && log.state) { const same = C.equal(cube.state, log.state); cube.state = log.state; if (!same) emit('state', cube.state); } },
     info: (c) => { if (!mine()) return; cube.battery = c.battery ?? cube.battery; if (c.model) cube.name = c.model; emit('battery', cube); },
     closed: () => { if (mine() && cube.status === 'on') { setStatus('off', { kind: null, q: null, hasGyro: false }); } },

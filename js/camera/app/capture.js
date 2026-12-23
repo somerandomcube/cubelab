@@ -10,7 +10,7 @@ export class Capture {
   constructor(video) {
     this.video = video;
     this.stream = null; this.track = null;
-    this.times = []; this.dropped = 0; this.delivered = 0; this.camFrames = 0;
+    this.times = []; this.diffs = []; this.dropped = 0; this.delivered = 0; this.camFrames = 0;
     this.running = false; this.busy = false;
     this.exposure = 'unknown';
     this.usb = null;          // the phone over USB, while that is the camera
@@ -80,7 +80,7 @@ export class Capture {
   }
 
   _reset() {
-    this.times = []; this.dropped = 0; this.delivered = 0; this.camFrames = 0;
+    this.times = []; this.dropped = 0; this.delivered = 0; this.camFrames = 0; this.lastT = undefined;
     this.diffs = []; this.thumbPrev = null; this.thumbT = 0;
     const { label } = this.settings();
     try { if (label) localStorage.setItem('cubelab.camera.device', label); } catch { /* ignore */ }
@@ -130,7 +130,8 @@ export class Capture {
     if (!stream || this.usb) return;
     v.requestVideoFrameCallback((now, md) => {
       if (this.stream !== stream) return;   // another camera was opened meanwhile
-      const t = md.captureTime ?? md.expectedDisplayTime ?? now;
+      // always later than the last one, also when the camera's clock steps back a little: the recorder and the decoder rely on it
+      const t = this.lastT = Math.max((this.lastT ?? -Infinity) + 0.1, md.captureTime ?? md.expectedDisplayTime ?? now);
       this.times.push(t); if (this.times.length > 120) this.times.shift();
       this.camFrames++;
       try { this._thumb(now); } catch { /* ignore */ }

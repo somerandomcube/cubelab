@@ -8,7 +8,7 @@
 // 2026-11-24 a separate "yours" model existed (better on the user's clips, slightly worse on Cubed
 // Core). The colour-head model (2026-11-25, docs/camera-cube-user-setup.md) is better on both, so it
 // replaced the general model and the separate one was removed: the Train tab's choice only shows
-// when a b_seg_user.onnx exists.
+// when a b_seg_user.onnx exists and models/camera/index.json says "yours": true.
 
 const KEY = 'cubelab.camera.model';
 // Resolved from this file, not the site root: online the site lives under /cubelab/, where
@@ -19,9 +19,10 @@ const M = (f) => new URL(`../../../models/camera/${f}`, import.meta.url).href;
 export const MODELS = { general: M('b_seg_fast.onnx'), yours: M('b_seg_user.onnx') };
 
 let existsP = null;
-/** Is a model trained on this setup installed? */
+/** Is a model trained on this setup installed? models/camera/index.json says so ({ "yours": true }): asking for the
+ *  file itself put a "not found" error on every visit. */
 export function userModelExists() {
-  existsP ||= fetch(MODELS.yours, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
+  existsP ||= fetch(M('index.json')).then((r) => r.json()).then((j) => !!j.yours).catch(() => false);
   return existsP;
 }
 

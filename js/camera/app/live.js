@@ -362,7 +362,7 @@ export function initLive(st) {
       const at = lv.cam.gapAt !== null ? ` at ${((lv.cam.gapAt - tm.startT) / 1000).toFixed(1)} s` : '';
       items.push(['bad', `The camera ${camera.maxGapMs > 300 ? `stopped sending for ${(camera.maxGapMs / 1000).toFixed(1)} s${at}` : 'was slow'} (${camera.fps} fps over the solve). Turns in a stall are filled in from the frames on both sides — up to 4 of them; more than that can't be recovered. A USB camera, or the phone app on USB, avoids stalls.`]);
     }
-    items.push([saved ? 'good' : 'bad', saved ? 'Saved to your 3×3 session (📷 in the timer’s list).' : 'Could not save (browser storage unavailable).']);
+    items.push([saved ? 'good' : 'bad', saved ? 'Saved to your 3×3 session (marked with a small camera in the timer’s list).' : 'Could not save (browser storage unavailable).']);
     verdict($('#liveMsg'), items);
   }
 
