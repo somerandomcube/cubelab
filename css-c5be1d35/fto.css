@@ -101,7 +101,7 @@ html, body { min-width: 360px; }
 .solution-tokens .tok:hover { background: var(--panel-border); }
 .solution-tokens .tok.done { color: var(--muted); }
 .solution-tokens .tok.rot { color: var(--accent2); font-style: italic; }
-.solution-tokens .tok.cur { background: var(--accent-fill); color: #fff; }
+.solution-tokens .tok.cur { background: var(--accent-fill); color: var(--accent-ink, #fff); }
 .method-note { margin: 0 0 10px; line-height: 1.5; }
 .method-note .mono { color: var(--text); }
 .solution-tokens.stale { opacity: 0.45; }

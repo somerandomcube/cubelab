@@ -3,15 +3,18 @@
 
 const NAMES = { 'index.html': 'The timer', 'sprint3.html': '3×3 Sprint', 'stats.html': 'Stats', 'algs.html': 'Algs', 'zbll.html': 'ZBLL', 'lbt.html': 'FTO Algs', 'bld.html': 'BLD' };
 const PRE = 'cubelab.start.';
+const leftAt = (r) => { const l = r.s.at(-1); return l && l[0] === 'left' ? l[1] : 0; };
+/** left within 2 s: once can be a slow moment, twice on the same page is not */
+const quick = (r) => leftAt(r) > 0 && leftAt(r) < 2000;
 
-/** the starts that never got on screen, oldest first; anything younger than 6 s may still be on its way in another tab */
+/** the starts that never got on screen, oldest first; one younger than 6 s that wasn't left may still be on its way in another tab */
 export function blanks(now = Date.now()) {
   const out = [];
   try {
     for (const k of Object.keys(localStorage)) {
       if (!k.startsWith(PRE)) continue;
       let r = null; try { r = JSON.parse(localStorage.getItem(k)); } catch { /* cut off */ }
-      if (!r || !Array.isArray(r.s) || now - r.t > 3 * 864e5) localStorage.removeItem(k); else if (now - r.t > 6000) out.push({ k, ...r });
+      if (!r || !Array.isArray(r.s) || now - r.t > 3 * 864e5) localStorage.removeItem(k); else if (now - r.t > 6000 || leftAt(r)) out.push({ k, ...r });
     }
   } catch { /* storage off */ }
   return out.sort((a, b) => a.t - b.t);
@@ -24,9 +27,9 @@ export function reportOf(list) {
 }
 
 export function sayBlanks() {
-  const list = blanks(); if (!list.length || document.querySelector('.start-note')) return;
-  const b = list[list.length - 1], el = document.createElement('div'); el.className = 'start-note'; el.setAttribute('role', 'status');
-  const text = document.createElement('p'); text.textContent = `${NAMES[b.p] || b.p} stayed blank at ${new Date(b.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. It got as far as “${b.s.at(-1)[0]}”.`;
+  const list = blanks(), sure = list.filter((r) => !quick(r) || list.filter((q) => q.p === r.p).length > 1); if (!sure.length || document.querySelector('.start-note')) return;
+  const b = sure[sure.length - 1], el = document.createElement('div'); el.className = 'start-note'; el.setAttribute('role', 'status');
+  const text = document.createElement('p'); text.textContent = `${NAMES[b.p] || b.p} stayed blank at ${new Date(b.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. It got as far as “${(b.s.filter((x) => !/^(left|out of sight)$/.test(x[0])).at(-1) || b.s[0])[0]}”.`;
   const copy = document.createElement('button'), hide = document.createElement('button'); copy.className = 'btn sm'; hide.className = 'btn sm ghost'; copy.textContent = 'Copy what happened'; hide.textContent = 'Hide';
   copy.addEventListener('click', async () => { const t = reportOf(list); try { await navigator.clipboard.writeText(t); copy.textContent = 'Copied'; } catch { prompt('Copy this', t); } });
   hide.addEventListener('click', () => { clear(list); el.remove(); });

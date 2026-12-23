@@ -198,7 +198,7 @@ html, body { min-width: 360px; }
 }
 .train-btn + .learn-btn { margin-left: 0; }
 .train-btn:hover { color: var(--text); background: var(--panel-2); }
-.train-btn[aria-pressed='true'] { color: #fff; background: var(--accent-fill); border-color: var(--accent-fill); }
+.train-btn[aria-pressed='true'] { color: var(--accent-ink, #fff); background: var(--accent-fill); border-color: var(--accent-fill); }
 .case.selected { box-shadow: 0 0 0 2px var(--accent); }
 
 .group-sel {
@@ -221,7 +221,7 @@ html, body { min-width: 360px; }
 
 .watch {
   font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
-  background: color-mix(in srgb, var(--warn) 13%, transparent); color: color-mix(in srgb, var(--warn) 72%, var(--text));
+  background: color-mix(in srgb, var(--warn) 13%, transparent); color: color-mix(in srgb, var(--warn) 45%, var(--text));
 }
 .watch:hover { background: rgba(239, 68, 68, 0.24); text-decoration: none; }
 
@@ -231,7 +231,7 @@ html, body { min-width: 360px; }
 .play-btn {
   flex-shrink: 0; border: none; cursor: pointer;
   font: 700 11px var(--font); padding: 3px 7px; border-radius: 6px;
-  background: color-mix(in srgb, var(--warn) 16%, transparent); color: color-mix(in srgb, var(--warn) 72%, var(--text));
+  background: color-mix(in srgb, var(--warn) 16%, transparent); color: color-mix(in srgb, var(--warn) 45%, var(--text));
 }
 .play-btn:hover { background: color-mix(in srgb, var(--warn) 30%, transparent); color: var(--text); }
 
