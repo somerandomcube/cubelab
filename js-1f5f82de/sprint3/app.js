@@ -18,12 +18,14 @@ import { esc, btn, onAct } from '../sprint/ui.js';
 import { store, avgMs, effMs, toast } from '../state.js';
 
 const $ = (id) => document.getElementById(id), sec = (ms) => (ms === null || ms === undefined ? '–' : Number.isFinite(ms) ? (ms / 1000).toFixed(2) : 'DNF'), mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+// what the recorder in the head writes down, in case this page stays blank again (it did for the user on 23 Dec 2026, cause unknown)
+const step = (n) => globalThis.startStep?.(n);
 let K = dayKey(), num = null, few = 0, reading = '', open = null, stale = false; // num: what your recorded solves say, or null while there are too few
 
 // ---------------------------------------------------------------- what your solves say
 async function read() {
   const solves = recorded(); if (!solves.length) { num = null; few = 0; reading = ''; return; }
-  const all = await studyAll(solves, (d, n) => { reading = d < n ? `Reading solve ${d} of ${n}…` : ''; const e = $('busy'); if (e) e.textContent = reading; }), by = ['cfop', 'zz'].map((m) => all.filter((s) => s.method === m)).sort((a, b) => b.length - a.length)[0]; reading = '';
+  const all = await studyAll(solves, (d, n) => { step(`solve ${d} of ${n} read`); reading = d < n ? `Reading solve ${d} of ${n}…` : ''; const e = $('busy'); if (e) e.textContent = reading; }), by = ['cfop', 'zz'].map((m) => all.filter((s) => s.method === m)).sort((a, b) => b.length - a.length)[0]; reading = '';
   few = by.length; if (by.length < 5) { num = null; return; }
   const u = summary(by), stats = caseStats(by), sets = {}; for (const id of ['oll', 'pll', 'f2l']) { const set = await loadSet(id), w = worthDrilling(stats, set, by.length); sets[id] = { set, usual: w.usual, list: w.list, save: w.list.reduce((a, x) => a + x.save, 0) }; }
   num = { solves, list: by, u, sets, usual: usualGroups(u), worth: { look: u.pillars.wait.save, moves: u.pillars.moves.save, speed: u.pillars.tps.save, cases: sets.oll.save + sets.pll.save } }; target();
@@ -109,7 +111,7 @@ function chart() {
   const all = coldAverages().filter((c) => c.ao5), box = $('cold'); box.innerHTML = `<div class="card-title">Cold average, day by day</div>${all.length < 2 ? `<p class="hint">${all.length ? `${sec(all[0].ao5)} on ${dayName(all[0].k)}. ` : ''}This fills up with the first five solves of every day. They’re the fairest comparison: the same five, before you’re warm.</p>` : '<div></div>'}`;
   if (all.length >= 2) lineChart(box.lastElementChild, { series: [{ name: 'Cold average', values: all.map((c) => c.ao5 / 1000), color: 'var(--accent)' }], xName: (i) => dayName(all[i].k), xTick: (i) => dayName(all[i].k), fmt: (v) => `${v.toFixed(2)} s`, tickFmt: (v) => v.toFixed(1), height: 170, label: 'Cold average by day', trim: false });
 }
-function paint() { if (open) return; note(K, today()); hero(); session(); worth(); now(); goal(); cases(); chart(); }
+function paint() { if (open) return; note(K, today()); for (const [n, f] of [['top', hero], ['session', session], ['what helps', worth], ['averages', now], ['goal', goal], ['cases', cases], ['chart', chart]]) { step(n); f(); } }
 
 // ---------------------------------------------------------------- buttons, days, other tabs
 onAct(document.querySelector('main'), {
@@ -121,4 +123,5 @@ onRound(() => start(nextOpen().id), { when: () => !open && !!nextOpen(), step: (
 document.addEventListener('solves-changed', () => { if (open) stale = true; else paint(); });
 document.addEventListener('sync-may', (e) => { if (open) e.preventDefault(); });
 setInterval(() => { if (!open && dayKey() !== K) { K = dayKey(); read().then(paint); paint(); } }, 30000);
-paint(); read().then(paint).catch((e) => { console.error(e); reading = ''; paint(); });
+// on screen first, then the reading: nothing in it may keep the page blank
+paint(); step('first look'); new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 500); }).then(read).then(paint).catch((e) => { console.error(e); reading = ''; paint(); });

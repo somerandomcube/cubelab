@@ -1,5 +1,5 @@
-// Timer tab, laid out like csTimer: button block with the logo, scramble bar, session panel with
-// current / best / target, LCD time, tool panels bottom right. Named sessions, WCA inspection,
+// Timer tab, laid out like csTimer (the user didn't like the tape layout as the normal one, 23 Dec 2026: Options → Display → Layout has it,
+// with the last solve as a tape under the time: tape.js, css/tape.css). It has the button block with the logo, scramble bar, session panel with current / best / target, LCD time, tool panels. Named sessions, WCA inspection,
 // typing mode, case scrambles, csTimer import/export, and a live Bluetooth cube (timer-smart.js).
 
 import {
@@ -16,6 +16,7 @@ import { SETS, setById, setScramble } from './smart/sets.js';
 import { DAILY, dailyScramble, doneToday, nextDay } from './daily.js';
 import { initTools, updateTools, graphSvg } from './timer-tools.js';
 import { initSmart, smart } from './timer-smart.js';
+import { initTape, showTape, tapeOn } from './tape.js';
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -33,7 +34,8 @@ const OPTS = [
   { tab: 'timer', id: 'update', label: 'While the timer runs, show', note: '', type: 'choice', def: 'full', choices: [['full', '0.01'], ['tenths', '0.1'], ['seconds', '1 s'], ['none', 'nothing']] },
   { tab: 'timer', id: 'phases', label: 'Phases', note: 'Split a solve, e.g. 2 for BLD memo / execution: each key press ends a phase', type: 'choice', def: 1, choices: [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']] },
   { tab: 'timer', id: 'focus', label: 'Hide everything while timing', note: '', type: 'bool', def: true },
-  { tab: 'look', id: 'font', label: 'Digits', note: '', type: 'choice', def: 'lcd', choices: [['lcd', 'LCD'], ['plain', 'plain']] },
+  { tab: 'look', id: 'layout', label: 'Layout', note: 'The tape shows every turn of your last solve under the time. csTimer’s has the times and the tools around it.', type: 'choice', def: 'cst', choices: [['cst', 'like csTimer'], ['tape', 'the tape']] },
+  { tab: 'look', id: 'font', label: 'Digits', note: 'In the csTimer layout', type: 'choice', def: 'lcd', choices: [['lcd', 'LCD'], ['plain', 'plain']] },
   { tab: 'look', id: 'size', label: 'Time size', note: '', type: 'choice', def: 'm', choices: [['s', 'small'], ['m', 'medium'], ['l', 'large']] },
   { tab: 'look', id: 'diff', label: 'Difference from the last solve', note: 'Like (+1.78) next to the time', type: 'bool', def: true },
   { tab: 'look', id: 'digits', label: 'Show milliseconds', note: 'Three decimals in the times list', type: 'bool', def: false },
@@ -54,6 +56,9 @@ function loadOpts() {
   return o;
 }
 const opts = loadOpts();
+/** which panels show: each layout has its own; the tape starts without any */
+const panels = () => (opts.layout !== 'tape' ? opts.panels : { scr: true, list: false, tools: false, ...(opts.tp || {}) });
+function togglePanel(k) { const on = { ...panels(), [k]: !panels()[k] }; if (opts.layout !== 'tape') opts.panels = on; else opts.tp = on; saveOpts(); applyOpts(); }
 const saveOpts = () => { try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch { /* ignore */ } };
 
 // ------------------------------------------------------------------ scramble state
@@ -156,7 +161,7 @@ let holdFromInspection = false;
 let shown = '0.00';
 function setDisplay(text, cls = '') {
   shown = text;
-  setDigits(els.time, text, { plain: opts.font === 'plain' });
+  setDigits(els.time, text, { plain: opts.font === 'plain' || tapeOn() });
   const want = 'timer-display' + (els.time._cells ? ' lcd' : '') + (cls ? ' ' + cls : '');
   if (els.time.className !== want) els.time.className = want;
   if (cls !== 'running') els.time.setAttribute('aria-label', text);
@@ -275,6 +280,7 @@ function startRun(at) {
   if (opts.focus) document.body.classList.add('timing');
   els.hint.textContent = '';
   els.last.textContent = '';
+  if (tapeOn() && scrollY) scrollTo(0, 0);
   smart.started(at);
   raf = requestAnimationFrame(tick);
 }
@@ -295,6 +301,7 @@ const fromCube = {
   unscrambled() { if (tState === 'inspecting') cancelTimer(); else if (tState === 'idle' || tState === 'stopped') { showLast(); renderStats(); } },
   canStart: () => tState === 'idle' || tState === 'stopped' || tState === 'inspecting',
   start: startRun,
+  cancel: cancelTimer,
   split(at) { if (!splits.length) { splits.push(Math.round(at - t0)); showSplits(); } },
   stop: (at, extra) => stopTimer(at, extra),
 };
@@ -545,8 +552,9 @@ function renderStats() {
   if (isPB(eff, eff.at(-1), 1)) pb.push('single');
   if (isPB(rolling.ao5, a5, 5)) pb.push('ao5');
   if (isPB(rolling.ao12, a12, 12)) pb.push('ao12');
-  const link = (n, v) => `<button class="avg-link" data-n="${n}">ao${n}: ${v == null ? '-' : fmtStat(v)}</button>`;
-  els.last.innerHTML = eff.length ? link(5, a5) + link(12, a12) + (pb.length ? `<span class="pb">new best ${pb.join(' · ')}</span>` : '') : '';
+  const tape = tapeOn(), a100 = tape && eff.length >= 100 ? series(100).at(-1) : null;
+  const link = (n, v) => (tape ? (v == null ? '' : `<button class="avg-link" data-n="${n}"><b>${fmtStat(v)}</b>ao${n}</button>`) : `<button class="avg-link" data-n="${n}">ao${n}: ${v == null ? '-' : fmtStat(v)}</button>`);
+  els.last.innerHTML = eff.length ? link(5, a5) + link(12, a12) + (tape ? link(100, a100) : '') + (pb.length ? `<span class="pb">new best ${pb.join(' · ')}</span>` : '') : '';
   if (els.graph?.open) drawGraph();
   updateTools('solves');
 }
@@ -713,10 +721,14 @@ function applyOpts() {
   if (typing) setTimeout(() => els.typeInput.focus(), 0);
   els.cst.dataset.size = opts.size;
   document.body.classList.toggle('cube-hidden', !opts.showCube);
+  const tape = opts.layout === 'tape', was = tapeOn(); document.documentElement.classList.toggle('tape', tape);
+  // which session it is stays in sight: in the tape layout the picker is in the bar, not in the times panel
+  const ses = $('.side-ses'); if (tape !== ($('#tpBar').contains(ses))) (tape ? $('#tpBar') : $('#sidePanel')).prepend(ses);
   for (const [k, btn] of [['scr', '#tgScr'], ['list', '#tgList'], ['tools', '#tgTools']]) {
-    els.cst.classList.toggle(`no-${k}`, !opts.panels[k]);
-    $(btn).setAttribute('aria-pressed', !!opts.panels[k]);
+    els.cst.classList.toggle(`no-${k}`, !panels()[k]);
+    for (const b of [$(btn), $(`#tpBar [data-tp="${k}"]`)]) b?.setAttribute('aria-pressed', !!panels()[k]);
   }
+  if (tape && !was) showTape();
   renderStats();
   renderSolves();
   els.time._t = null;
@@ -847,9 +859,13 @@ export function initTimer() {
 
   // the button block
   for (const [id, k] of [['#tgScr', 'scr'], ['#tgList', 'list'], ['#tgTools', 'tools']]) {
-    $(id).addEventListener('click', (e) => { opts.panels = { ...opts.panels, [k]: !opts.panels[k] }; saveOpts(); applyOpts(); e.currentTarget.blur(); });
+    $(id).addEventListener('click', (e) => { togglePanel(k); e.currentTarget.blur(); });
   }
   $('#btnCube').addEventListener('click', (e) => { e.currentTarget.blur(); smart.openConnect(); });
+  $('#tpBar').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tp]'); if (!b) return; b.blur(); const k = b.dataset.tp;
+    if (k === 'cube') smart.openConnect(); else if (k === 'options') openOptions(); else if (k === 'files') $('#btnSessionMenu').click(); else { togglePanel(k); if (panels()[k]) $(k === 'list' ? '#sidePanel' : '#toolDock').scrollIntoView({ block: 'nearest' }); }
+  });
   const menu = (on) => { document.body.classList.toggle('menu-open', on); $('#btnMenu').setAttribute('aria-expanded', on); };
   $('#btnMenu').addEventListener('click', (e) => { menu(!document.body.classList.contains('menu-open')); e.currentTarget.blur(); });
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.topbar, #btnMenu')) menu(false); });
@@ -996,6 +1012,8 @@ export function initTimer() {
     tState === 'running' ? splitOrStop() : armDown();
   });
   zone.addEventListener('pointerup', (e) => { if (opts.input === 'typing') return; e.preventDefault(); armUp(); });
+  // in the tape layout the time is only a part of the page: while it runs, a tap anywhere stops it
+  document.addEventListener('pointerdown', (e) => { if (tState !== 'running' || !tapeOn() || activeTab() !== 'timer' || e.button > 0 || zone.contains(e.target) || document.querySelector('dialog[open]')) return; e.preventDefault(); splitOrStop(); });
   zone.addEventListener('pointercancel', () => { if (tState === 'holding' || tState === 'ready') cancelTimer(); });
 
   document.addEventListener('solves-changed', () => {
@@ -1011,6 +1029,7 @@ export function initTimer() {
 
   initTools($('#toolDock'), { opts, saveOpts, scramble: () => currentScramble, event: sessionEvent, sub: subNow, rolling: () => rolling, solves: () => session().solves, openSolve: openSolveDialog });
   initSmart({ els, opts, timer: fromCube, event: () => sessionEvent().id, scramble: () => currentScramble, solves: () => session().solves, patch: (id, x) => updateSolve(store.current, id, x) });
+  initTape({ opts, timer: fromCube, event: () => sessionEvent().id, solves: () => session().solves, open: openSolveDialog, connect: smart.openConnect, pause: (on) => smart.pause(on), ready: () => smart.ready });
 
   preload();
   renderSessions();

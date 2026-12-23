@@ -84,10 +84,10 @@ function marks() {
 function when(t) { const m = (t - Date.now()) / 60e3; return m < 60 ? `in ${Math.max(1, Math.round(m))} min` : m < 1440 ? `in ${Math.round(m / 60)} h` : `in ${Math.round(m / 1440)} days`; }
 function dots(r) { const g = r.filter((x) => x[2] !== null && x[5] !== 'q').slice(-30); if (g.length < 3) return ''; const v = g.map((x) => (x[1] || 0) + x[2]), hi = Math.max(...v); return `<div class="al-dots" title="Your last ${g.length} goes">${g.map((x, i) => `<i class="${x[3] ? (x[5] === 's' ? 'shown' : '') : 'miss'}" style="height:${Math.max(6, (100 * v[i]) / hi)}%"><u style="height:${v[i] ? (100 * (x[1] || 0)) / v[i] : 0}%"></u></i>`).join('')}</div>`; }
 async function play(alg) {
-  const { mountReplay } = await import('../smart/replay.js'); if (rp) rp.destroy(); const { alg: base } = splitAuf(alg), o = ori(), state = startFrom(base), turns = []; let t = 500, h = 0;
+  const [{ mountReplay }, { playing }] = await Promise.all([import('../smart/replay.js'), import('../smart/play.js')]); if (rp) rp.destroy(); const { alg: base } = splitAuf(alg), o = ori(), state = startFrom(base), turns = []; let t = 500, h = 0;
   for (const tok of base.split(' ')) { const r = reported(tok, h); h = r.end; r.turns.forEach((x) => turns.push({ m: x.m, t })); t += 420; }
   // the turns are in the frame you start in; the 3D cube wants them by the cube's own faces
-  const F = 'URFDLB', phys = turns.map((x) => ({ m: F[ORI[o].u2p[F.indexOf(x.m[0])]] + x.m.slice(1), t: x.t })); rp = mountReplay(document.querySelector('.al-play'), { state: toPhysical(state, o), turns: phys, hold: o }); document.querySelector('.al-play [data-play]')?.click(); document.querySelector('.al-play').scrollIntoView({ block: 'nearest' });
+  const F = 'URFDLB', phys = turns.map((x) => ({ m: F[ORI[o].u2p[F.indexOf(x.m[0])]] + x.m.slice(1), t: x.t })); rp = mountReplay(document.querySelector('.al-play'), playing({ start: toPhysical(state, o), turns: phys, home: o })); document.querySelector('.al-play [data-play]')?.click(); document.querySelector('.al-play').scrollIntoView({ block: 'nearest' });
 }
 
 // ---------------------------------------------------------------- clicks

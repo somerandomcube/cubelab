@@ -8,6 +8,7 @@ import { CubeRun, cubeBtn, cubeOn, liveCube, openConnect, on as onCube } from '.
 import * as hub from '../smart/hub.js';
 import { autoText, onAuto } from '../smart/auto.js';
 import { oneAway } from '../smart/missed.js';
+import { putRight } from '../smart/level.js';
 import { onRound, roundHint, roundDots } from '../smart/round.js';
 import { scrambledState } from '../smart/recon.js';
 import { studyOf, tips } from '../smart/study.js';
@@ -88,6 +89,7 @@ export function openRun({ block, k, focus, num, steps, next, onNext, onClose }) 
   }
   // where a solve went: every part against your goal (or your usual), the focus, and the biggest loss
   async function explain(x) {
+    putRight(x);
     const me = last, st = x.bt && x.pen !== 'dnf' ? await studyOf(x).catch(() => null) : null; if (!alive || last !== me) return; if (!st) { me.text = x.bt || !cubeOn() ? '' : 'No step times: some turns of this solve got lost.'; redraw(); return; }
     const ref = num && (num.goal || num.usual), g = st.method === 'roux' ? [] : groupsOf(st), u = num && num.u && num.u.method === st.method ? num.u : null;
     const bar = g.length ? `<div class="s3-bar">${g.map((p) => { const d = ref ? p.ms - ref[p.id] : null; return `<span class="k-${p.id}" style="flex:${Math.max(12, Math.round((100 * p.ms) / st.total))}"><b>${p.name}</b> ${sec(p.ms)}${d === null ? '' : `<i class="${d > 50 ? 'over' : d < -50 ? 'under' : ''}">${d > 0 ? '+' : '−'}${sec(Math.abs(d))}</i>`}</span>`; }).join('')}</div>${ref ? `<small>${num.goal ? `compared with the splits for your goal of ${sec(S.goal)}` : 'compared with your usual solve'}</small>` : ''}` : '';

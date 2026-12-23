@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!-- head: tools/site/heads.py -->
-  <script>(function(){if(document.hidden)return;var L=localStorage,k='cubelab.start.'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),r={p:location.pathname.split('/').pop()||'index.html',t:Date.now(),s:[]},on=1,drawn=0,put=function(){try{L.setItem(k,JSON.stringify(r))}catch(e){}},end=function(){on=0;try{L.removeItem(k)}catch(e){}},step=window.startStep=function(n){if(on){r.s.push([n,Math.round(performance.now())]);put()}};step('head');addEventListener('DOMContentLoaded',function(){step('scripts')});addEventListener('load',function(){step('loaded')});addEventListener('visibilitychange',function(){if(document.hidden&&on)end()});addEventListener('pagehide',function(){if(on){if(performance.now()<4000||drawn)end();else step('left')}});try{new PerformanceObserver(function(l,o){drawn=1;step('drawn');o.disconnect();setTimeout(function(){if(document.readyState==='complete')end();else addEventListener('load',function(){setTimeout(end,800)})},1200)}).observe({type:'paint',buffered:true})}catch(e){end()}setTimeout(function(){if(!on||drawn)return;var w=[].filter.call(document.querySelectorAll('link[rel=stylesheet]'),function(l){return!l.sheet});step(w.length?'waiting for '+w.map(function(l){return l.getAttribute('href')}).join(' '):'awake, nothing drawn, '+document.readyState+', '+document.documentElement.scrollHeight+' high, on top '+((document.elementFromPoint(innerWidth/2,innerHeight/2)||{}).className||'nothing'));w.forEach(function(l){l.remove()})},4000)})()</script>
+  <script>(function(){if(document.hidden)return;var L=localStorage,k='cubelab.start.'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),r={p:location.pathname.split('/').pop()||'index.html',t:Date.now(),s:[]},on=1,drawn=0,put=function(){try{L.setItem(k,JSON.stringify(r))}catch(e){}},end=function(){on=0;try{L.removeItem(k)}catch(e){}},step=window.startStep=function(n){if(on){r.s.push([n,Math.round(performance.now())]);put()}};step('head');addEventListener('DOMContentLoaded',function(){step('scripts')});addEventListener('load',function(){step('loaded')});var gone=function(n){if(on&&n){if(drawn||performance.now()<700)end();else{step(n);if(n==='left')on=0}}};addEventListener('visibilitychange',function(){gone(document.hidden&&'out of sight')});addEventListener('pagehide',function(){gone('left')});try{new PerformanceObserver(function(l,o){drawn=1;step('drawn');o.disconnect();var fine=function(){if(!on||document.hidden)return;if(document.body.innerText.trim().length>40)end();else step('drawn, but empty, body '+(document.body.className||'plain')+', on top '+((document.elementFromPoint(innerWidth/2,innerHeight/2)||{}).className||'nothing'))};setTimeout(function(){if(document.readyState==='complete')fine();else addEventListener('load',function(){setTimeout(fine,800)})},1200)}).observe({type:'paint',buffered:true})}catch(e){end()}setTimeout(function(){if(!on||drawn)return;var w=[].filter.call(document.querySelectorAll('link[rel=stylesheet]'),function(l){return!l.sheet});step(w.length?'waiting for '+w.map(function(l){return l.getAttribute('href')}).join(' '):'awake, nothing drawn, '+document.readyState+', '+document.documentElement.scrollHeight+' high, on top '+((document.elementFromPoint(innerWidth/2,innerHeight/2)||{}).className||'nothing'));w.forEach(function(l){l.remove()})},4000)})()</script>
   <title>3×3 Sprint · CubeLab</title>
   <meta name="description" content="A daily 3×3 session built from your own solves: what costs you the most time decides what you practise." />
   <meta property="og:title" content="3×3 Sprint · CubeLab" />
@@ -30,61 +30,61 @@
   <link rel="stylesheet" href="css-783c7dcd/sprint3.css" />
   <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
   <!-- preload: tools/preload.py -->
-  <link rel="modulepreload" href="js-d34aa275/nav.js" />
-  <link rel="modulepreload" href="js-d34aa275/sprint3/app.js" />
-  <link rel="modulepreload" href="js-d34aa275/sprint3/plan.js" />
-  <link rel="modulepreload" href="js-d34aa275/sprint3/data.js" />
-  <link rel="modulepreload" href="js-d34aa275/sprint3/measure.js" />
-  <link rel="modulepreload" href="js-d34aa275/sprint3/run.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/study.js" />
-  <link rel="modulepreload" href="js-d34aa275/algs/data.js" />
-  <link rel="modulepreload" href="js-d34aa275/algs/store.js" />
-  <link rel="modulepreload" href="js-d34aa275/algs/draw.js" />
-  <link rel="modulepreload" href="js-d34aa275/algs/drill.js" />
-  <link rel="modulepreload" href="js-d34aa275/stats/chart.js" />
-  <link rel="modulepreload" href="js-d34aa275/sprint/cube.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/round.js" />
-  <link rel="modulepreload" href="js-d34aa275/sprint/ui.js" />
-  <link rel="modulepreload" href="js-d34aa275/state.js" />
-  <link rel="modulepreload" href="js-d34aa275/camera/recon/cases.js" />
-  <link rel="modulepreload" href="js-d34aa275/camera/recon/steps.js" />
-  <link rel="modulepreload" href="js-d34aa275/camera/cube/cube.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/recon.js" />
-  <link rel="modulepreload" href="js-d34aa275/sprint/clock.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/hub.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/auto.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/missed.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/level.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/report.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/cubie.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/quat.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/sets.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/human.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/connect.js" />
-  <link rel="modulepreload" href="js-d34aa275/camera/smart/ble.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/solve.js" />
-  <link rel="modulepreload" href="js-d34aa275/algs/hold.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/guide.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/bldcheck.js" />
-  <link rel="modulepreload" href="js-d34aa275/gyro-store.js" />
-  <link rel="modulepreload" href="js-d34aa275/camera/eval/score.js" />
-  <link rel="modulepreload" href="js-d34aa275/camera/recon/moves.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/methods.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/gyro.js" />
-  <link rel="modulepreload" href="js-d34aa275/scramble.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/replay.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/play.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/steptable.js" />
-  <link rel="modulepreload" href="js-d34aa275/camera/smart/gan4.js" />
-  <link rel="modulepreload" href="js-d34aa275/camera/smart/helper.js" />
-  <link rel="modulepreload" href="js-d34aa275/bld/cube.js" />
-  <link rel="modulepreload" href="js-d34aa275/bld/pieces.js" />
-  <link rel="modulepreload" href="js-d34aa275/bld/algbank.js" />
-  <link rel="modulepreload" href="js-d34aa275/bld/methods.js" />
-  <link rel="modulepreload" href="js-d34aa275/sprint/memo3.js" />
-  <link rel="modulepreload" href="js-d34aa275/vendor.js" />
-  <link rel="modulepreload" href="js-d34aa275/smart/view3d.js" />
-  <link rel="modulepreload" href="js-d34aa275/camera/synth/gl.js" />
+  <link rel="modulepreload" href="js-1f5f82de/nav.js" />
+  <link rel="modulepreload" href="js-1f5f82de/sprint3/app.js" />
+  <link rel="modulepreload" href="js-1f5f82de/sprint3/plan.js" />
+  <link rel="modulepreload" href="js-1f5f82de/sprint3/data.js" />
+  <link rel="modulepreload" href="js-1f5f82de/sprint3/measure.js" />
+  <link rel="modulepreload" href="js-1f5f82de/sprint3/run.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/study.js" />
+  <link rel="modulepreload" href="js-1f5f82de/algs/data.js" />
+  <link rel="modulepreload" href="js-1f5f82de/algs/store.js" />
+  <link rel="modulepreload" href="js-1f5f82de/algs/draw.js" />
+  <link rel="modulepreload" href="js-1f5f82de/algs/drill.js" />
+  <link rel="modulepreload" href="js-1f5f82de/stats/chart.js" />
+  <link rel="modulepreload" href="js-1f5f82de/sprint/cube.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/round.js" />
+  <link rel="modulepreload" href="js-1f5f82de/sprint/ui.js" />
+  <link rel="modulepreload" href="js-1f5f82de/state.js" />
+  <link rel="modulepreload" href="js-1f5f82de/camera/recon/cases.js" />
+  <link rel="modulepreload" href="js-1f5f82de/camera/recon/steps.js" />
+  <link rel="modulepreload" href="js-1f5f82de/camera/cube/cube.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/recon.js" />
+  <link rel="modulepreload" href="js-1f5f82de/sprint/clock.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/hub.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/auto.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/missed.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/level.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/report.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/cubie.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/quat.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/sets.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/human.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/connect.js" />
+  <link rel="modulepreload" href="js-1f5f82de/camera/smart/ble.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/solve.js" />
+  <link rel="modulepreload" href="js-1f5f82de/algs/hold.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/guide.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/bldcheck.js" />
+  <link rel="modulepreload" href="js-1f5f82de/gyro-store.js" />
+  <link rel="modulepreload" href="js-1f5f82de/camera/eval/score.js" />
+  <link rel="modulepreload" href="js-1f5f82de/camera/recon/moves.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/methods.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/gyro.js" />
+  <link rel="modulepreload" href="js-1f5f82de/scramble.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/replay.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/play.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/steptable.js" />
+  <link rel="modulepreload" href="js-1f5f82de/camera/smart/gan4.js" />
+  <link rel="modulepreload" href="js-1f5f82de/camera/smart/helper.js" />
+  <link rel="modulepreload" href="js-1f5f82de/bld/cube.js" />
+  <link rel="modulepreload" href="js-1f5f82de/bld/pieces.js" />
+  <link rel="modulepreload" href="js-1f5f82de/bld/algbank.js" />
+  <link rel="modulepreload" href="js-1f5f82de/bld/methods.js" />
+  <link rel="modulepreload" href="js-1f5f82de/sprint/memo3.js" />
+  <link rel="modulepreload" href="js-1f5f82de/vendor.js" />
+  <link rel="modulepreload" href="js-1f5f82de/smart/view3d.js" />
+  <link rel="modulepreload" href="js-1f5f82de/camera/synth/gl.js" />
   <!-- /preload -->
 </head>
 <body>
@@ -106,7 +106,7 @@
   </main>
   <footer class="foot">Everything is compared with your own solves. Solves from here are also in your 3×3 session on the timer.</footer>
   <div id="toast" class="toast" role="status"></div>
-  <script type="module" src="js-d34aa275/nav.js"></script>
-  <script type="module" src="js-d34aa275/sprint3/app.js"></script>
+  <script type="module" src="js-1f5f82de/nav.js"></script>
+  <script type="module" src="js-1f5f82de/sprint3/app.js"></script>
 </body>
 </html>
