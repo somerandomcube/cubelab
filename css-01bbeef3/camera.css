@@ -118,7 +118,7 @@
 .recon-steps td.num { font-family: var(--mono); text-align: right; white-space: nowrap; color: var(--muted); }
 .recon-text { white-space: pre-wrap; font-size: 12px; color: var(--muted); background: var(--hover); border-radius: 10px; padding: 10px; margin-top: 10px; }
 .cam-timer { text-align: center; margin: 10px 0 6px; user-select: none; touch-action: none; cursor: pointer; }
-.cam-timer .t { font-size: 54px; font-weight: 700; line-height: 1.1; }
+.cam-timer .t { font-size: clamp(56px, 7vw, 92px); font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
 .cam-timer .t.holding { color: var(--warn); }
 .cam-timer .t.armed { color: var(--good); }
 .cam-timer .t.insp { color: #fbbf24; }
@@ -192,3 +192,27 @@
 .rp-steps td.num { text-align: right; white-space: nowrap; color: var(--muted); }
 .rp-steps tr.open td { color: var(--muted); font-style: italic; }
 .cam-gpu { margin: 0 0 12px; padding: 9px 13px; border-radius: 9px; font-size: 13px; line-height: 1.5; background: color-mix(in srgb, var(--amber) 12%, transparent); }
+
+/* Live before and while it finds the cube (js/camera/app/quick.js) */
+#livePanel[data-on=off] > :not(.live-intro):not(.verdicts):not(.live-head), #livePanel[data-on=off] > .live-head { display: none; }
+#livePanel[data-on=hold] > :not(.live-head):not(.verdicts):not(.live-intro) { opacity: .35; pointer-events: none; }
+#livePanel:not([data-on=off]) > .live-intro { display: none; }
+#livePanel[data-on=hold] #confPill { visibility: hidden; }
+.live-intro h2 { margin: 0 0 6px; font-size: 20px; } .live-intro > .muted { margin: 0; line-height: 1.5; }
+.li-steps { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 10px; }
+.li-steps li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.li-steps svg { width: 84px; height: 84px; display: block; } .li-steps li > svg { width: 62px; height: 68px; margin: 8px auto; }
+.li-steps b { font-size: 15px; } .li-steps p { margin: 3px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.live-intro .select { width: 100%; margin: 4px 0 12px; } .live-intro .btn.xl { width: 100%; justify-content: center; }
+.hold-note { position: absolute; left: 12px; right: 12px; bottom: 12px; margin: 0 auto; width: fit-content; max-width: calc(100% - 24px); box-sizing: border-box; display: flex; gap: 14px; align-items: center;
+  padding: 12px 18px 12px 14px; border-radius: 14px; background: rgba(8, 11, 18, .86); color: #fff; }
+.hold-note.hidden { display: none; } .hold-note svg { width: 46px; height: 50px; flex: none; } .hold-note > div { min-width: min(260px, 50vw); }
+.hold-note b { font-size: 15.5px; line-height: 1.35; } .hold-note .progress { background: rgba(255, 255, 255, .16); margin-top: 8px; } .hold-note .btn { margin-top: 10px; }
+.cam-stage.mirror .hold-note { transform: scaleX(-1); }
+.r-me { fill: var(--panel-2); stroke: var(--faint); stroke-width: 1; } .r-see { fill: var(--accent); opacity: .16; } .r-cube rect { fill: #f4f6fa; stroke: #0b0e14; } .r-cube path { stroke: #0b0e14; stroke-width: 1; fill: none; } .r-cam { fill: var(--accent); } .r-lens { fill: #fff; }
+@media (max-width: 960px) { #livePanel[data-on=off] { order: -1; } }
+
+.live-head { flex-wrap: nowrap; } .live-head .pill { white-space: nowrap; } @media (max-width: 520px) { .live-head { flex-wrap: wrap; } }
+.live-scr { margin-top: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); } .live-scr .row { margin-top: 0; align-items: center; } .live-scr .scr-moves { font-size: 20px; line-height: 1.55; } .scr-fix:empty { display: none; }
+.live-more { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 10px; } .live-more summary { cursor: pointer; color: var(--muted); font-size: 13.5px; } .live-more[open] summary { margin-bottom: 10px; } .live-more .chk { margin: 6px 0; } .live-more p { margin: 10px 0 0; line-height: 1.5; }
+@media (min-width: 961px) { .cam-view { position: sticky; top: 70px; } }
