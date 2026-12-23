@@ -282,6 +282,7 @@ input[type='number'] { font-family: var(--mono); width: 84px; }
 .sd-row span { display: flex; flex-direction: column; }
 .sd-row b { font-weight: 500; font-size: 13.5px; }
 .sd-row small { color: var(--muted); font-size: 12px; }
+#optMic { max-width: 45%; }
 .sd-field { display: flex; flex-direction: column; gap: 6px; }
 .sd-time { display: flex; align-items: baseline; gap: 12px; }
 .sd-time b { font: 700 30px var(--mono); letter-spacing: -1px; }
