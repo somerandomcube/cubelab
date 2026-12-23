@@ -6,7 +6,7 @@
 .st-main section { margin-top: 30px; } .st-main h2 { font-size: 17px; margin: 0 0 10px; } .st-main h3 { font-size: 13.5px; margin: 0 0 4px; }
 .st-main .st-top { margin-top: 16px; } .st-top h1 { font-size: clamp(21px, 2.6vw, 29px); line-height: 1.25; letter-spacing: -.02em; margin: 0; text-wrap: balance; } .st-top p { color: var(--muted); margin: 4px 0 0; }
 .st-sub { color: var(--muted); font-size: 13.5px; margin: 0 0 12px; max-width: 68ch; }
-.st-none { max-width: 460px; margin: 12vh auto; text-align: center; } .st-none p { color: var(--muted); margin: 0 0 16px; } .st-main .st-none h2 { margin-bottom: 6px; }
+.st-none { max-width: 460px; margin: 12vh auto; text-align: center; } .st-none .btn-row { justify-content: center; } .st-none p { color: var(--muted); margin: 0 0 16px; } .st-main .st-none h2 { margin-bottom: 6px; }
 
 .st-main .st-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 18px; }
 .st-tiles > div { background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius); padding: 14px 16px; } .st-tiles > .top { border-color: var(--accent); }

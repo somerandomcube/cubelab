@@ -661,3 +661,6 @@ body.timing .timer-hint.splits { opacity: 1; }
 .news a { color: var(--accent2); }
 .news p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
 .no-3d { margin: 0; padding: 18px; color: var(--muted); font-size: 13.5px; line-height: 1.5; text-align: center; }
+
+/* a page that stayed blank, said on the next one (js/start.js) */
+.start-note { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; width: max-content; max-width: min(760px, 100vw - 32px); padding: 12px 16px; background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius-sm); box-shadow: var(--shadow); } .start-note p { margin: 0; } body.timing .start-note { display: none; }

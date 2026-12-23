@@ -19,14 +19,14 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 export function mountTry(el, { set, c, alg, onTry = () => {} }) {
   const tries = new Map(); let view = null, st = null, hold = 0, slip = -1, raf = 0, alive = true, tNext = 0, tWrong = 0, seq = 0;
   const $ = (s) => el.querySelector(s), slotOf = () => (algsOf(c).find((a) => a.alg === alg) || {}).slot;
-  const say = (t, cls = '') => { const s = $('.ad-say'); if (s) { s.innerHTML = t; s.className = `ad-say ${cls}`; } };
+  const say = (t, cls = '') => { const s = $('.dr-say'); if (s) { s.innerHTML = t; s.className = `dr-say ${cls}`; } };
 
   function stage() {
     const me = ++seq; clearTimeout(tNext); clearTimeout(tWrong); cancelAnimationFrame(raf); if (view) { view.destroy(); view = null; } st = null;
     if (!hub.connected()) {
-      el.innerHTML = `<div class="al-big">${picture(set, showState(set.id, alg), { ori: fronts(A.cross)[0] })}</div><div class="al-do"><div class="ad-tokens">${alg.split(' ').map((t) => `<span>${esc(t)}</span>`).join(' ')}</div><p class="hint">Connect your cube and you can do this alg right here, whatever state the cube is in.</p><p class="hint" data-auto>${autoText()}</p><div class="btn-row"><button type="button" class="btn sm" data-cube>Connect a cube</button></div></div>`; return;
+      el.innerHTML = `<div class="al-big">${picture(set, showState(set.id, alg), { ori: fronts(A.cross)[0] })}</div><div class="al-do"><div class="dr-tokens">${alg.split(' ').map((t) => `<span>${esc(t)}</span>`).join(' ')}</div><p class="hint">Connect your cube and you can do this alg right here, whatever state the cube is in.</p><p class="hint" data-auto>${autoText()}</p><div class="btn-row"><button type="button" class="btn sm" data-cube>Connect a cube</button></div></div>`; return;
     }
-    el.innerHTML = '<canvas class="al-view" aria-label="The case, held like your cube"></canvas><div class="al-do"><div class="ad-tokens"></div><div class="ad-time"></div><div class="ad-say"></div><div class="btn-row"><button type="button" class="btn ghost sm" data-restart>Start again</button></div></div>';
+    el.innerHTML = '<canvas class="al-view" aria-label="The case, held like your cube"></canvas><div class="al-do"><div class="dr-tokens"></div><div class="dr-time"></div><div class="dr-say"></div><div class="btn-row"><button type="button" class="btn ghost sm" data-restart>Start again</button></div></div>';
     import('../smart/view3d.js').then(({ CubeView }) => {
       if (!alive || me !== seq) return; try { view = new CubeView($('.al-view')); } catch { view = null; $('.al-view').outerHTML = `<div class="al-big">${picture(set, showState(set.id, alg), { ori: fronts(A.cross)[0] })}</div>`; }
       start();
@@ -38,8 +38,8 @@ export function mountTry(el, { set, c, alg, onTry = () => {} }) {
     st = { ...d, tokens, states: ORI.map(() => d.state), path: pathOf(d.state, tokens), at: 0, off: false, since: 0, turns: [], over: false, total: 0 };
     if (view) { view.set(toPhysical(d.state, hold)); view.orient(hub.cube.q || ORI[hold].q, true); } paint(); say('Do it on your cube, held like the one here.'); clock();
   }
-  function paint() { const b = $('.ad-tokens'); if (b && st) b.innerHTML = st.tokens.map((t, i) => `<span class="${i < st.at ? 'done' : i === st.at ? 'now' : ''}${i === st.at && st.off ? ' off' : ''}">${esc(t)}</span>`).join(' '); }
-  function clock() { cancelAnimationFrame(raf); const tick = () => { const b = $('.ad-time'); if (!alive || !st || !b) return; b.textContent = sec(st.over ? st.total : st.turns.length ? performance.now() - st.turns[0].t : 0); b.className = `ad-time${st.over ? ' over' : st.turns.length ? ' run' : ''}`; if (!st.over) raf = requestAnimationFrame(tick); }; tick(); }
+  function paint() { const b = $('.dr-tokens'); if (b && st) b.innerHTML = st.tokens.map((t, i) => `<span class="${i < st.at ? 'done' : i === st.at ? 'now' : ''}${i === st.at && st.off ? ' off' : ''}">${esc(t)}</span>`).join(' '); }
+  function clock() { cancelAnimationFrame(raf); const tick = () => { const b = $('.dr-time'); if (!alive || !st || !b) return; b.textContent = sec(st.over ? st.total : st.turns.length ? performance.now() - st.turns[0].t : 0); b.className = `dr-time${st.over ? ' over' : st.turns.length ? ' run' : ''}`; if (!st.over) raf = requestAnimationFrame(tick); }; tick(); }
 
   function onMove(e) {
     if (view) view.turn(e.m); if (!st || st.over) return;

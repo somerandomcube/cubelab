@@ -17,7 +17,8 @@ html, body { min-width: 360px; }
 @media (max-width: 980px) { .fto-grid { grid-template-columns: minmax(0, 1fr); } }
 
 .init-status[hidden] { display: none; }
-.init-status { font: 500 12px var(--mono); color: var(--muted); max-width: 380px; text-align: right; }
+.init-status { font: 500 12px var(--mono); color: var(--muted); max-width: 380px; text-align: right; background: var(--panel); border-radius: 8px; padding: 4px 8px; }
+.btn-row + .moves-input { margin-top: 10px; }
 
 .fto-view-card { display: flex; flex-direction: column; gap: 10px; }
 .fto-view-head { display: flex; align-items: center; gap: 12px; }
@@ -100,7 +101,7 @@ html, body { min-width: 360px; }
 .solution-tokens .tok:hover { background: var(--panel-border); }
 .solution-tokens .tok.done { color: var(--muted); }
 .solution-tokens .tok.rot { color: var(--accent2); font-style: italic; }
-.solution-tokens .tok.cur { background: var(--accent-fill); color: #fff; }
+.solution-tokens .tok.cur { background: var(--accent-fill); color: var(--accent-ink, #fff); }
 .method-note { margin: 0 0 10px; line-height: 1.5; }
 .method-note .mono { color: var(--text); }
 .solution-tokens.stale { opacity: 0.45; }

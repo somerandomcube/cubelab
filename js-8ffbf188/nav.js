@@ -89,8 +89,9 @@ export function edgeFade(n) {
   n.classList.add('fade-x'); n.addEventListener('scroll', go, { passive: true }); new ResizeObserver(go).observe(n); new MutationObserver(go).observe(n, { childList: true, subtree: true }); go();
 }
 
-// "New" in the bar until it is opened once, for people who have been here before (js/news.js has the list); a first visit starts without
-const NEWS = '2026-12-23', NEWS_KEY = 'cubelab.news.v1';
+// "New" in the bar until it is opened once, for people who have been here before (js/news.js has the list); a first visit starts without.
+// The date of the newest news; a second lot on the same day gets a letter after it
+const NEWS = '2026-12-23c', NEWS_KEY = 'cubelab.news.v1';
 const newsSeen = () => { try { return localStorage.getItem(NEWS_KEY) >= NEWS; } catch { return true; } };
 const seeNews = () => { try { localStorage.setItem(NEWS_KEY, NEWS); } catch { /* storage off */ } };
 try { if (!Object.keys(localStorage).some((k) => k.startsWith('cubelab.'))) seeNews(); } catch { /* storage off */ }
@@ -191,6 +192,9 @@ for (const id of Object.keys(SPRINTS)) document.addEventListener(`${id}-changed`
 });
 
 render();
+
+// a page that stayed blank earlier says so here, with where it stopped (its recorder is in every head)
+try { if (Object.keys(localStorage).some((k) => k.startsWith('cubelab.start.'))) addEventListener('load', () => setTimeout(() => import('./start.js').then((m) => m.sayBlanks()).catch(() => { /* offline */ }), 1500)); } catch { /* storage off */ }
 
 // times and alg progress on every device (js/sync), once it's switched on
 try { if (localStorage.getItem('cubelab.times.sync.v1') && ['timer', 'sprint3', 'stats', 'algs', 'match'].includes(document.querySelector('header.topbar')?.dataset.page)) import('./sync/times.js').then((m) => m.start()).catch(() => { /* sync is optional */ }); } catch { /* storage off */ }

@@ -33,7 +33,7 @@ body.running .topbar { opacity: 0.35; transition: opacity 0.2s; }
   cursor: pointer;
 }
 .seg-btn:hover { color: var(--text); }
-.seg-btn.active { background: var(--accent-fill); color: #fff; }
+.seg-btn.active { background: var(--accent-fill); color: var(--accent-ink, #fff); }
 
 body:not(.mode-cube) .mode-cube { display: none; }
 body:not(.mode-custom) .mode-custom { display: none; }

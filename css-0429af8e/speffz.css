@@ -154,8 +154,8 @@ kbd {
 }
 .text-input.num { width: 70px; padding: 5px 8px; text-align: center; }
 
-.adv-box { margin-top: 16px; border: 1px solid var(--panel-border); border-radius: 12px; }
-.adv-box summary { padding: 12px 14px; cursor: pointer; font-weight: 700; font-size: 14px; }
+.more-box { margin-top: 16px; border: 1px solid var(--panel-border); border-radius: 12px; }
+.more-box summary { padding: 12px 14px; cursor: pointer; font-weight: 700; font-size: 14px; }
 .weights { display: grid; grid-template-columns: 1fr 1.2fr; gap: 20px; padding: 0 14px 14px; }
 @media (max-width: 640px) { .weights { grid-template-columns: 1fr; } }
 .sliders .hint { margin-top: 0; }
