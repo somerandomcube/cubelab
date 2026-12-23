@@ -82,7 +82,7 @@ $('#btnCam').onclick = async () => {
     $('#btnCam').textContent = 'Restart camera';
     setTimeout(cameraVerdict, 2500);
   } catch (e) {
-    clearTimeout(waiting);
+    clearTimeout(waiting); if (e.name === 'AbortError') return;   // switched off again while it started
     const denied = e.name === 'NotAllowedError';
     const busy = e.name === 'NotReadableError';
     verdict($('#camVerdict'), [['bad', e.name === 'PhoneError' ? e.message : denied

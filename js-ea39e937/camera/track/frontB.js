@@ -48,12 +48,12 @@ async function threadSession(modelUrl) {
   const broken = (e) => { down(e); for (const x of waiting.values()) x.no(e); waiting.clear(); };
   w.onerror = (e) => broken(new Error(e.message || 'the network thread stopped'));
   w.onmessage = ({ data: m }) => {
-    if (m.op === 'ready') up(); else if (m.id === undefined || m.id === null) broken(new Error(m.error));
+    if (m.op === 'ready') up(m.threads); else if (m.id === undefined || m.id === null) broken(new Error(m.error));
     else { const x = waiting.get(m.id); waiting.delete(m.id); if (!x) return; if (m.op === 'out') x.ok(Object.fromEntries(Object.entries(m.out).map(([k, data]) => [k, { data }]))); else x.no(new Error(m.error)); }
   };
   w.postMessage({ op: 'init', modelUrl });
-  try { await ready; } catch (e) { console.warn('network thread', e); w.terminate(); return null; }
-  return { thread: true, run: ({ image }) => new Promise((ok, no) => { waiting.set(++id, { ok, no }); w.postMessage({ op: 'run', id, input: image.data, dims: image.dims }); }) };
+  let threads; try { threads = await ready; } catch (e) { console.warn('network thread', e); w.terminate(); return null; }
+  return { thread: true, threads, run: ({ image }) => new Promise((ok, no) => { waiting.set(++id, { ok, no }); w.postMessage({ op: 'run', id, input: image.data, dims: image.dims }); }) };
 }
 
 // body = camera-snapped frame in cube-engine axes (x right, y up, z toward the camera);

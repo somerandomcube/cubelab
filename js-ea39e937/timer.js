@@ -29,7 +29,7 @@ const OPTS = [
   { tab: 'timer', id: 'inspection', label: 'WCA inspection', note: '15 s; +2 after 15 s, DNF after 17 s', type: 'bool', def: false },
   { tab: 'timer', id: 'voice', label: 'Inspection alerts', note: 'At 8 s and 12 s', type: 'choice', def: 'voice', choices: [['voice', 'voice'], ['beep', 'beep'], ['off', 'off']] },
   { tab: 'timer', id: 'hold', label: 'Hold to start', note: 'How long space must be held', type: 'choice', def: 300, choices: [[0, 'none'], [300, '0.3 s'], [550, '0.55 s'], [1000, '1 s']] },
-  { tab: 'timer', id: 'input', label: 'Enter times by', note: 'Typing mode takes times like 1234 = 12.34', type: 'choice', def: 'timer', choices: [['timer', 'timer'], ['typing', 'typing']] },
+  { tab: 'timer', id: 'input', label: 'Enter times by', note: 'Typing takes times like 1234 = 12.34. Stackmat listens to a speed timer on the microphone jack.', type: 'choice', def: 'timer', choices: [['timer', 'timer'], ['typing', 'typing'], ['stackmat', 'Stackmat']] },
   { tab: 'timer', id: 'update', label: 'While the timer runs, show', note: '', type: 'choice', def: 'full', choices: [['full', '0.01'], ['tenths', '0.1'], ['seconds', '1 s'], ['none', 'nothing']] },
   { tab: 'timer', id: 'phases', label: 'Phases', note: 'Split a solve, e.g. 2 for BLD memo / execution: each key press ends a phase', type: 'choice', def: 1, choices: [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']] },
   { tab: 'timer', id: 'focus', label: 'Hide everything while timing', note: '', type: 'bool', def: true },
@@ -212,6 +212,8 @@ function inspectionPenalty() {
   return s > 17 ? 'dnf' : s > 15 ? 2 : 0;
 }
 
+const inspHint = () => (smart.turnStarts() ? 'inspecting · starts on your first turn' : opts.input === 'stackmat' ? 'inspecting · start the Stackmat' : 'inspecting · hold space to start');
+
 function startInspection() {
   tState = 'inspecting';
   inspStart = performance.now();
@@ -219,7 +221,7 @@ function startInspection() {
   if (opts.focus) document.body.classList.add('timing');
   setDiff(false);
   els.last.textContent = '';
-  els.hint.textContent = smart.turnStarts() ? 'inspecting · starts on your first turn' : 'inspecting · hold space to start';
+  els.hint.textContent = inspHint();
   inspTick();
   inspTimer = setInterval(inspTick, 100);
 }
@@ -233,6 +235,7 @@ function armDown() {
     return;
   }
   if (tState !== 'idle' && tState !== 'inspecting' && tState !== 'stopped') return;
+  if (opts.input === 'stackmat') { if (tState !== 'inspecting' && opts.inspection) tState = 'pre-inspect'; return; } // the mat does the rest
   if (tState === 'stopped') tState = 'idle';
   holdFromInspection = tState === 'inspecting';
   if (tState === 'idle' && opts.inspection) { tState = 'pre-inspect'; return; }
@@ -254,7 +257,7 @@ function armUp() {
   if (tState === 'ready') {
     startRun(performance.now());
   } else if (tState === 'holding') {
-    if (holdFromInspection) { tState = 'inspecting'; inspTick(); els.hint.textContent = 'inspecting · hold space to start'; }
+    if (holdFromInspection) { tState = 'inspecting'; inspTick(); els.hint.textContent = inspHint(); }
     else { tState = 'idle'; showLast(); }
   }
 }
@@ -307,7 +310,42 @@ function splitOrStop() {
     showSplits();
     return;
   }
-  stopTimer();
+  if (opts.input !== 'stackmat') stopTimer();
+}
+
+// ---- a Stackmat on the microphone jack (js/stackmat.js, only loaded when chosen)
+let mat = null, matTurn = 0, matText = '';
+const matSay = (text) => { matText = text; if (tState === 'idle' || tState === 'stopped') showLast(); const now = $('#matNow'); if (now) now.textContent = text; };
+const fromMat = {
+  start(ms) {
+    if (tState === 'running' || activeTab() !== 'timer') return;
+    if (dailyDone()) { els.hint.textContent = 'one go a day'; return; }
+    clearTimeout(holdTimeout);
+    startRun(performance.now() - ms);
+  },
+  time(ms) { const at = performance.now() - ms; if (tState === 'running' && Math.abs(at - t0) > 60) t0 = at; },
+  stop(ms) { if (tState === 'running') stopTimer(t0 + ms); },
+  reset() { if (tState === 'running') cancelTimer(); },
+  hands(h) { if (tState !== 'idle' && tState !== 'stopped') return; if (h) { setDisplay('0.00', h === 'ready' ? 'ready' : 'holding'); setDiff(false); } else showLast(); },
+  state(s) { if (tState === 'running') els.hint.textContent = s === 'signal' ? '' : 'no signal from the Stackmat'; matSay({ signal: 'Stackmat connected', silent: 'no signal from the Stackmat: is it on and plugged into the microphone jack?', asleep: 'click once so the browser may listen', gone: 'the microphone was unplugged' }[s]); },
+};
+async function setStackmat() {
+  const turn = ++matTurn; mat?.close(); mat = null; matText = '';
+  if (opts.input !== 'stackmat') return;
+  matSay('allow the microphone, so the Stackmat can be heard');
+  try {
+    const { openStackmat } = await import('./stackmat.js'), m = await openStackmat(fromMat, opts.mic);
+    if (turn !== matTurn) { m.close(); return; } // changed again meanwhile
+    mat = m; if ($('#optMic')) fillMics();
+  } catch (e) {
+    console.warn('stackmat', e); if (turn !== matTurn) return;
+    matSay(e.name === 'NotAllowedError' ? 'the microphone is blocked: allow it for this site in the browser, then pick Stackmat again' : 'no microphone input found');
+  }
+}
+async function fillMics() {
+  const { inputs } = await import('./stackmat.js'), list = await inputs(), el = $('#optMic'); if (!el) return;
+  const now = opts.mic || mat?.device || '';
+  el.innerHTML = list.length ? list.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === now ? 'selected' : ''}>${esc(d.label || `Input ${i + 1}`)}</option>`).join('') : '<option value="">standard input</option>';
 }
 
 function stopTimer(at = performance.now(), extra = {}) {
@@ -344,7 +382,7 @@ function cancelTimer() {
 }
 
 // a hint only until there are times to look at (the Bluetooth cube says its own)
-const hintIdle = () => smart.hint() ?? (session().solves.length ? '' : opts.inspection ? 'space to inspect' : touch ? 'hold the screen, let go to start' : opts.hold ? 'hold space, let go to start' : 'press space');
+const hintIdle = () => (opts.input === 'stackmat' ? matText : null) ?? smart.hint() ?? (session().solves.length ? '' : opts.inspection ? 'space to inspect' : touch ? 'hold the screen, let go to start' : opts.hold ? 'hold space, let go to start' : 'press space');
 // what else there is, for somebody who just arrived; gone with the first time
 const noTimes = () => store.order.every((id) => !store.sessions[id].solves.length);
 function showLast() { $('#also').hidden = opts.input === 'typing' || smart.ready || !noTimes(); setDisplay(lastDisplay()); setDiff(true); els.hint.textContent = opts.input === 'typing' ? 'type a time, Enter saves' : hintIdle(); }
@@ -358,7 +396,7 @@ const isTyping = (e) => e.target.matches?.('input, textarea, select, [contentedi
 
 function onKeyDown(e) {
   if (activeTab() !== 'timer') return;
-  if (tState === 'running') { if (document.querySelector('dialog[open]')) return; e.preventDefault(); if (e.repeat) return; if (e.code === 'Escape' && smart.turnStarts()) cancelTimer(); else splitOrStop(); return; }
+  if (tState === 'running') { if (document.querySelector('dialog[open]')) return; e.preventDefault(); if (e.repeat) return; if (e.code === 'Escape' && (mat || smart.turnStarts())) { mat?.skip(); cancelTimer(); } else splitOrStop(); return; }
   if (isTyping(e)) return;
   if (e.ctrlKey || e.metaKey) {
     const last = session().solves.at(-1);
@@ -653,8 +691,11 @@ function openOptions(tab = 'timer') {
     opts[o.id] = o.type === 'bool' ? el.checked : typeof o.def === 'number' ? Number(el.value) : el.value;
     saveOpts();
     applyOpts();
+    if (o.id === 'input') { setStackmat(); openOptions('timer'); $('[data-opt="input"]').focus(); }
     if (o.id === 'cross' && subNow()) nextScramble();
   }));
+  if (tab === 'timer' && opts.input === 'stackmat') {
+    list.querySelector('[data-opt="input"]').closest('.sd-row').insertAdjacentHTML('afterend', `<label class="sd-row"><span><b>Input the Stackmat is on</b><small id="matNow" role="status">${esc(matText)}</small></span><select class="select sm" id="optMic"></select></label>`); fillMics(); $('#optMic').addEventListener('change', (e) => { opts.mic = e.target.value; saveOpts(); setStackmat(); }); }
   list.querySelector('#optSite')?.addEventListener('click', () => { $('#optDialog').close(); openSettings(); });
   list.querySelector('#optCube')?.addEventListener('click', () => { $('#optDialog').close(); smart.openConnect(); });
   list.querySelector('#ownGo')?.addEventListener('click', () => {
@@ -974,5 +1015,6 @@ export function initTimer() {
   preload();
   renderSessions();
   applyOpts();
+  setStackmat();
   loadScramble();
 }

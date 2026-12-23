@@ -96,6 +96,7 @@ export function initLive(st) {
         if (st.mode && st.cap.frozen()) verdict($('#liveMsg'), [['bad', `“${esc(st.cap.settings().label || 'The camera')}” keeps sending the same still picture. Its phone app probably isn’t running or connected: start it, or press Stop and choose another camera.`]]);
       }, 2600);
     } catch (e) {
+      if (e.name === 'AbortError') return;   // Stop was pressed while it started
       clearTimeout(lv.camWait); st.cap.close(); $('#video').srcObject = null; $('#camEmpty').classList.remove('hidden'); show('off');
       verdict($('#liveMsg'), [['bad', e.name === 'PhoneError' ? e.message : e.name === 'NotAllowedError'
         ? 'The browser didn’t allow the camera. Click the camera icon in the address bar, choose Allow, then press Start again.'
@@ -107,7 +108,7 @@ export function initLive(st) {
   function stop() {
     if (['inspection', 'solving'].includes(lv.phase) || (lv.phase === 'done' && !lv.finished)) return;   // not in the middle of a solve
     if (lv.dbg) toggleDebug();   // saves the bug report
-    st.mode = null; st.cap.close(); $('#video').srcObject = null; lv.tracker = null; lv.guide = null; lv.quick = null;
+    clearTimeout(lv.camWait); st.mode = null; st.cap.close(); $('#video').srcObject = null; lv.tracker = null; lv.guide = null; lv.quick = null;
     $('#camEmpty').classList.remove('hidden', 'over'); $('#camEmpty').textContent = 'Camera off'; $('#frameWarn').classList.add('hidden');
     show('off'); setPhase('off'); verdict($('#liveMsg'), []);
   }
