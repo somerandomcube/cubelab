@@ -12,7 +12,7 @@ export const ARCHIVED = [
   { id: 'sprint',      label: 'BLD Sprint',    href: 'sprint.html',       note: 'Daily 3BLD, 4BLD and FTO sessions up to the Pretoria comp' },
   { id: 'recon',       label: 'Reconstruct',   href: 'index.html#recon',  note: 'Replay a solve and type its reconstruction' },
   { id: 'solver',      label: '3×3 Solver',    href: 'index.html#solver', note: 'Kociemba two-phase sticker solver' },
-  { id: 'camera',      label: 'Camera Cube',   href: 'camera.html',       note: 'Webcam move tracking and camera reconstructions' },
+  { id: 'camera',      label: 'Camera Cube',   href: 'camera.html',       note: 'Webcam move tracking and camera reconstructions', quiet: true },
   { id: 'record',      label: 'Record',        href: 'record.html',       note: 'Film solves with a Bluetooth cube, for Camera Cube to learn from', quiet: true },
   { id: 'ftoLab',      label: 'FTO Lab',       href: 'fto.html',          note: 'Bencisco solver and 3D FTO viewer' },
   { id: 'ftoSolver',   label: 'FTO Solver',    href: 'fto-solver.html',   note: 'Optimal partial-state FTO solver' },

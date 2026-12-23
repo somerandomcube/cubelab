@@ -43,7 +43,7 @@
 }
 .cells input:hover { border-color: var(--panel-border); }
 .cells input:focus, .grid-card input:focus { outline: 2px solid var(--accent); outline-offset: -1px; background: var(--accent-soft); }
-.cell.edited input { color: #fbbf24; }
+.cell.edited input { color: var(--amber); }
 .cell.blank input { border: 1px dashed rgba(244, 114, 182, 0.5); }
 .cell .back {
   display: none;

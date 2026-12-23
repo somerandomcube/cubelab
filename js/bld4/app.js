@@ -407,7 +407,7 @@ function renderMemo(res) {
   const parts = orderedParts(res);
   const legend = [];
   if (parts.some((p) => p.breaks.length)) legend.push('<span><i style="box-shadow: inset 0 -3px 0 var(--accent2)">X</i> cycle break</span>');
-  if (parts.some((p) => p.steps.some((s) => s.swapTo != null))) legend.push('<span><i style="color:#fbbf24">X→Y</i> second-letter swap</span>');
+  if (parts.some((p) => p.steps.some((s) => s.swapTo != null))) legend.push('<span><i style="color:var(--amber)">X→Y</i> second-letter swap</span>');
   if (parts.some((p) => p.appended != null)) legend.push('<span><i style="color:#f472b6">B</i> odd-letter pairing</span>');
   $('memo').innerHTML = parts.map((p) => `<div class="memo-part">${partHeader(p)}${memoLetters(p)}${memoNotes(p, res)}</div>`).join('') +
     (legend.length ? `<div class="legend">${legend.join('')}</div>` : '');

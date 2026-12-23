@@ -337,7 +337,7 @@ function renderMemo(res) {
   const legend = [];
   if (parts.some((p) => p.breaks.length)) legend.push('<span><i style="box-shadow: inset 0 -3px 0 var(--accent2)">X</i> cycle break</span>');
   if (parts.some((p) => p.method === 'm2' && p.steps.some((s) => s.m2Swap != null))) {
-    legend.push(`<span><i style="color:#fbbf24">${L(S('UF'))}→${L(S('DB'))}</i> M2 second-letter swap</span>`);
+    legend.push(`<span><i style="color:var(--amber)">${L(S('UF'))}→${L(S('DB'))}</i> M2 second-letter swap</span>`);
   }
   if (parts.some((p) => p.appended != null)) legend.push('<span><i style="color:#f472b6">B</i> parity pairing</span>');
   $('memo').innerHTML = parts.map((p) => `<div class="memo-part">${partHeader(p)}${memoLetters(p)}${memoNotes(p, res)}</div>`).join('') +

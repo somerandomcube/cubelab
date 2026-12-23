@@ -33,7 +33,7 @@ body.timing .overview-card { opacity: 0.12; transition: opacity 0.25s; }
 .split-btn.sub { font-size: 12.5px; padding: 6px 11px; color: var(--muted); border-style: dashed; }
 .split-btn.sub:hover { color: var(--text); }
 .split-btn.active {
-  background: linear-gradient(90deg, var(--accent), var(--accent));
+  background: var(--accent-fill);
   border: 1px solid transparent;
   color: #fff;
   box-shadow: 0 4px 16px var(--accent-soft);
@@ -51,8 +51,8 @@ body.timing .overview-card { opacity: 0.12; transition: opacity 0.25s; }
   border: 1px solid var(--panel-border);
 }
 .stage.done { color: var(--good); border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.08); }
-.stage.practice { color: #fff; background: var(--accent); border-color: transparent; box-shadow: 0 2px 10px var(--accent-soft); }
-.stage.later { color: var(--muted); opacity: 0.7; }
+.stage.practice { color: #fff; background: var(--accent-fill); border-color: transparent; box-shadow: 0 2px 10px var(--accent-soft); }
+.stage.later { color: var(--faint); }
 .flow-text { color: var(--muted); font-size: 13.5px; margin-top: 8px; line-height: 1.5; }
 .flow-text b { color: var(--text); }
 

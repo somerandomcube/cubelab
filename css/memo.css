@@ -33,7 +33,7 @@ body.running .topbar { opacity: 0.35; transition: opacity 0.2s; }
   cursor: pointer;
 }
 .seg-btn:hover { color: var(--text); }
-.seg-btn.active { background: linear-gradient(90deg, var(--accent), var(--accent)); color: #fff; }
+.seg-btn.active { background: var(--accent-fill); color: #fff; }
 
 body:not(.mode-cube) .mode-cube { display: none; }
 body:not(.mode-custom) .mode-custom { display: none; }
@@ -55,7 +55,7 @@ body:not(.mode-custom) .mode-custom { display: none; }
   cursor: pointer;
 }
 .chip:hover { color: var(--text); background: var(--panel-2); }
-.chip.active { color: #fff; border-color: var(--accent); background: var(--accent-soft); }
+.chip.active { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
 
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 13px; color: var(--muted); align-items: center; }
 .keys span:nth-child(odd) { white-space: nowrap; }
@@ -180,17 +180,17 @@ kbd {
 .pl.ok { color: var(--good); }
 .pl.bad { color: var(--warn); background: rgba(248, 113, 113, 0.12); }
 .pl.miss { color: var(--muted); background: var(--panel-2); text-decoration: line-through; text-decoration-thickness: 2px; }
-.pl.extra { color: #fb923c; background: rgba(251, 146, 60, 0.12); font-size: 14px; width: auto; padding: 3px 4px; }
+.pl.extra { color: color-mix(in srgb, #f97316 62%, var(--text)); background: rgba(251, 146, 60, 0.12); font-size: 14px; width: auto; padding: 3px 4px; }
 .pl .typed { position: absolute; left: 0; right: 0; top: 100%; font-size: 10.5px; color: var(--warn); }
 .pair.has-typed .pair-letters { margin-bottom: 12px; }
 .pair-time { font: 600 10.5px var(--mono); color: var(--muted); }
-.pair.slow .pair-time { color: #facc15; }
+.pair.slow .pair-time { color: var(--amber); }
 
 .leg { font-weight: 700; padding: 0 5px; border-radius: 4px; }
 .leg.ok { color: var(--good); }
 .leg.bad { color: var(--warn); background: rgba(248, 113, 113, 0.12); }
 .leg.miss { color: var(--muted); text-decoration: line-through; }
-.leg.extra { color: #fb923c; background: rgba(251, 146, 60, 0.12); }
+.leg.extra { color: color-mix(in srgb, #f97316 62%, var(--text)); background: rgba(251, 146, 60, 0.12); }
 .kbd-hint { font: 600 11px var(--mono); opacity: 0.7; margin-left: 4px; }
 
 /* ---------- stats & history ---------- */

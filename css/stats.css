@@ -19,7 +19,7 @@
 .st-table td { text-align: right; padding: 6px 8px; border-top: 1px solid var(--line); white-space: nowrap; } .st-table tbody th { text-align: left; padding: 6px 12px 6px 0; border-top: 1px solid var(--line); white-space: nowrap; }
 .st-table .bar { width: 46%; min-width: 130px; text-align: left; font-size: 0; } .st-table .bar i { display: inline-block; height: 14px; vertical-align: middle; } .st-table .bar .w { margin-right: 2px; } .st-table .bar .t { border-radius: 0 4px 4px 0; }
 .st-g { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; } .st-g input { width: 84px; font: 600 15px var(--mono); text-align: center; }
-.st-goal { margin-top: 10px; } .st-goal p { margin: 0 0 6px; max-width: 76ch; } .st-goal .st-table { max-width: 720px; margin-top: 10px; } .goal i { color: var(--faint); font-style: normal; } .goal .hot { background: var(--accent-soft); } .goal .hot b { color: var(--accent2); }
+.st-goal { margin-top: 10px; } .st-goal p { margin: 0 0 6px; max-width: 76ch; } .st-goal .st-table { max-width: 720px; margin-top: 10px; } .goal i { color: var(--muted); font-style: normal; } .goal .hot { background: var(--accent-soft); } .goal .hot b { color: var(--accent2); }
 
 .st-next { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; margin-bottom: 14px; } .st-next > div { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--panel-border); border-radius: 10px; padding: 10px 12px; } .st-next .pic { width: 58px; flex: none; } .st-next > div > div { flex: 1; min-width: 0; display: flex; flex-direction: column; } .st-next span, .st-next small { color: var(--muted); font-size: 12.5px; }
 .st-cross { margin: 16px 0 0; max-width: 76ch; }

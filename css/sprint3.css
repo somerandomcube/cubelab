@@ -1,6 +1,6 @@
 /* 3×3 Sprint page (sprint3.html): builds on sprint.css, algs.css (the drill) and stats.css. */
 .s3-main .card-title { margin-bottom: 10px; } .s3-main .hint { color: var(--muted); font-size: 12.5px; line-height: 1.5; margin: 8px 0 0; }
-.hero-top p b { color: var(--text); font-family: var(--mono); } .s3-strip { grid-template-columns: repeat(14, minmax(0, 1fr)); } .s3-strip .ds-day, .s3-strip .ds-day:hover { cursor: default; color: var(--muted); border-color: var(--panel-border); } .s3-strip .ds-day.none { opacity: .55; } .s3-strip .ds-day.today { border-color: var(--accent); }
+.hero-top p b { color: var(--text); font-family: var(--mono); } .s3-strip { grid-template-columns: repeat(14, minmax(0, 1fr)); } .s3-strip .ds-day, .s3-strip .ds-day:hover { cursor: default; color: var(--muted); border-color: var(--panel-border); } .s3-strip .ds-day.none .ds-n { color: var(--muted); font-weight: 500; } .s3-strip .ds-day.today { border-color: var(--accent); }
 .s3-session { min-height: 0; } .s3-session .seg-ctl { display: inline-flex; padding: 3px; gap: 2px; background: var(--bg-2); border: 1px solid var(--panel-border); border-radius: 9px; flex: none; }
 
 /* today's blocks */

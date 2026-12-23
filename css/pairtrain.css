@@ -11,7 +11,7 @@
 .pt-hidden { font: 800 34px var(--font); color: rgba(255, 255, 255, 0.15); }
 .pt-answer.good .pt-word, .pt-answer.good .pt-letters { color: var(--good); }
 .pt-answer.bad .pt-word, .pt-answer.bad .pt-letters { color: var(--warn); }
-.pt-slow { color: #fbbf24; font-weight: 700; }
+.pt-slow { color: var(--amber); font-weight: 700; }
 .pt-play .sub { min-height: 20px; font-size: 13.5px; }
 .pt-play .btn-row { margin-top: 10px; }
 .pt-edit { width: min(420px, 100%); }
