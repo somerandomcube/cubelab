@@ -5,6 +5,8 @@
 //     sessions: { [id]: { name, event, solves: [{ id, ms, pen: 0|2|'dnf', scr, ts, comment?, recon? }] } } }
 // Version 1 keyed sessions by event id; those ids are kept as session ids on upgrade.
 
+import { keepGyro } from './gyro-store.js';
+
 export const EVENTS = [
   { id: '333',   name: '3×3',        puzzle: '3x3x3',    cs: '333' },
   { id: '222',   name: '2×2',        puzzle: '2x2x2',    cs: '222so' },
@@ -83,17 +85,17 @@ function rescue(raw) {
 export const store = load();
 
 /** Is there room for extras like the gyro? A browser keeps about 5 million characters per site; the times themselves come first. */
-export const roomy = () => { try { return (localStorage.getItem(KEY) || '').length < 3.5e6; } catch { return false; } };
+const roomy = () => { try { return (localStorage.getItem(KEY) || '').length < 3.5e6; } catch { return false; } };
 const put = () => localStorage.setItem(KEY, JSON.stringify(store));
 export function save() {
   try { put(); return true; } catch (e) {
-    // full: how the cube was held (the gyro) in the oldest solves makes room, so that a time is never what gets lost
+    // full: how the cube was tilted (the gyro) in the oldest solves moves out, so that a time is never what gets lost
     const old = /quota/i.test(e.name) ? allSolves().filter((s) => s.bt?.g).sort((a, b) => a.ts - b.ts) : [], gone = [];
     while (old.length) {
-      for (const s of old.splice(0, Math.max(50, old.length >> 2))) { gone.push([s.bt, s.bt.g]); delete s.bt.g; }
-      try { put(); toast(`Storage was full: ${gone.length} of your oldest solves replay without the cube’s tilt now. All times and turns are there.`); return true; } catch { /* more */ }
+      for (const s of old.splice(0, Math.max(50, old.length >> 2))) { gone.push([s, s.bt.g]); delete s.bt.g; }
+      try { put(); keepGyro(gone.map(([s, g]) => [s.id, g])).then((kept) => { if (!kept) toast(`Storage was full: ${gone.length} of your oldest solves replay without the cube’s tilt now. All times and turns are there.`); }); return true; } catch { /* more */ }
     }
-    for (const [bt, g] of gone) bt.g = g; // it didn't help
+    for (const [s, g] of gone) s.bt.g = g; // it didn't help
     toast('Could not save: browser storage is full or blocked. Export your times to keep them.'); console.warn(e); return false;
   }
 }
@@ -164,7 +166,11 @@ export function emit(name, detail) {
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+/** little room left: the tilt goes to the bigger storage (gyro-store.js), the solve keeps its turns */
+function lighter(solve) { if (solve.bt?.g && !roomy()) { keepGyro([[solve.id, solve.bt.g]]); delete solve.bt.g; } }
+
 export function addSolve(solve, sid = store.current) {
+  lighter(solve);
   session(sid).solves.push(solve);
   save();
   emit('solves-changed');
@@ -172,7 +178,7 @@ export function addSolve(solve, sid = store.current) {
 
 export function updateSolve(sid, solveId, patch) {
   const s = session(sid).solves.find((x) => x.id === solveId);
-  if (s) { Object.assign(s, patch); save(); emit('solves-changed'); }
+  if (s) { Object.assign(s, patch); if (patch.bt) lighter(s); save(); emit('solves-changed'); }
 }
 
 export function deleteSolve(sid, solveId) {

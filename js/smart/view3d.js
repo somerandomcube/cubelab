@@ -42,7 +42,7 @@ export class CubeView {
   constructor(canvas, { turnMs = 90, home = 0, drag = true, mask = null, yaw = VIEW0.yaw, pitch = VIEW0.pitch, manual = false } = {}) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: manual });
     if (!gl) throw new Error('this browser can’t draw in 3D right now. Close a few tabs or restart it, then try again');
-    Object.assign(this, { gl, canvas, turnMs, mask, yaw, pitch, yaw0: yaw, pitch0: pitch, state: C.solved(), queue: [], anim: null, dirty: true, last: 0, manual });
+    Object.assign(this, { gl, canvas, turnMs, mask, yaw, pitch, yaw0: yaw, pitch0: pitch, state: C.solved(), queue: [], anim: null, posed: null, dirty: true, last: 0, manual });
     this.q = ORI[home].q; this.target = this.q;
     this.look = new Float32Array(PLATES.length * 4); this._build(); this.alive = true;
     // the browser can take the drawing surface away (a driver restart, too many of them): build it again when it's back
@@ -69,24 +69,25 @@ export class CubeView {
     c.addEventListener('dblclick', () => { this.yaw = this.yaw0; this.pitch = this.pitch0; this.dirty = true; });
   }
   /** jump to a state, no animation */
-  set(state) { this.state = state.slice(); this.queue = []; this.anim = null; this.dirty = true; }
+  set(state) { this.state = state.slice(); this.queue = []; this.anim = this.posed = null; this.dirty = true; }
   /** one quarter turn in the cube's own frame ("R", "R'") */
   turn(m) {
     const before = this.queue.length ? this.queue[this.queue.length - 1].after : this.anim ? this.anim.after : this.state;
-    const dir = m.length > 1 ? -1 : 1;
+    const dir = m.length > 1 ? -1 : 1; this.posed = null;
     this.queue.push({ before, after: C.apply(before, m[0], dir), f: m[0], dir, at: performance.now() }); this.dirty = true;
     if (document.hidden) { this.set(this.queue[this.queue.length - 1].after); }
   }
-  /** draw one picture now: `state` held at `q`, with layer `face` part of the way round (`quarters` signed quarter turns) */
+  /** what to show now, without playing it (videos draw it at once, a view on the page with its next picture): `state` held at `q`, with layer `face` part of the way round (`quarters` signed quarter turns) */
   pose(state, q, face = null, quarters = 0) {
     this.state = state; this.q = this.target = q; const d = face && C.MOVE_DEFS[face];
-    this.draw(d && quarters ? { ...d, m: mat4.fromRot3(qmat(qaxis(d.axis, d.dir * 90 * quarters))), state } : null);
+    const turn = d && quarters ? { ...d, m: mat4.fromRot3(qmat(qaxis(d.axis, d.dir * 90 * quarters))), state } : null; if (this.manual) { this.draw(turn); return; }
+    this.queue = []; this.anim = null; this.posed = turn; this.dirty = true;
   }
   orient(q, now = false) { this.target = q; if (now) this.q = q; this.dirty = true; }
   step(now) {
     const dt = Math.min(100, now - this.last); this.last = now;
     if (qangle(this.q, this.target) > 0.05) { this.q = qnorm(slerp(this.q, this.target, 1 - Math.exp(-dt / 55))); this.dirty = true; }
-    let turn = null;
+    let turn = this.posed;
     // Each turn plays from when it came in (or when the one before ended), on the clock, not one per picture: a
     // busy page that draws few pictures used to fall further behind with every turn, and the cube kept turning after
     // the solve was over. Turns waiting go faster, and one that came in more than LAG ms ago is shown done at once.

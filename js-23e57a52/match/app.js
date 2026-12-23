@@ -1,7 +1,7 @@
 // Match page: two players, the same scramble, the quicker time gets the point. On one computer (keys,
 // touch or a Bluetooth cube each) or online with a code, where you see the other player's clock and cube.
 
-import { EVENTS, eventById, store, createSession, addSolve, updateSolve, uid, roomy, fmtClock, fmtSolve, toast } from '../state.js';
+import { EVENTS, eventById, store, createSession, addSolve, updateSolve, uid, fmtClock, fmtSolve, toast } from '../state.js';
 import { newScramble, preload } from '../scramble.js';
 import * as C from '../camera/cube/cube.js';
 import * as hub1 from '../smart/hub.js';
@@ -146,7 +146,7 @@ function run(now) { let any = false; for (const p of P) if (p.st === 'running') 
 const news = (p, s) => { if (online() && mine(p.i)) send({ t: 'st', s }); };
 function record(p, r, n, cube) {
   let sid = store.order.find((id) => store.sessions[id].event === G.event && store.sessions[id].name === 'Match' && !store.sessions[id].sub); sid ||= createSession('Match', G.event);
-  const s = { id: uid(), ms: r.ms, pen: r.pen, scr: G.rounds[n].scr, ts: Date.now(), comment: `vs ${G.names[1 - p.i]}` }; if (cube && p.turns.length) s.bt = packSolve(p.turns, roomy() ? p.hub.gyroBetween(p.t0, p.t0 + p.turns[p.turns.length - 1].t) : []); addSolve(s, sid); p.saved = { n, sid, id: s.id };
+  const s = { id: uid(), ms: r.ms, pen: r.pen, scr: G.rounds[n].scr, ts: Date.now(), comment: `vs ${G.names[1 - p.i]}` }; if (cube && p.turns.length) s.bt = packSolve(p.turns, p.hub.gyroBetween(p.t0, p.t0 + p.turns[p.turns.length - 1].t)); addSolve(s, sid); p.saved = { n, sid, id: s.id };
 }
 
 // ---------------------------------------------------------------- Bluetooth cubes

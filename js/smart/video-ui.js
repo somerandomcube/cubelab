@@ -6,6 +6,7 @@
 import { film, encode, howFor, FORMATS } from './video.js';
 import { toast, copyText } from '../state.js';
 import { linkOf } from './share.js';
+import { withGyro } from '../gyro-store.js';
 
 const KEY = 'cubelab.video.v1', pref = { format: 'square' };
 try { Object.assign(pref, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* fine */ }
@@ -34,6 +35,8 @@ export function openVideo({ solves, event = '333', mean = false, list = null, fr
   </div>`;
   document.body.append(d);
   const $ = (s) => d.querySelector(s), stage = $('.vid-stage'), bar = $('progress'), msg = $('.vid-msg'), share = $('[data-share]'), save = $('[data-save]'), stop = $('[data-stop]');
+  // how the cube was tilted can be kept apart from the solve: fetched now, so the link has it at the click
+  let one = solves[0]; withGyro(one).then((x) => { one = x; });
   let job = null, f = null, url = '', file = null, title = '', caption = '', picked = solves, mode = mean, run = 0;
   const say = (t, bad = false) => { msg.textContent = t; msg.classList.toggle('bad', bad); };
   const done = () => { if (job) job.abort(); job = null; if (f) f.destroy(); f = null; };
@@ -48,6 +51,7 @@ export function openVideo({ solves, event = '333', mean = false, list = null, fr
       const how = await howFor(pref.format); if (id !== run) return;
       if (!how) throw new Error('this browser can’t make videos');
       const fl = await film({ solves: picked, event, mean: mode }, pref.format); if (id !== run) { fl.destroy(); return; }
+      const flat = fl.clips.filter((c) => c.cube && !c.tilts).length, level = !flat ? '' : fl.clips.length === 1 ? ' · no gyro was saved with this solve, so the cube stays level' : ` · no gyro was saved with ${flat} of these solves: there the cube stays level`;
       f = fl; f.draw(0); stage.replaceChildren(f.canvas); f.canvas.className = 'vid-pic';
       const ctl = new AbortController(); job = ctl; const t0 = performance.now(); let shown = 0;
       const r = await encode(f, {
@@ -58,7 +62,7 @@ export function openVideo({ solves, event = '333', mean = false, list = null, fr
       file = new File([r.blob], `${f.name}.${r.ext}`, { type: r.type }); url = URL.createObjectURL(r.blob); title = f.title; caption = f.caption;
       const v = document.createElement('video'); v.className = 'vid-pic'; v.src = url; v.controls = true; v.loop = true; v.muted = true; v.playsInline = true; v.autoplay = true; stage.replaceChildren(v);
       bar.hidden = true; stop.hidden = true; save.hidden = false; share.hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
-      say(`${mmss(f.ms)} · ${mb(r.blob.size)} · ${r.ext.toUpperCase()}${r.how === 'mp4' ? `, made in ${Math.round((performance.now() - t0) / 1000)} s` : ''}`);
+      say(`${mmss(f.ms)} · ${mb(r.blob.size)} · ${r.ext.toUpperCase()}${r.how === 'mp4' ? `, made in ${Math.round((performance.now() - t0) / 1000)} s` : ''}${level}`);
       d.dataset.ready = '1';
     } catch (e) {
       if (id !== run) return;
@@ -79,7 +83,7 @@ export function openVideo({ solves, event = '333', mean = false, list = null, fr
     try { await navigator.share({ files: [file], title: title || file.name, text: caption }); } catch (e) { if (e && e.name !== 'AbortError') { console.error(e); toast('Sharing didn’t work here: use Download'); } }
   });
   // made at the click, so the copy still counts as the click's (Safari refuses it after a wait)
-  $('[data-link]')?.addEventListener('click', () => { let l; try { l = linkOf(solves[0], event); } catch (e) { console.error(e); toast('The link couldn’t be made'); return; } copyText(l.text, l.gyro === 'none' ? 'Link copied (without the hand movement: too long for a link)' : 'Link copied'); });
+  $('[data-link]')?.addEventListener('click', () => { let l; try { l = linkOf(one, event); } catch (e) { console.error(e); toast('The link couldn’t be made'); return; } copyText(l.text, l.gyro === 'none' ? 'Link copied (without the hand movement: too long for a link)' : 'Link copied'); });
   save.addEventListener('click', () => { if (!file) return; const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove(); });
   stop.addEventListener('click', () => { run++; done(); say('Stopped.'); bar.hidden = true; stop.hidden = true; });
   $('[data-x]').addEventListener('click', () => d.close());

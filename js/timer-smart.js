@@ -8,8 +8,9 @@ import { autoConnect, autoOn } from './smart/auto.js';
 import { Guide, followHtml, fixHtml } from './smart/guide.js';
 import { packSolve, analysisOf } from './smart/recon.js';
 import { missedTurns, oneAway } from './smart/missed.js';
+import { putRight } from './smart/level.js';
 import { shortLabel } from './smart/steptable.js';
-import { toast, roomy } from './state.js';
+import { toast } from './state.js';
 
 const CUBE3 = new Set(['333', '333oh', '333bf']);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,7 +22,7 @@ let said = false, idle = 0;
 let mine = false;      // the cube is part of this go: it was scrambled, or connected when the clock started
 let aside = 0;         // it connected in the middle of a go you started without it: leave that one alone
 let wasOn = false, away = false; // away: it was gone for a moment during this solve
-const recorded = (turns, t0) => packSolve(turns, roomy() ? hub.gyroBetween(t0, t0 + turns[turns.length - 1].t) : []);
+const recorded = (turns, t0) => packSolve(turns, hub.gyroBetween(t0, t0 + turns[turns.length - 1].t));
 
 const usable = () => !!x && !aside && hub.connected() && CUBE3.has(x.event());
 
@@ -140,6 +141,7 @@ async function showStrip(solve) {
   let html = '';
   if (smart.blind) { const { blindLine } = await import('./smart/bldcheck.js'); html = await blindLine(solve).catch((e) => { console.error(e); return ''; }); } else {
     const a = solve.pen === 'dnf' ? null : await analysisOf(solve);
+    putRight(solve);
     html = a && a.steps.length ? stripHtml(a) : solve.pen === 'dnf' ? '' : `<div class="st-sum">${solve.bt ? 'No step times: this solve couldn’t be read' : 'No step times: some turns of this solve got lost'}</div>`;
   }
   if (gone()) return;

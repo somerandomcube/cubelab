@@ -5,7 +5,6 @@ import * as C from '../camera/cube/cube.js';
 import * as hub from '../smart/hub.js';
 import { Guide, followHtml, fixHtml } from '../smart/guide.js';
 import { packSolve } from '../smart/recon.js';
-import { roomy } from '../state.js';
 import { checkBlind } from '../smart/bldcheck.js';
 import { openConnect } from '../smart/connect.js';
 import { autoConnect } from '../smart/auto.js';
@@ -57,7 +56,7 @@ export class CubeRun {
   result(memoMs = 0) {
     if (!this.valid || !this.turns.length) return null;
     if (!this.until) { this.ended = performance.now(); this.until = this.ended + 2000; } // the last turns can come in late; what you turn after the stop doesn't count
-    try { return { bt: packSolve(this.turns, roomy() ? hub.gyroBetween(this.from, this.from + this.turns[this.turns.length - 1].t) : []), check: this.blind ? checkBlind({ scramble: this.scr, turns: this.turns, memoMs }) : null }; } catch (e) { console.error(e); return null; }
+    try { return { bt: packSolve(this.turns, hub.gyroBetween(this.from, this.from + this.turns[this.turns.length - 1].t)), check: this.blind ? checkBlind({ scramble: this.scr, turns: this.turns, memoMs }) : null }; } catch (e) { console.error(e); return null; }
   }
   destroy() { runs.delete(this); this._drop(); this.off.forEach((f) => f()); }
 }

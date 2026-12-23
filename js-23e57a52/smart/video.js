@@ -9,8 +9,9 @@
 
 import * as C from '../camera/cube/cube.js';
 import { CubeView } from './view3d.js';
-import { ORI, slerp, qaxis, qmul, qangle, qnorm } from './quat.js';
-import { gyroAt } from './gyro.js';
+import { ORI, slerp, qaxis, qmul } from './quat.js';
+import { playing, turnSegs, cubeAt, ease, LEAD } from './play.js';
+import { withGyro } from '../gyro-store.js';
 import { analysisOf, turnsOf, gyroOf, scrambledState } from './recon.js';
 import { shortLabel } from './steptable.js';
 import { muxMp4 } from './mp4.js';
@@ -21,8 +22,6 @@ const SANS = '"Inter", system-ui, -apple-system, "Segoe UI", sans-serif', MONO =
 const INK = { bg: '#0c0d10', panel: '#131419', border: '#22242b', line: '#1f2127', text: '#ecedf1', muted: '#8c909b', faint: '#5d616b', dim: '#4a4e58', accent: '#5b8cff', accent2: '#7aa5ff', good: '#3ecf8e', warn: '#f2555a', amber: '#f5b544' };
 const KIND = { cross: '#5b8cff', f2l: '#3ecf8e', oll: '#f5b544', coll: '#f5b544', zbll: '#f5b544', '1lll': '#f5b544', ll: '#f5b544', pll: '#e879b9', auf: '#e879b9', fb: '#5b8cff', sb: '#3ecf8e', cmll: '#f5b544', lse: '#e879b9', x: '#8c909b' };
 const METHOD = { cfop: 'CFOP', roux: 'Roux', zz: 'ZZ' };
-const TURN = 95, LEAD = 250; // ms a turn takes on screen; the solve starts this long before the clock
-const ease = (p) => (p <= 0 ? 0 : p >= 1 ? 1 : p * p * (3 - 2 * p));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const timeOf = (s) => (s.pen === 'dnf' ? 'DNF' : fmtClock(effMs(s)) + (s.pen === 2 ? '+' : ''));
@@ -31,6 +30,7 @@ const tps = (n, ms) => (ms > 0 ? n / (ms / 1000) : 0);
 // ---------------------------------------------------------------- one solve, worked out for the video
 /** the moves of a recorded solve in the order and at the moments they are shown */
 async function clipOf(solve, { blind = false, fast = false } = {}) {
+  solve = await withGyro(solve);
   const c = { solve, ms: solve.ms, pen: solve.pen, scr: solve.scr || '', cube: !!(solve.bt && solve.bt.m) };
   try { c.scrMoves = C.parseAlg(c.scr); if (!c.scrMoves.length) c.scrMoves = null; } catch { c.scrMoves = null; }
   c.scrTokens = c.scrMoves ? c.scrMoves.map((m) => m.token) : c.scr.split(/\s+/).filter(Boolean);
@@ -42,18 +42,8 @@ async function clipOf(solve, { blind = false, fast = false } = {}) {
   if (!c.cube) return c;
   let start; try { start = scrambledState(c.scr); } catch { start = C.solved(); }
   const turns = turnsOf(solve), gyro = gyroOf(solve), a = blind ? null : await analysisOf(solve).catch(() => null);
-  const states = [start]; for (const x of turns) states.push(C.apply(states[states.length - 1], x.m[0], x.m.length > 1 ? -1 : 1));
-  // what moves on screen: one quarter turn, or two quick ones of a layer as one half turn, ending when the cube said it was done
-  const segs = []; let prev = -Infinity;
-  for (let i = 0; i < turns.length;) {
-    const j = i + 1 < turns.length && turns[i + 1].m === turns[i].m && turns[i + 1].t - turns[i].t < 90 ? i + 1 : i, t1 = turns[j].t;
-    segs.push({ i, n: j - i + 1, face: turns[i].m[0], dir: turns[i].m.length > 1 ? -1 : 1, t0: Math.min(t1, Math.max(prev, turns[i].t - TURN)), t1 });
-    prev = t1; i = j + 1;
-  }
-  const holds = gyro.length ? null : holdTrack(turns);
-  Object.assign(c, { turns, gyro, a, states, segs, end: Math.max(c.ms, turns.length ? turns[turns.length - 1].t : 0) });
-  c.qAt = (T) => (gyro.length ? smoothAt(gyro, T) : holds.length ? gyroAt(holds, T) : ORI[0].q);
-  c.q0 = c.qAt(-LEAD);
+  const p = playing({ start, turns, gyro, a, ms: c.ms }), segs = turnSegs(turns);
+  Object.assign(c, p, { turns, gyro, a, qAt: p.q, q0: p.q(-LEAD) });
   // the rows under the cube: each step with its moves, or the cube's own turns if the solve couldn't be read
   const rows = [];
   if (a && a.steps.length) {
@@ -72,19 +62,6 @@ async function clipOf(solve, { blind = false, fast = false } = {}) {
     c.stm = toks.length; c.method = '';
   }
   c.rows = rows; c.steps = rows.filter((r) => r.label !== 'Inspection');
-  // with a reconstruction, the reconstruction is what plays: in your own hold, from one steady view, slices, wide
-  // turns and rotations turning as what they are. (The gyro can't follow a slice or a wide turn: they spin it faster
-  // than it measures, and it came out of an M2 tens of degrees off, so the cube on screen lurched about.)
-  if (a && a.steps.length) {
-    const moves = a.steps.flatMap((s) => s.list), st = [C.applyAlg(start, a.hold || '')], sg = []; let prev = -Infinity;
-    moves.forEach((m, k) => {
-      const t1 = m.t1, t0 = m.n ? Math.min(t1, Math.max(prev, m.t0)) : Math.min(t1, Math.max(prev, m.t0, t1 - 220));
-      sg.push({ i: k, n: Math.abs(m.amount), face: m.face, dir: Math.sign(m.amount), t0, t1 }); prev = t1;
-      st.push(C.apply(st[k], m.face, m.amount));
-    });
-    Object.assign(c, { states: st, segs: sg, played: true, start, hold: C.parseAlg(a.hold || '') });
-    c.qAt = () => ORI[0].q;
-  }
   return c;
 }
 /** inspection with a reconstruction: the cube turned from how it was scrambled to how you held it, p from 0 to 1 */
@@ -92,39 +69,6 @@ function holdAt(c, p) {
   const h = c.hold, n = h.length; if (!n || p >= 1) return { state: c.states[0] };
   const k = Math.min(n - 1, Math.floor(p * n)); let s = c.start; for (let j = 0; j < k; j++) s = C.apply(s, h[j].face, h[j].amount);
   return { state: s, face: h[k].face, quarters: h[k].amount * ease(p * n - k) };
-}
-// the hand as it moved, without the sensor's shake: the readings around each moment averaged (±90 ms, more weight
-// near it). Real tilts and regrips stay; the jitter that made the whole cube tremble (and cost the video its
-// sharpness: every picture differed from the last everywhere) goes.
-const SMOOTH = [[-90, 1], [-60, 2], [-30, 3], [0, 4], [30, 3], [60, 2], [90, 1]];
-function smoothAt(track, T) {
-  const c = gyroAt(track, T), s = [0, 0, 0, 0];
-  for (const [dt, w] of SMOOTH) {
-    const q = dt ? gyroAt(track, T + dt) : c, k = q[0] * c[0] + q[1] * c[1] + q[2] * c[2] + q[3] * c[3] < 0 ? -w : w;
-    for (let i = 0; i < 4; i++) s[i] += k * q[i];
-  }
-  return qnorm(s);
-}
-/** a solve from before the gyro was kept: whole quarter turns from one hold to the next, between two turns */
-function holdTrack(turns) {
-  const tr = []; let q = null, last = -Infinity;
-  turns.forEach((x, k) => {
-    if (!x.q) return;
-    if (!q) { tr.push({ t: -1e6, q: x.q }); q = x.q; return; }
-    if (x.q === q || qangle(x.q, q) < 1) return;
-    const a = Math.max(last, k ? turns[k - 1].t : x.t - 300), b = Math.max(a + 1, Math.min(a + 280, Math.max(a + 60, x.t - 30)));
-    tr.push({ t: a, q }, { t: b, q: x.q }); q = x.q; last = b;
-  });
-  return tr;
-}
-/** the cube at time T of the solve: the turns done, the one under way and how far */
-function cubeAt(c, T) {
-  const s = c.segs; let lo = 0, hi = s.length;
-  while (lo < hi) { const m = (lo + hi) >> 1; if (s[m].t1 <= T) lo = m + 1; else hi = m; }
-  if (lo === s.length) return { state: c.states[c.states.length - 1] };
-  const g = s[lo];
-  if (T < g.t0 || g.t1 <= g.t0) return { state: c.states[g.i] };
-  return { state: c.states[g.i], face: g.face, quarters: g.dir * g.n * ease((T - g.t0) / (g.t1 - g.t0)) };
 }
 /** turns done by time T (rotations don't count) */
 const doneBy = (c, T) => c.steps.reduce((n, r) => n + r.toks.filter((k) => !k.rot && k.t1 <= T).length, 0);
@@ -314,7 +258,7 @@ function main(D, sc, l) {
     else if (k < 0) pic = { state: c.scrStates[c.scrStates.length - 1], q: ORI[0].q };
     else { const x = c.scrTimes[k], m = c.scrMoves[k]; pic = { state: c.scrStates[k], q: ORI[0].q, face: l >= x.t0 ? m.face : null, quarters: m.amount * ease((l - x.t0) / (x.t1 - x.t0)) }; }
   } else if (sc.kind === 'inspect') pic = c.played ? { ...holdAt(c, clamp(l / (sc.dur * 0.85), 0, 1)), q: ORI[0].q } : { state: c.states[0], q: slerp(ORI[0].q, c.q0, ease(l / (sc.dur * 0.85))) };
-  else { const at = cubeAt(c, T); pic = { ...at, q: c.qAt(T) }; }
+  else pic = { ...cubeAt(c, T), q: c.qAt(sc.kind === 'done' ? c.end + l : T) }; // after the last turn it comes to rest
   cubePic(D, L.cube.x, L.cube.y, L.cube.s, pic.state, pic.q, pic.face, pic.quarters);
   // the clock and what's happening
   const row = sc.kind === 'solve' ? c.steps.find((r) => T <= r.end) || c.steps[c.steps.length - 1] : null;
