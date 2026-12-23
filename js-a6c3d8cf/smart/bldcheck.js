@@ -71,22 +71,25 @@ const rotated = ROT.map(({ moves, perm }) => { const m = {}; for (const f of F) 
 function parse(list, H0, units, count = { e: 0, c: 0 }, limit = 260) {
   const S = [norm(H0)]; for (const m of list) S.push(applyMoves(S[S.length - 1], [m]));
   const at = new Map(); S.forEach((s, i) => { const k = str(s); if (!at.has(k)) at.set(k, []); at.get(k).push(i); });
+  // a last turn there and back (R R', often the end of a setup) changes nothing: the letters are complete before it
+  const last = str(S[list.length]), all = (i) => i === list.length || (list.length - i <= 4 && str(S[i]) === last);
   const open = [{ i: 0, H: H0, units: [], count, cost: 0 }], seen = new Map(); let best = open[0];
   while (open.length && limit-- > 0) {
     let q = 0; for (let k = 1; k < open.length; k++) if (open[k].cost < open[q].cost || (open[k].cost === open[q].cost && open[k].i > open[q].i)) q = k;
     const n = open.splice(q, 1)[0];
     if (n.i > best.i) best = n;
-    if (n.i === list.length) break;
+    if (all(n.i)) { best = n; break; }
     for (const t of ['e', 'c', 'p']) for (const u of t === 'p' ? units.p : units[t][n.count[t] % 2]) {
       const N = applyPerm(n.H, u.perm), js = at.get(key(N)), j = js && js.find((v) => v > n.i); if (j === undefined) continue;
       // a pair costs more than two single letters, so a half-done M2 alg isn't read as one
-      const cost = n.cost + (t === 'p' ? 1.4 : u.pair ? 2.6 : 1) + (n.units.length && t !== 'p' && n.units[n.units.length - 1].t !== t ? 0.3 : 0);
+      // nor is a stretch of several algs one letter that has the same effect: a letter takes 4–23 turns, a parity alg about 12
+      const cost = n.cost + (t === 'p' ? 1.4 : u.pair ? 2.6 : 1) + 0.1 * Math.max(0, j - n.i - 25) + (n.units.length && t !== 'p' && n.units[n.units.length - 1].t !== t ? 0.3 : 0);
       const cnt = t === 'p' ? n.count : { ...n.count, [t]: n.count[t] + u.x.length }, k = `${j}|${cnt.e % 2}${cnt.c % 2}|${str(N)}`;
       if (seen.has(k) && seen.get(k) <= cost) continue; seen.set(k, cost);
       open.push({ i: j, H: N, units: [...n.units, { ...u, from: n.i, to: j, H: n.H, count: n.count }], count: cnt, cost });
     }
   }
-  return { ...best, states: S, done: best.i === list.length, solved: str(S[S.length - 1]) === SOLVED };
+  return { ...best, states: S, done: all(best.i), solved: str(S[S.length - 1]) === SOLVED };
 }
 
 const inv = (m) => (m.length > 1 ? m[0] : m + "'");
