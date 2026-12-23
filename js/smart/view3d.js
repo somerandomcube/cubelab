@@ -41,7 +41,7 @@ export class CubeView {
    *  opts.manual: nothing moves by itself, pictures only come from pose() at the canvas's own size (videos) */
   constructor(canvas, { turnMs = 90, home = 0, drag = true, mask = null, yaw = VIEW0.yaw, pitch = VIEW0.pitch, manual = false } = {}) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: manual });
-    if (!gl) throw new Error('WebGL2 unavailable');
+    if (!gl) throw new Error('this browser can’t draw in 3D right now. Close a few tabs or restart it, then try again');
     Object.assign(this, { gl, canvas, turnMs, mask, yaw, pitch, yaw0: yaw, pitch0: pitch, state: C.solved(), queue: [], anim: null, dirty: true, last: 0, manual });
     this.q = ORI[home].q; this.target = this.q;
     this.look = new Float32Array(PLATES.length * 4); this._build(); this.alive = true;

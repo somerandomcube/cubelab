@@ -96,8 +96,12 @@ export class FTOViewer {
     canvas.parentElement.appendChild(this.overlay);
 
     const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
-    if (!gl) throw new Error('WebGL unavailable');
     this.gl = gl;
+    if (!gl) { // no 3D in this browser: the page works on, turns land at once, only the picture is missing
+      Object.assign(this, { colors: new Uint8Array(C.SOLVED_STATE), dim: null, labels, queue: [], anim: null, onMoveApplied: null, onFaceClick: null, onStickerClick: null });
+      this.overlay.replaceWith(Object.assign(document.createElement('p'), { className: 'no-3d', textContent: 'This browser can’t draw in 3D right now, so the puzzle isn’t shown. Everything else works.' }));
+      return;
+    }
 
     const sh = (type, src) => {
       const s = gl.createShader(type);
@@ -220,6 +224,7 @@ export class FTOViewer {
 
   enqueueMove(m, dur = 220) {
     this.queue.push({ move: m, dur });
+    if (!this.gl) setTimeout(() => this.flush(), 0);
   }
   get busy() { return this.queue.length > 0 || this.anim !== null; }
   clearQueue() { this.queue.length = 0; }
@@ -242,6 +247,7 @@ export class FTOViewer {
   }
 
   _uploadColors() {
+    if (!this.gl) return;
     for (let i = 0; i < 72; i++) {
       const rgb = this.palette[this.colors[i]];
       const k = this.dim && this.dim[i] ? 0.3 : 1;
@@ -253,6 +259,7 @@ export class FTOViewer {
   }
 
   _buildIndices(moveOrNull) {
+    if (!this.gl) return;
     const stat = [], mov = [];
     const movingList = moveOrNull === null ? null : C.moveMoving[moveOrNull];
     const isMoving = new Uint8Array(72);

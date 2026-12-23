@@ -148,8 +148,12 @@ export async function film(spec, format = 'square') {
   const g = groupFacts(solves, !!spec.mean), many = solves.length > 1, clips = [];
   for (const s of solves) clips.push(await clipOf(s, { blind, fast: many }));
   const L = layout(W, H, many ? solves.length : 0), canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
-  const ctx = canvas.getContext('2d', { alpha: false }), gl = document.createElement('canvas'); gl.width = gl.height = Math.round(L.cube.s);
-  const view = new CubeView(gl, { manual: true });
+  const ctx = canvas.getContext('2d', { alpha: false });
+  let gl, view;
+  for (let i = 0; !view; i++) { // a browser short of memory or restarting its graphics refuses a moment, not for good
+    gl = document.createElement('canvas'); gl.width = gl.height = Math.round(L.cube.s);
+    try { view = new CubeView(gl, { manual: true }); } catch (e) { if (i === 3) throw e; await new Promise((r) => setTimeout(r, 400 * (i + 1))); }
+  }
   await fontsReady();
   const scenes = [], add = (kind, dur, x = {}) => { scenes.push({ kind, dur, t: scenes.length ? scenes[scenes.length - 1].t + scenes[scenes.length - 1].dur : 0, ...x }); };
   add('card', many ? 3200 : 2600, { fadeOut: 260 });

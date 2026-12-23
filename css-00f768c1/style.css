@@ -284,7 +284,16 @@ input[type='number'] { font-family: var(--mono); width: 84px; }
 .sd-field { display: flex; flex-direction: column; gap: 6px; }
 .sd-time { display: flex; align-items: baseline; gap: 12px; }
 .sd-time b { font: 700 30px var(--mono); letter-spacing: -1px; }
-.avg-text { font: 12.5px/1.6 var(--mono); white-space: pre-wrap; margin: 0; max-height: 50vh; overflow: auto; background: var(--bg-2); border-radius: 8px; padding: 12px; }
+.av-list { max-height: 50vh; overflow: auto; border-top: 1px solid var(--line); }
+.av-row { display: grid; grid-template-columns: 36px 86px minmax(0, 1fr); gap: 0 10px; align-items: baseline; width: 100%; padding: 8px 6px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.av-row:hover { background: var(--hover); }
+.av-row .n { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.av-row b { font: 600 15px var(--mono); }
+.av-row.best b { color: var(--good); } .av-row.worst b { color: var(--warn); }
+.av-row .s { font: 12px/1.5 var(--mono); color: var(--muted); }
+.av-bar { grid-column: 3; display: flex; gap: 1px; height: 5px; margin-top: 5px; border-radius: 3px; overflow: hidden; } .av-bar i { background: var(--k); }
+.av-steps { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 12px; } .av-steps span { font-size: 12px; color: var(--muted); padding-left: 9px; border-left: 3px solid var(--k); }
+.av-steps b { display: block; font: 600 18px var(--mono); color: var(--text); } .av-steps small { flex-basis: 100%; color: var(--muted); font-size: 12px; }
 .keys { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 2; }
 .import-text { width: 100%; font: 12px var(--mono); resize: vertical; }
 
@@ -642,3 +651,11 @@ body.timing .timer-hint.splits { opacity: 1; }
 .cs-room { margin: 0; font-size: 12.5px; min-height: 0; }
 .cs-room.bad { color: var(--warn); }
 .btn-row[hidden] { display: none; }
+/* "New" in the top bar and its list (js/news.js) */
+.nav-new { border: 1px solid color-mix(in srgb, var(--accent2) 55%, transparent); background: color-mix(in srgb, var(--accent2) 14%, transparent); color: var(--accent2); border-radius: 999px; padding: 4px 10px; font-family: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.3; cursor: pointer; }
+.nav-new:hover { background: color-mix(in srgb, var(--accent2) 26%, transparent); }
+.news { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.news a, .news b { font-weight: 600; }
+.news a { color: var(--accent2); }
+.news p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.no-3d { margin: 0; padding: 18px; color: var(--muted); font-size: 13.5px; line-height: 1.5; text-align: center; }

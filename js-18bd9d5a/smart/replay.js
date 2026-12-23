@@ -10,7 +10,9 @@ const SPEEDS = [0.1, 0.25, 0.5, 1, 1.5, 2];
 /** onTime(ms) is called as it plays → { destroy, play(from, to) } */
 export function mountReplay(el, { state, turns, hold = 0, gyro = [], onTime = () => {} }) {
   el.innerHTML = `<canvas class="rp-cube" aria-label="Replay"></canvas><div class="rp-bar"><button type="button" class="btn sm" data-play>Play</button><input type="range" min="0" step="1" aria-label="Position" /><select class="select sm" aria-label="Speed">${SPEEDS.map((s) => `<option value="${s}"${s === 1 ? ' selected' : ''}>${{ 0.25: '¼', 0.5: '½' }[s] || s}×</option>`).join('')}</select><span class="rp-t"></span></div>`;
-  const view = new CubeView(el.querySelector('canvas'), { home: hold }), btn = el.querySelector('[data-play]'), bar = el.querySelector('input'), speed = el.querySelector('select'), out = el.querySelector('.rp-t');
+  let view;
+  try { view = new CubeView(el.querySelector('canvas'), { home: hold }); } catch (e) { el.innerHTML = '<p class="no-3d"></p>'; el.firstChild.textContent = `No replay: ${e.message}.`; return { destroy() { el.textContent = ''; }, play() {} }; }
+  const btn = el.querySelector('[data-play]'), bar = el.querySelector('input'), speed = el.querySelector('select'), out = el.querySelector('.rp-t');
   const end = turns.length ? turns[turns.length - 1].t : 0, states = [state];
   for (const x of turns) states.push(C.apply(states[states.length - 1], x.m[0], x.m.length > 1 ? -1 : 1));
   bar.max = end;

@@ -34,8 +34,9 @@ const MAIN = [
 
 const DEFAULTS = { theme: 'dark', archived: {} };
 
-/** Record is in the menu by itself where it is of use: a browser that has had a Bluetooth cube and Camera Cube on this site. */
-const auto = (s) => { const has = (p) => Object.keys(localStorage).some((k) => k.startsWith(p)); return { record: has('cubelab.smart.mac.') && (has('cubelab.camera.') || !!(s.archived && s.archived.camera)) }; };
+/** In the menu by themselves where they are of use: Camera Cube once it has found your cube in this browser, Record in a browser
+ *  that has had a Bluetooth cube too. Settings can still switch them off. */
+const auto = (s) => { const has = (p) => Object.keys(localStorage).some((k) => k.startsWith(p)); return { camera: has('cubelab.camera.calibration'), record: has('cubelab.smart.mac.') && (has('cubelab.camera.') || !!(s.archived && s.archived.camera)) }; };
 export function siteSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -88,6 +89,13 @@ export function edgeFade(n) {
   n.classList.add('fade-x'); n.addEventListener('scroll', go, { passive: true }); new ResizeObserver(go).observe(n); new MutationObserver(go).observe(n, { childList: true, subtree: true }); go();
 }
 
+// "New" in the bar until it is opened once, for people who have been here before (js/news.js has the list); a first visit starts without
+const NEWS = '2026-12-23', NEWS_KEY = 'cubelab.news.v1';
+const newsSeen = () => { try { return localStorage.getItem(NEWS_KEY) >= NEWS; } catch { return true; } };
+const seeNews = () => { try { localStorage.setItem(NEWS_KEY, NEWS); } catch { /* storage off */ } };
+try { if (!Object.keys(localStorage).some((k) => k.startsWith('cubelab.'))) seeNews(); } catch { /* storage off */ }
+function openNews() { seeNews(); document.getElementById('navNews')?.remove(); document.dispatchEvent(new Event('news-seen')); import('./news.js').then((m) => m.openNews()).catch(() => { /* offline before it was ever loaded */ }); }
+
 function render() {
   const bar = document.querySelector('header.topbar');
   if (!bar) return;
@@ -107,9 +115,10 @@ function render() {
       ${extra.length ? `<span class="nav-sep" aria-hidden="true"></span>${extra.map((a) => link(a)).join('')}` : ''}
     </nav>
     <div class="nav-tools">
+      ${newsSeen() ? '' : '<button class="nav-new" id="navNews" title="What\'s new on CubeLab">New</button>'}
       <button class="icon-btn" id="navSettings" title="Settings" aria-label="Settings">${GEAR}</button>
     </div>`;
-  bar.append(...others); bar.querySelector('#navSettings').addEventListener('click', openSettings);
+  bar.append(...others); bar.querySelector('#navSettings').addEventListener('click', openSettings); bar.querySelector('#navNews')?.addEventListener('click', openNews);
   edgeFade(bar.querySelector('.nav')); showActive();
   // archived sub-pages linked from page-level menus (BLD: Speffz)
   for (const a of document.querySelectorAll('.size-switch a[href="speffz.html"]')) a.hidden = !s.archived.speffz;
@@ -159,7 +168,9 @@ function openSettings() {
       <p class="sd-note">Scrambles and puzzle images by <a href="https://js.cubing.net" target="_blank" rel="noopener">cubing.js</a>.
         L3T cases from <a href="https://github.com/mihlefeld/Alg-Trainers" target="_blank" rel="noopener">mihlefeld's FTO L3T Trainer</a> (GPL-3.0).
         Everything you save stays in this browser, unless you switch sync on.</p>
+      <p class="sd-note"><button type="button" class="linkish" id="sdNews">What's new on CubeLab</button></p>
     </form>`;
+  dlg.querySelector('#sdNews').addEventListener('click', () => { dlg.close(); openNews(); });
   dlg.querySelectorAll('input[name="theme"]').forEach((r) => r.addEventListener('change', () => {
     const cur = siteSettings(); cur.theme = r.value; saveSettings(cur); applyTheme(r.value);
   }));

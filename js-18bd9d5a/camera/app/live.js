@@ -296,22 +296,25 @@ export function initLive(st) {
     }
   }
 
-  async function scramble() {
+  /** next: the one that comes by itself after a solve that ended solved; what the solve gave stays on screen */
+  async function scramble({ next = false } = {}) {
     if (!lv.tracker || st.mode !== frame) return;
     if (['inspection', 'solving'].includes(lv.phase)) return;
     const s = lv.tracker.state();
     if (C.sameUpToRotation(s, C.solved()) === null) {
+      if (next) return;
       verdict($('#liveMsg'), [['bad', 'The tracked cube isn’t solved. Solve it first — or, if it is solved, press “The cube is solved: start over”.']]);
       return;
     }
     $('#btnScramble').disabled = true;
     try {
       const { alg } = await newScramble('333');
+      if (next && (lv.phase !== 'done' || !lv.tracker || st.mode !== frame)) return;   // you were quicker
       lv.guide = new ScrambleGuide(alg); lv.g = null; lv.offSince = null; lv.lastResync = null; lv.resyncs = 0; lv.injectedAt = null; lv.vouched = false;
       lv.tracker.dec.setPlan(lv.guide.planKeys);
       lv.guideFrom = BeamDecoder.path(lv.tracker.dec.best().hist).filter((n) => !C.isRotation(n.face)).length;
       setPhase('scrambling');
-      verdict($('#liveMsg'), [['ok', 'Scramble with white on top and green in front. The highlighted move is next.']]);
+      if (next) $('#timerHint').textContent = 'scramble for the next one'; else verdict($('#liveMsg'), [['ok', 'Scramble with white on top and green in front. The highlighted move is next.']]);
     } finally { $('#btnScramble').disabled = false; }
   }
 
@@ -421,7 +424,7 @@ export function initLive(st) {
     refineLast(lv.lastSolve);
     lv.attempt = null; lv.guide = null; lv.g = null; lv.vouched = false;
     $('#scrMoves').textContent = '—'; $('#scrFix').textContent = '';
-    $('#timerHint').textContent = 'New scramble for the next solve';
+    $('#timerHint').textContent = endSolved ? '' : 'solve the cube, then press New scramble';
     const items = [[endSolved ? 'good' : 'bad',
       `<span class="num">${fmtClock(ms)}</span> · ${turns} turns · ${camera.tps ?? '—'} TPS · ${endSolved ? 'ends solved ✓' : 'tracked cube not solved at the stop — marked for review'}`]];
     if (flags.length) items.push(['ok', flags.filter((f) => !f.startsWith('review')).join(' · ') || 'flagged for review']);
@@ -432,6 +435,7 @@ export function initLive(st) {
     }
     items.push([saved ? 'good' : 'bad', saved ? 'Saved to your 3×3 session (marked with a small camera in the timer’s list).' : 'Could not save (browser storage unavailable).']);
     verdict($('#liveMsg'), items);
+    if (endSolved && lv.autoNext !== false) setTimeout(() => { if (lv.phase === 'done' && lv.finished) scramble({ next: true }); }, 1500);
   }
 
   // ---------------- clip recording (WebCodecs; the analysed frames, exact timestamps) ----------------
@@ -600,7 +604,7 @@ export function initLive(st) {
   listCameras(); show('off');
   $('#btnLiveDebug').onclick = toggleDebug;
   $('#btnSolvedReset').onclick = () => { if (lv.tracker) reset(); };
-  $('#btnScramble').onclick = scramble;
+  $('#btnScramble').onclick = () => scramble();
   setPhase('off');
   return lv;
 }

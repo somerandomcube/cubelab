@@ -651,3 +651,11 @@ body.timing .timer-hint.splits { opacity: 1; }
 .cs-room { margin: 0; font-size: 12.5px; min-height: 0; }
 .cs-room.bad { color: var(--warn); }
 .btn-row[hidden] { display: none; }
+/* "New" in the top bar and its list (js/news.js) */
+.nav-new { border: 1px solid color-mix(in srgb, var(--accent2) 55%, transparent); background: color-mix(in srgb, var(--accent2) 14%, transparent); color: var(--accent2); border-radius: 999px; padding: 4px 10px; font-family: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.3; cursor: pointer; }
+.nav-new:hover { background: color-mix(in srgb, var(--accent2) 26%, transparent); }
+.news { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.news a, .news b { font-weight: 600; }
+.news a { color: var(--accent2); }
+.news p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.no-3d { margin: 0; padding: 18px; color: var(--muted); font-size: 13.5px; line-height: 1.5; text-align: center; }
