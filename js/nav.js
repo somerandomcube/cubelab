@@ -27,6 +27,7 @@ const MAIN = [
   { id: 'sprint3', label: '3×3 Sprint', href: 'sprint3.html' },
   { id: 'stats',   label: 'Stats',    href: 'stats.html' },
   { id: 'algs',    label: 'Algs',     href: 'algs.html' },
+  { id: 'hands',   label: 'Hands',    href: 'hands.html' },
   { id: 'zbll',    label: 'ZBLL',     href: 'zbll.html' },
   { id: 'fto',     label: 'FTO Algs', href: 'lbt.html' },
   { id: 'bld',     label: 'BLD',      href: 'bld.html' },
@@ -91,7 +92,7 @@ export function edgeFade(n) {
 
 // "New" in the bar until it is opened once, for people who have been here before (js/news.js has the list); a first visit starts without.
 // The date of the newest news; a second lot on the same day gets a letter after it
-const NEWS = '2026-12-30', NEWS_KEY = 'cubelab.news.v1';
+const NEWS = '2026-12-31', NEWS_KEY = 'cubelab.news.v1';
 const newsSeen = () => { try { return localStorage.getItem(NEWS_KEY) >= NEWS; } catch { return true; } };
 const seeNews = () => { try { localStorage.setItem(NEWS_KEY, NEWS); } catch { /* storage off */ } };
 try { if (!Object.keys(localStorage).some((k) => k.startsWith('cubelab.'))) seeNews(); } catch { /* storage off */ }

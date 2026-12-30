@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- head: tools/site/heads.py -->
+  <script>(function(){if(document.hidden)return;var L=localStorage,k='cubelab.start.'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),r={p:location.pathname.split('/').pop()||'index.html',t:Date.now(),s:[]},on=1,drawn=0,put=function(){try{L.setItem(k,JSON.stringify(r))}catch(e){}},end=function(){on=0;try{L.removeItem(k)}catch(e){}},step=window.startStep=function(n){if(on){r.s.push([n,Math.round(performance.now())]);put()}};step('head');addEventListener('DOMContentLoaded',function(){step('scripts')});addEventListener('load',function(){step('loaded')});var gone=function(n){if(on&&n){if(drawn||performance.now()<700)end();else{step(n);if(n==='left')on=0}}};addEventListener('visibilitychange',function(){gone(document.hidden&&'out of sight')});addEventListener('pagehide',function(){gone('left')});try{new PerformanceObserver(function(l,o){drawn=1;step('drawn');o.disconnect();var fine=function(){if(!on||document.hidden)return;if(document.body.innerText.trim().length>40)end();else step('drawn, but empty, body '+(document.body.className||'plain')+', on top '+((document.elementFromPoint(innerWidth/2,innerHeight/2)||{}).className||'nothing'))};setTimeout(function(){if(document.readyState==='complete')fine();else addEventListener('load',function(){setTimeout(fine,800)})},1200)}).observe({type:'paint',buffered:true})}catch(e){end()}setTimeout(function(){if(!on||drawn)return;var w=[].filter.call(document.querySelectorAll('link[rel=stylesheet]'),function(l){return!l.sheet});step(w.length?'waiting for '+w.map(function(l){return l.getAttribute('href')}).join(' '):'awake, nothing drawn, '+document.readyState+', '+document.documentElement.scrollHeight+' high, on top '+((document.elementFromPoint(innerWidth/2,innerHeight/2)||{}).className||'nothing'));w.forEach(function(l){l.remove()})},4000)})()</script>
+  <title>Hands · CubeLab</title>
+  <meta name="description" content="Your left hand against your right one, trick by trick on a smart cube, and training for the slower one." />
+  <meta property="og:title" content="Hands · CubeLab" />
+  <meta property="og:description" content="Your left hand against your right one, trick by trick on a smart cube, and training for the slower one." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://somerandomcube.github.io/cubelab/hands.html" />
+  <meta property="og:image" content="https://somerandomcube.github.io/cubelab/icons/card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0c0d10" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
+  <!-- /head -->
+  <link rel="stylesheet" href="css-58889868/style.css" />
+  <link rel="stylesheet" href="css-58889868/algs.css" />
+  <link rel="stylesheet" href="css-58889868/smart.css" />
+  <link rel="stylesheet" href="css-58889868/stats.css" />
+  <link rel="stylesheet" href="css-58889868/hands.css" />
+  <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
+  <!-- preload: tools/preload.py -->
+  <link rel="modulepreload" href="js-7a615fdf/nav.js" />
+  <link rel="modulepreload" href="js-7a615fdf/hands/app.js" />
+  <link rel="modulepreload" href="js-7a615fdf/hands/tricks.js" />
+  <link rel="modulepreload" href="js-7a615fdf/hands/score.js" />
+  <link rel="modulepreload" href="js-7a615fdf/hands/run.js" />
+  <link rel="modulepreload" href="js-7a615fdf/hands/real.js" />
+  <link rel="modulepreload" href="js-7a615fdf/smart/auto.js" />
+  <link rel="modulepreload" href="js-7a615fdf/stats/chart.js" />
+  <link rel="modulepreload" href="js-7a615fdf/state.js" />
+  <link rel="modulepreload" href="js-7a615fdf/camera/cube/cube.js" />
+  <link rel="modulepreload" href="js-7a615fdf/smart/quat.js" />
+  <link rel="modulepreload" href="js-7a615fdf/smart/hub.js" />
+  <link rel="modulepreload" href="js-7a615fdf/smart/connect.js" />
+  <link rel="modulepreload" href="js-7a615fdf/smart/recon.js" />
+  <link rel="modulepreload" href="js-7a615fdf/camera/smart/ble.js" />
+  <link rel="modulepreload" href="js-7a615fdf/gyro-store.js" />
+  <link rel="modulepreload" href="js-7a615fdf/camera/recon/steps.js" />
+  <link rel="modulepreload" href="js-7a615fdf/camera/recon/moves.js" />
+  <link rel="modulepreload" href="js-7a615fdf/smart/methods.js" />
+  <link rel="modulepreload" href="js-7a615fdf/camera/recon/cases.js" />
+  <link rel="modulepreload" href="js-7a615fdf/smart/human.js" />
+  <link rel="modulepreload" href="js-7a615fdf/smart/gyro.js" />
+  <link rel="modulepreload" href="js-7a615fdf/camera/smart/gan4.js" />
+  <link rel="modulepreload" href="js-7a615fdf/camera/smart/helper.js" />
+  <link rel="modulepreload" href="js-7a615fdf/camera/eval/score.js" />
+  <link rel="modulepreload" href="js-7a615fdf/smart/cubie.js" />
+  <!-- /preload -->
+</head>
+<body>
+  <header class="topbar" data-page="hands"></header>
+  <main class="hd-main">
+    <section id="top"></section>
+    <section id="fingers" hidden></section>
+    <section id="tricks"></section>
+    <section id="slots"><h2>Then use it</h2><p class="hd-sub">F2L pairs that go into the left slots with only L turns, one after another on your cube.</p><div class="btn-row"><button type="button" class="btn" data-slots>Drill the left slots</button></div></section>
+    <section id="time" hidden></section>
+    <section id="real"></section>
+  </main>
+  <footer class="foot">Everything is compared with your own hands, not with other people. It stays in this browser.</footer>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="js-7a615fdf/nav.js"></script>
+  <script type="module" src="js-7a615fdf/hands/app.js"></script>
+</body>
+</html>

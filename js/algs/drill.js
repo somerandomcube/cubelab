@@ -26,8 +26,8 @@ export const ORDERS = [['smart', 'Smart order'], ['odds', 'Like real solves'], [
 let cubeMode = () => false; // is a drill open that wants the cube?
 const wantsCube = () => cubeMode();
 
-/** goal: stop by itself after so many done right (a block of the 3×3 Sprint); back: what the way back is called; onClose(session, goal reached) */
-export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () => {} }) {
+/** goal: stop by itself after so many done right (a block of the 3×3 Sprint); back: what the way back is called; slots: only these F2L slots (else the ones picked on the Algs page); onClose(session, goal reached) */
+export function openDrill({ set, cases, goal = 0, back = set.name, slots = null, onClose = () => {} }) {
   const el = document.createElement('div'); el.className = 'al-drill';
   el.innerHTML = `<div class="dr-top"><button type="button" class="btn ghost sm" data-back title="Esc">← ${esc(back)}</button><span class="dr-n"></span>
       <div class="seg-ctl" role="radiogroup" aria-label="How to practise">${MODES.map(([id, l]) => `<button type="button" role="radio" data-mode="${id}">${l}</button>`).join('')}</div>
@@ -41,7 +41,7 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
      picker = new Picker(cases, A.order), st = null, view = null, session = [], last = null, seq = 0, hold = 0, raf = 0, alive = true, tNext = 0, tWrong = 0, slip = -1, fixTo = 0;
   $('[data-order]').value = A.order; if ($('[data-auf]')) $('[data-auf]').checked = A.auf;
 
-  const pickSlot = (c) => { if (set.id !== 'f2l') return null; const have = [...new Set(algsOf(c).map((a) => a.slot))], ok = have.filter((s) => A.slots.includes(s)); return (ok.length ? ok : have)[rnd((ok.length ? ok : have).length)]; };
+  const pickSlot = (c) => { if (set.id !== 'f2l') return null; const have = [...new Set(algsOf(c).map((a) => a.slot))], ok = have.filter((s) => (slots || A.slots).includes(s)); return (ok.length ? ok : have)[rnd((ok.length ? ok : have).length)]; };
   function dealCase(c, { plain = false, same = null } = {}) {
     const slot = same ? same.slot : pickSlot(c), a = mainAlg(c, slot); if (same) return { ...same };
     const d = deal(set, c, a.alg, { angle: !plain }), auf = set.id === 'pll' || set.id === 'zbll' ? lastAuf(d.end) : '';

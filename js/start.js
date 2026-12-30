@@ -1,7 +1,7 @@
 // A page that stayed blank, said on the next page: which one, when, and what it got to (the recorder is in every head,
 // tools/site/heads.py). Nothing is sent anywhere; you can copy it.
 
-const NAMES = { 'index.html': 'The timer', 'sprint3.html': '3×3 Sprint', 'stats.html': 'Stats', 'algs.html': 'Algs', 'zbll.html': 'ZBLL', 'lbt.html': 'FTO Algs', 'bld.html': 'BLD' };
+const NAMES = { 'index.html': 'The timer', 'sprint3.html': '3×3 Sprint', 'stats.html': 'Stats', 'algs.html': 'Algs', 'hands.html': 'Hands', 'zbll.html': 'ZBLL', 'lbt.html': 'FTO Algs', 'bld.html': 'BLD' };
 const PRE = 'cubelab.start.';
 const leftAt = (r) => { const l = r.s.at(-1); return l && l[0] === 'left' ? l[1] : 0; };
 /** left within 2 s: once can be a slow moment, twice on the same page is not */
