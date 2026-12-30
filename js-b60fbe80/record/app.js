@@ -32,6 +32,8 @@ const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } 
 const mem = { clips: [], spot: 'B', width: 1920, camera: false, ...read(KEY) };
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* only for this visit then */ } };
 const count = (id) => mem.clips.filter((c) => c.spot === id).length;
+// the test of the three places is done: on to the front, once, whichever block was chosen before (30 Dec 2026)
+if (!mem.front && ROUND1.every((s) => count(s.id) >= s.n)) { mem.front = 1; mem.spot = 'front'; keep(); }
 const spot = () => ALL.find((s) => s.id === mem.spot) || ROUND1[0];
 const nextSpot = () => { const i = ALL.indexOf(spot()); return ALL.slice(i + 1).concat(ALL.slice(0, i)).find((s) => count(s.id) < s.n) || null; };
 

@@ -1,5 +1,9 @@
 // What's new: the list behind the "New" button in the top bar and in Settings. The newest date must be the one in nav.js (NEWS).
 export const LIST = [
+  { date: '2026-12-30', items: [
+    { t: 'Camera Cube learned the GAN i4', d: 'Put the camera in front of you and choose it under Train, Tracking model. It reads fast solves with that cube far better than before. For every other cube, General is still the one to use.', href: 'camera.html' },
+    { t: 'Camera Cube trusts a good reading', d: 'When the moves it read during your solve end solved, it keeps them. Before, a second look could swap them for wrong ones. The solve report also comes at once then.', href: 'camera.html' },
+  ] },
   { date: '2026-12-23', items: [
     { t: 'The Algs part of the Sprint opens', d: 'With an ad blocker on, like the one in Opera, it was an empty screen, and so was every drill on the Algs page. The cube there is also much larger now.', href: 'sprint3.html' },
     { t: 'Your solve as a tape, if you like', d: 'Options, Display, Layout: every turn of your last solve under the time, and a pair that got stuck can be done again. Everything else looks the way it did.', href: 'index.html' },

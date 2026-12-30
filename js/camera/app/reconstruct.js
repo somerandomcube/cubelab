@@ -73,7 +73,7 @@ export function movesDiffer(a, b) {
 
 /** Runs the refinement in a worker. onProgress(text). Resolves with the worker's result. */
 let worker = null, nextId = 1;
-export function refineInWorker({ obs, start, scale, beam = 600 }, onProgress = () => {}) {
+export function refineInWorker({ obs, start, scale, beam = 600, live = null }, onProgress = () => {}) {
   if (!worker) worker = new Worker(new URL('../decode/offline.worker.js', import.meta.url), { type: 'module' });
   const id = nextId++;
   return new Promise((resolve, reject) => {
@@ -86,6 +86,6 @@ export function refineInWorker({ obs, start, scale, beam = 600 }, onProgress = (
       }
     };
     worker.addEventListener('message', onMsg);
-    worker.postMessage({ id, obs: obs.map(slimObs), start: Array.from(start), beam, scale });
+    worker.postMessage({ id, obs: obs.map(slimObs), start: Array.from(start), beam, scale, live });
   });
 }

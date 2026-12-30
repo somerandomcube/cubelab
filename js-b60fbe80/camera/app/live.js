@@ -398,6 +398,9 @@ export function initLive(st) {
     setPhase(lv.guide ? (restore ? 'ready' : lv.phase === 'inspection' ? 'ready' : lv.phase) : 'free');
   }
 
+  /** the moves as read live, whole-cube turns and all, for the pass after the solve */
+  function readLive(tr) { const b = tr.dec.best(); return { startIdx: b.start, path: BeamDecoder.path(b.hist).map((n) => ({ face: n.face, amount: n.amount, t: n.t, t0: n.t0 })) }; }
+
   function finishSolve() {
     lv.finished = true;
     const tr = lv.tracker, tm = lv.timer, a = lv.attempt || { flags: [], scramble: '' };
@@ -419,7 +422,7 @@ export function initLive(st) {
       ...(lv.cam && lv.cam.n > 1 ? { fps: +((lv.cam.n - 1) / ((lv.cam.last - lv.cam.t0) / 1000)).toFixed(1), maxGapMs: Math.round(lv.cam.gap) } : {}),
     };
     const saved = addCameraSolve({ ms, scr: a.scramble, camera });
-    lv.lastSolve = { ms, scramble: a.scramble, camera, obs: tr.log, start: a.start, scale: mr.scale, startT: tm.startT, stopT: tm.stopT, id: saved && saved.id };
+    lv.lastSolve = { ms, scramble: a.scramble, camera, obs: tr.log, start: a.start, scale: mr.scale, read: readLive(tr), startT: tm.startT, stopT: tm.stopT, id: saved && saved.id };
     tr.log = [];
     saveClip(lv.lastSolve);
     refineLast(lv.lastSolve);
@@ -523,14 +526,14 @@ export function initLive(st) {
     if (!ls.obs.length || !ls.start) { status('nothing recorded'); return; }
     status('decoding the recording again (both directions)…');
     try {
-      const r = await refineInWorker({ obs: ls.obs, start: ls.start, scale: ls.scale }, (p) => status(`decoding the recording again… ${p}`));
+      const r = await refineInWorker({ obs: ls.obs, start: ls.start, scale: ls.scale, live: ls.read }, (p) => status(`decoding the recording again… ${p}`));
       const rec = await buildReconstruction({ path: r.path, startIdx: r.startIdx, start: ls.start, scramble: ls.scramble, startT: ls.startT, stopT: ls.stopT, evidence: r.evidence });
       const differs = movesDiffer(ls.camera.live.map((x) => x.m).join(' '), rec.solution);
       const endSolved = r.endSolved && rec.stateSolved;
-      ls.recon = { ...rec, endSolved, differsFromLive: differs, refineMs: r.ms };
+      ls.recon = { ...rec, endSolved, differsFromLive: differs, refineMs: r.ms, keptLive: !!r.keptLive && endSolved };   // (a turn after the stop can be what solved it)
       showRecon(ls);
       $('#liveReport').classList.remove('hidden');
-      renderReport($('#liveReport'), reportStats(rec, ls.stopT - ls.startT), { note: 'decoded again after the solve' + (endSolved ? '' : ' — does not end solved, see review') });
+      renderReport($('#liveReport'), reportStats(rec, ls.stopT - ls.startT), { note: (r.keptLive && endSolved ? 'as read during the solve, which ended solved' : 'decoded again after the solve') + (endSolved ? '' : ' — does not end solved, see review') });
       if (ls.id) {
         const flags = ls.camera.flags.filter((f) => !f.startsWith('review'));
         if (!endSolved) flags.push('review: the camera’s best reading does not end solved');
@@ -545,7 +548,7 @@ export function initLive(st) {
   function showRecon(ls) {
     const rec = ls.recon;
     $('#reconStatus').textContent = (rec.endSolved ? 'ends solved ✓' : 'does not end solved — marked for review; shown as read, nothing filled in') +
-      ` · decoded again in ${(rec.refineMs / 1000).toFixed(1)} s` + (rec.differsFromLive ? ` · ${rec.differsFromLive} move${rec.differsFromLive === 1 ? '' : 's'} differ from the live track` : ' · same as the live track');
+      (rec.keptLive ? ' · read right the first time' : ` · decoded again in ${(rec.refineMs / 1000).toFixed(1)} s`) + (rec.keptLive && !rec.differsFromLive ? '' : rec.differsFromLive ? ` · ${rec.differsFromLive} move${rec.differsFromLive === 1 ? '' : 's'} differ from the live track` : ' · same as the live track');
     const f2 = (ms) => (ms / 1000).toFixed(2);
     $('#reconSteps').innerHTML = (rec.inspection ? `<tr><td>inspection</td><td class="mv">${rec.inspection}</td><td class="num"></td><td class="num"></td></tr>` : '') +
       rec.steps.map((s) => `<tr><td>${s.label}</td><td class="mv">${s.moves}</td><td class="num">${s.moves ? f2(s.time) + 's' : ''}</td>` +

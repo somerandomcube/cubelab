@@ -1,7 +1,7 @@
 import { test, eq, assert, rng } from './harness.js';
 import * as C from '../cube/cube.js';
-import { logTable } from '../decode/beam.js';
-import { refineSolve } from '../decode/refine.js';
+import { logTable, allOrientations } from '../decode/beam.js';
+import { refineSolve, liveEndsSolved } from '../decode/refine.js';
 import { buildReconstruction } from '../app/reconstruct.js';
 import { buildSolve } from './solves.js';
 
@@ -38,6 +38,24 @@ test('refine: an unsolved ending is NOT forced to "solved" (no invented last mov
   const short = "R U R' U' F R F' U2 R U'";            // stopped one move early: a DNF
   const r = refineSolve(stream(start, short), start, { beam: 200 });
   eq([r.endSolved, txt(r.path)], [false, short]);
+});
+
+test('refine: what was read live is kept when it ends solved, and only then', () => {
+  const alg = "R U R' U' F R F' U2 R U' R'";
+  const start = C.applyAlg(C.solved(), C.invertAlg(C.parseAlg(alg)).map((m) => C.formatMove(m.face, m.amount)).join(' '));
+  const read = (a, startIdx = 0) => ({ startIdx, path: C.parseAlg(a).map((m, i) => ({ face: m.face, amount: m.amount, t: 100 * i + 90, t0: 100 * i })) });
+  const same = allOrientations(start).findIndex((s) => s.join() === start.join());
+  // the observations say something else (the solve with one move missing): a live reading that ends solved wins from them
+  const obs = stream(start, "R U R' U' F R F' U2 R U'");
+  const kept = refineSolve(obs, start, { beam: 200, live: read(alg, same) });
+  eq([kept.keptLive, kept.endSolved, txt(kept.path), kept.startIdx, kept.evidence.length, kept.path[1].t0], [true, true, alg, same, 11, 100]);
+  // a turn missing, the wrong grip, no turns at all, nothing: decoded again
+  const good = stream(start, alg);
+  for (const live of [read("R U R' U' F R F' U2 R U'", same), read(alg, (same + 1) % 24), read('y', same), read('', same), null]) {
+    const r = refineSolve(good, start, { beam: 200, live });
+    eq([!!r.keptLive, r.endSolved, txt(r.path)], [false, true, alg]);
+  }
+  assert(!liveEndsSolved(read('y'), C.solved()), 'turning the whole solved cube is not a solve');
 });
 
 test('reconstruction: a CFOP solve (real algs, y rotations) → cross, F2L 1-4, OLL, PLL, AUF; moves round-trip', async () => {
