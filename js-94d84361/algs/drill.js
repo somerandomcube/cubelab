@@ -29,14 +29,14 @@ const wantsCube = () => cubeMode();
 /** goal: stop by itself after so many done right (a block of the 3×3 Sprint); back: what the way back is called; onClose(session, goal reached) */
 export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () => {} }) {
   const el = document.createElement('div'); el.className = 'al-drill';
-  el.innerHTML = `<div class="ad-top"><button type="button" class="btn ghost sm" data-back title="Esc">← ${esc(back)}</button><span class="ad-n"></span>
+  el.innerHTML = `<div class="dr-top"><button type="button" class="btn ghost sm" data-back title="Esc">← ${esc(back)}</button><span class="dr-n"></span>
       <div class="seg-ctl" role="radiogroup" aria-label="How to practise">${MODES.map(([id, l]) => `<button type="button" role="radio" data-mode="${id}">${l}</button>`).join('')}</div>
       <select class="select sm" data-order aria-label="Order">${ORDERS.map(([id, l]) => `<option value="${id}">${l}</option>`).join('')}</select>
-      ${set.id === 'pll' || set.id === 'zbll' ? '<label class="ad-opt" title="Off: the next case comes as soon as the alg is done"><input type="checkbox" data-auf /> finish the last U turn</label>' : ''}
-      <button type="button" class="btn ghost sm ad-cube" data-cube></button></div>
-    <div class="ad-body"><aside class="ad-side"><div class="ad-last"></div><div class="ad-sum"></div><div class="ad-list"></div></aside><main class="ad-stage"></main></div>`;
+      ${set.id === 'pll' || set.id === 'zbll' ? '<label class="dr-opt" title="Off: the next case comes as soon as the alg is done"><input type="checkbox" data-auf /> finish the last U turn</label>' : ''}
+      <button type="button" class="btn ghost sm dr-cube" data-cube></button></div>
+    <div class="dr-body"><aside class="dr-side"><div class="dr-last"></div><div class="dr-sum"></div><div class="dr-list"></div></aside><main class="dr-stage"></main></div>`;
   document.body.append(el); document.body.classList.add('al-drilling');
-  const $ = (s) => el.querySelector(s), stage = $('.ad-stage'), right = () => session.filter((x) => x.ok).length, met = () => !!goal && right() >= goal;
+  const $ = (s) => el.querySelector(s), stage = $('.dr-stage'), right = () => session.filter((x) => x.ok).length, met = () => !!goal && right() >= goal;
   let mode = A.mode === 'cube' && !hub.connected() && !(hub.supported() && knownCubes().length) ? 'space' : A.mode, // a browser that never had a cube starts with what works for every cube
      picker = new Picker(cases, A.order), st = null, view = null, session = [], last = null, seq = 0, hold = 0, raf = 0, alive = true, tNext = 0, tWrong = 0, slip = -1, fixTo = 0;
   $('[data-order]').value = A.order; if ($('[data-auf]')) $('[data-auf]').checked = A.auf;
@@ -51,16 +51,16 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
   // ------------------------------------------------------------ the side: last case, session
   function side() {
     const ok = session.filter((x) => x.ok), timed = ok.filter((x) => !x.shown && x.total !== null), mean = (f) => (timed.length ? timed.reduce((a, x) => a + f(x), 0) / timed.length : null);
-    $('.ad-sum').innerHTML = session.length ? `<span><b>${session.length}</b> done</span>${session.length - ok.length ? `<span class="bad"><b>${session.length - ok.length}</b> missed</span>` : ''}<span>mean <b>${sec(mean((x) => x.total))}</b></span>${mode === 'cube' ? `<span>see it <b>${sec(mean((x) => x.recog ?? 0))}</b></span><span>turn it <b>${sec(mean((x) => x.exec))}</b></span>` : ''}` : '';
-    $('.ad-list').innerHTML = session.slice().reverse().slice(0, 60).map((x, i) => `<button type="button" class="ad-row${x.ok ? '' : ' miss'}${x === last ? ' on' : ''}" data-i="${session.length - 1 - i}"><span>${esc(x.c.short)}</span><b>${x.ok ? sec(x.total) : 'missed'}</b><i>${x.recog !== null && x.recog !== undefined ? `${sec(x.recog)} + ${sec(x.exec)}` : x.shown ? 'alg shown' : ''}</i></button>`).join('');
-    $('.ad-n').textContent = goal ? `${set.name} · ${Math.min(goal, right())} of ${goal}` : cases.length === 1 ? cases[0].name : `${cases.length} cases`; lastBox();
+    $('.dr-sum').innerHTML = session.length ? `<span><b>${session.length}</b> done</span>${session.length - ok.length ? `<span class="bad"><b>${session.length - ok.length}</b> missed</span>` : ''}<span>mean <b>${sec(mean((x) => x.total))}</b></span>${mode === 'cube' ? `<span>see it <b>${sec(mean((x) => x.recog ?? 0))}</b></span><span>turn it <b>${sec(mean((x) => x.exec))}</b></span>` : ''}` : '';
+    $('.dr-list').innerHTML = session.slice().reverse().slice(0, 60).map((x, i) => `<button type="button" class="dr-row${x.ok ? '' : ' miss'}${x === last ? ' on' : ''}" data-i="${session.length - 1 - i}"><span>${esc(x.c.short)}</span><b>${x.ok ? sec(x.total) : 'missed'}</b><i>${x.recog !== null && x.recog !== undefined ? `${sec(x.recog)} + ${sec(x.exec)}` : x.shown ? 'alg shown' : ''}</i></button>`).join('');
+    $('.dr-n').textContent = goal ? `${set.name} · ${Math.min(goal, right())} of ${goal}` : cases.length === 1 ? cases[0].name : `${cases.length} cases`; lastBox();
   }
   function lastBox() {
-    const x = last, box = $('.ad-last'); if (!x) { box.innerHTML = '<p class="hint">Each case shows up here when you’ve done it.</p>'; return; }
+    const x = last, box = $('.dr-last'); if (!x) { box.innerHTML = '<p class="hint">Each case shows up here when you’ve done it.</p>'; return; }
     const t = times(x.c.id), main = mainAlg(x.c, x.slot);
-    box.innerHTML = `<div class="ad-l1">${picture(set, main ? showState(set.id, main.alg) : x.c.state, { ori: fronts(A.cross)[0] })}<div><b>${esc(x.c.name)}</b><span class="${x.ok ? 'good' : 'bad'}">${x.ok ? (x.total !== null ? `${sec(x.total)} s` : 'right') : 'missed'}${x.pb ? ' · best' : ''}</span><small>${t.n} ${t.n === 1 ? 'go' : 'goes'}${t.total !== null ? ` · usually ${sec(t.total)}` : ''}</small></div></div>
-      <div class="ad-alg">${esc(main ? main.alg : '')}</div>
-      ${x.did ? `<p class="ad-did">You did <b>${esc(x.did)}</b>${x.canAdd ? ' <button type="button" class="al-link" data-add>use this as my alg</button>' : ''}</p>` : ''}${x.stop ? `<p class="hint">${x.stop}</p>` : ''}
+    box.innerHTML = `<div class="dr-l1">${picture(set, main ? showState(set.id, main.alg) : x.c.state, { ori: fronts(A.cross)[0] })}<div><b>${esc(x.c.name)}</b><span class="${x.ok ? 'good' : 'bad'}">${x.ok ? (x.total !== null ? `${sec(x.total)} s` : 'right') : 'missed'}${x.pb ? ' · best' : ''}</span><small>${t.n} ${t.n === 1 ? 'go' : 'goes'}${t.total !== null ? ` · usually ${sec(t.total)}` : ''}</small></div></div>
+      <div class="dr-alg">${esc(main ? main.alg : '')}</div>
+      ${x.did ? `<p class="dr-did">You did <b>${esc(x.did)}</b>${x.canAdd ? ' <button type="button" class="al-link" data-add>use this as my alg</button>' : ''}</p>` : ''}${x.stop ? `<p class="hint">${x.stop}</p>` : ''}
       ${mode !== 'quiz' ? `<div class="btn-row"><button type="button" class="btn ghost sm" data-again>Again</button>${x.ok && mode === 'space' ? '<button type="button" class="btn ghost sm" data-miss>I got it wrong <kbd>X</kbd></button>' : ''}</div>` : ''}`;
   }
   function done(x) {
@@ -71,16 +71,16 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
   // ------------------------------------------------------------ smart cube
   function cubeStage() {
     if (!hub.connected()) {
-      stage.innerHTML = `<div class="ad-empty"><h2>Connect your cube</h2><p>The case shows up on screen and you do the alg on the cube in your hands, whatever state it’s in. Nothing to scramble, and the next case comes by itself.</p><p class="hint" data-auto>${autoText()}</p><div class="btn-row center"><button type="button" class="btn primary" data-cube>Connect a cube</button><button type="button" class="btn" data-mode="space">No smart cube</button></div></div>`; view = null; return;
+      stage.innerHTML = `<div class="dr-empty"><h2>Connect your cube</h2><p>The case shows up on screen and you do the alg on the cube in your hands, whatever state it’s in. Nothing to scramble, and the next case comes by itself.</p><p class="hint" data-auto>${autoText()}</p><div class="btn-row center"><button type="button" class="btn primary" data-cube>Connect a cube</button><button type="button" class="btn" data-mode="space">No smart cube</button></div></div>`; view = null; return;
     }
-    stage.innerHTML = '<canvas class="ad-view" aria-label="The case, held like your cube"></canvas><div class="ad-tokens"></div><div class="ad-time"></div><div class="ad-say"></div><div class="ad-foot"><button type="button" class="btn ghost sm" data-show>Show the alg</button><button type="button" class="btn ghost sm" data-skip>Skip</button></div>';
+    stage.innerHTML = '<canvas class="dr-view" aria-label="The case, held like your cube"></canvas><div class="dr-tokens"></div><div class="dr-time"></div><div class="dr-say"></div><div class="dr-foot"><button type="button" class="btn ghost sm" data-show>Show the alg</button><button type="button" class="btn ghost sm" data-skip>Skip</button></div>';
     import('../smart/view3d.js').then(({ CubeView }) => {
-      const cv = stage.querySelector('.ad-view'); if (!cv || !alive) return;
+      const cv = stage.querySelector('.dr-view'); if (!cv || !alive) return;
       if (view) view.destroy(); try { view = new CubeView(cv); } catch { view = null; say('This browser can’t draw the 3D cube.'); }
       nextCube();
     });
   }
-  const say = (t, cls = '') => { const s = stage.querySelector('.ad-say'); if (s) { s.innerHTML = t; s.className = `ad-say ${cls}`; } };
+  const say = (t, cls = '') => { const s = stage.querySelector('.dr-say'); if (s) { s.innerHTML = t; s.className = `dr-say ${cls}`; } };
   function nextCube(same = null) {
     if (!alive || mode !== 'cube' || !hub.connected()) return; clearTimeout(tNext); clearTimeout(tWrong);
     if (met()) { say('That was the last one.', 'good'); return; } // the drill is closing: a new case now would only catch turns meant for nothing
@@ -90,11 +90,11 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
     tokens(); say(''); clock();
   }
   function tokens() {
-    const box = stage.querySelector('.ad-tokens'); if (!box) return;
+    const box = stage.querySelector('.dr-tokens'); if (!box) return;
     box.innerHTML = st.shown ? st.tokens.map((t, i) => `<span class="${i < st.at ? 'done' : i === st.at ? 'now' : ''}${i === st.at && st.off ? ' off' : ''}">${esc(t)}</span>`).join(' ') : ''; const b = stage.querySelector('[data-show]'); if (b) b.disabled = st.shown;
   }
   function clock() {
-    cancelAnimationFrame(raf); const tick = () => { if (!alive || !st || mode !== 'cube') return; const box = stage.querySelector('.ad-time'); if (!box) return; box.textContent = st.over ? sec(st.total) : sec(st.turns.length ? performance.now() - st.turns[0].t : performance.now() - st.t0); box.className = `ad-time${st.over ? ' over' : st.turns.length ? ' run' : ''}`; if (!st.over) raf = requestAnimationFrame(tick); }; tick();
+    cancelAnimationFrame(raf); const tick = () => { if (!alive || !st || mode !== 'cube') return; const box = stage.querySelector('.dr-time'); if (!box) return; box.textContent = st.over ? sec(st.total) : sec(st.turns.length ? performance.now() - st.turns[0].t : performance.now() - st.t0); box.className = `dr-time${st.over ? ' over' : st.turns.length ? ' run' : ''}`; if (!st.over) raf = requestAnimationFrame(tick); }; tick();
   }
   function onMove(e) {
     if (view && mode === 'cube') view.turn(e.m); if (mode !== 'cube' || !st || st.over) return;
@@ -143,18 +143,18 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
   const prepare = async () => { const c = picker.next(), d = dealCase(c), m = await scrambleTo(d.state, { ms: 60 }); return { ...d, scr: sideways(m, holdFor(A.cross)).join(' ') }; };
   async function nextSpace(same = null) {
     if (met()) { close(); return; }
-    const me = ++seq; run = 'idle'; stage.innerHTML = `<div class="ad-scr">…</div><div class="ad-time big">0.00</div><div class="ad-say">${TOUCH ? 'press and hold, let go to start, tap to stop' : 'hold <kbd>Space</kbd>, let go to start, any key to stop'}</div>`;
-    const d = same || (await (ahead || prepare())); ahead = null; if (me !== seq || mode !== 'space' || !alive) return; st = d; stage.querySelector('.ad-scr').textContent = d.scr; ahead = prepare(); ahead.catch(() => { ahead = null; });
+    const me = ++seq; run = 'idle'; stage.innerHTML = `<div class="dr-scr">…</div><div class="dr-time big">0.00</div><div class="dr-say">${TOUCH ? 'press and hold, let go to start, tap to stop' : 'hold <kbd>Space</kbd>, let go to start, any key to stop'}</div>`;
+    const d = same || (await (ahead || prepare())); ahead = null; if (me !== seq || mode !== 'space' || !alive) return; st = d; stage.querySelector('.dr-scr').textContent = d.scr; ahead = prepare(); ahead.catch(() => { ahead = null; });
   }
-  function spaceTick() { cancelAnimationFrame(raf); const tick = () => { if (run !== 'run') return; const b = stage.querySelector('.ad-time'); if (b) b.textContent = sec(performance.now() - t0); raf = requestAnimationFrame(tick); }; tick(); }
-  const paintRun = () => { const b = stage.querySelector('.ad-time'); if (b) b.className = `ad-time big ${run}`; document.body.classList.toggle('timing', run === 'run'); };
+  function spaceTick() { cancelAnimationFrame(raf); const tick = () => { if (run !== 'run') return; const b = stage.querySelector('.dr-time'); if (b) b.textContent = sec(performance.now() - t0); raf = requestAnimationFrame(tick); }; tick(); }
+  const paintRun = () => { const b = stage.querySelector('.dr-time'); if (b) b.className = `dr-time big ${run}`; document.body.classList.toggle('timing', run === 'run'); };
   function press() {
-    if (run === 'run') { const ms = performance.now() - t0; run = 'after'; paintRun(); stage.querySelector('.ad-time').textContent = sec(ms); done({ c: st.c, slot: st.slot, ok: true, recog: null, exec: ms, mode: 'space' }); last.scr = st.scr; last.st = st; showAfter(); return; }
+    if (run === 'run') { const ms = performance.now() - t0; run = 'after'; paintRun(); stage.querySelector('.dr-time').textContent = sec(ms); done({ c: st.c, slot: st.slot, ok: true, recog: null, exec: ms, mode: 'space' }); last.scr = st.scr; last.st = st; showAfter(); return; }
     if (run === 'after') { nextSpace(); return; }
-    if (run === 'idle' && st && st.scr && !stage.querySelector('.ad-scr').textContent.startsWith('…')) { run = 'hold'; paintRun(); clearTimeout(th); th = setTimeout(() => { if (run === 'hold') { run = 'ready'; paintRun(); } }, 250); }
+    if (run === 'idle' && st && st.scr && !stage.querySelector('.dr-scr').textContent.startsWith('…')) { run = 'hold'; paintRun(); clearTimeout(th); th = setTimeout(() => { if (run === 'hold') { run = 'ready'; paintRun(); } }, 250); }
   }
   function release() { clearTimeout(th); if (run === 'ready') { run = 'run'; t0 = performance.now(); paintRun(); spaceTick(); } else if (run === 'hold') { run = 'idle'; paintRun(); } }
-  function showAfter() { const a = mainAlg(st.c, st.slot), s = stage.querySelector('.ad-say'); s.innerHTML = `<div class="ad-was">${picture(set, showState(set.id, a.alg), { ori: fronts(A.cross)[0] })}<div><b>${esc(st.c.name)}</b><span class="mono">${esc(a.alg)}</span></div></div><div>${TOUCH ? 'tap for the next one' : '<kbd>Space</kbd> next · <kbd>X</kbd> I got it wrong'}</div>`; }
+  function showAfter() { const a = mainAlg(st.c, st.slot), s = stage.querySelector('.dr-say'); s.innerHTML = `<div class="dr-was">${picture(set, showState(set.id, a.alg), { ori: fronts(A.cross)[0] })}<div><b>${esc(st.c.name)}</b><span class="mono">${esc(a.alg)}</span></div></div><div>${TOUCH ? 'tap for the next one' : '<kbd>Space</kbd> next · <kbd>X</kbd> I got it wrong'}</div>`; }
   function missed() { if (!last || !last.ok) return; undo(last.c.id); last.ok = false; last.pb = false; last.total = null; log(last.c.id, { ok: false, mode }); picker.again(last.c, 3); side(); }
 
   // ------------------------------------------------------------ recognition quiz
@@ -164,11 +164,11 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
     const wrong = take(near, 3); wrong.push(...take(far, 3 - wrong.length)); const opts = [c, ...wrong].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
     const name = (x) => (set.id === 'pll' ? x.name : mainAlg(x, set.id === 'f2l' ? d.slot : null)?.alg || mainAlg(x).alg);
     st = { ...d, opts, t0: performance.now(), wrong: false };
-    stage.innerHTML = `<div class="ad-quiz">${isoSvg(d.state, { set: set.id, ori: f[rnd(4)], full: true })}</div><div class="ad-time"></div><div class="ad-opts${set.id === 'pll' ? ' names' : ''}">${opts.map((x, i) => `<button type="button" class="btn" data-opt="${i}"><kbd>${i + 1}</kbd> ${esc(name(x))}</button>`).join('')}</div><div class="ad-say">${set.id === 'f2l' ? 'Which alg solves the open pair?' : set.id === 'pll' ? 'Which one is it?' : 'Which alg is it? The angle can be a U turn off.'}</div>`;
+    stage.innerHTML = `<div class="dr-quiz">${isoSvg(d.state, { set: set.id, ori: f[rnd(4)], full: true })}</div><div class="dr-time"></div><div class="dr-opts${set.id === 'pll' ? ' names' : ''}">${opts.map((x, i) => `<button type="button" class="btn" data-opt="${i}"><kbd>${i + 1}</kbd> ${esc(name(x))}</button>`).join('')}</div><div class="dr-say">${set.id === 'f2l' ? 'Which alg solves the open pair?' : set.id === 'pll' ? 'Which one is it?' : 'Which alg is it? The angle can be a U turn off.'}</div>`;
   }
   function answer(i) {
     const x = st && st.opts && st.opts[i]; if (!x || st.over) return; const b = stage.querySelectorAll('[data-opt]')[i];
-    if (x === st.c) { const ms = performance.now() - st.t0; st.over = true; b.classList.add('right'); stage.querySelector('.ad-time').textContent = sec(ms); if (!st.wrong) { done({ c: st.c, slot: st.slot, ok: true, recog: ms > 30000 ? null : ms, exec: 0, mode: 'quiz' }); } setTimeout(() => mode === 'quiz' && alive && nextQuiz(), st.wrong ? 900 : 350); } else { b.classList.add('wrong'); b.disabled = true; if (!st.wrong) { st.wrong = true; done({ c: st.c, slot: st.slot, ok: false, mode: 'quiz' }); } }
+    if (x === st.c) { const ms = performance.now() - st.t0; st.over = true; b.classList.add('right'); stage.querySelector('.dr-time').textContent = sec(ms); if (!st.wrong) { done({ c: st.c, slot: st.slot, ok: true, recog: ms > 30000 ? null : ms, exec: 0, mode: 'quiz' }); } setTimeout(() => mode === 'quiz' && alive && nextQuiz(), st.wrong ? 900 : 350); } else { b.classList.add('wrong'); b.disabled = true; if (!st.wrong) { st.wrong = true; done({ c: st.c, slot: st.slot, ok: false, mode: 'quiz' }); } }
   }
 
   // ------------------------------------------------------------ wiring
@@ -177,7 +177,7 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
     el.querySelectorAll('.seg-ctl [data-mode]').forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
     paintCube(); side(); if (mode === 'cube') cubeStage(); else if (mode === 'space') { warmUp(); nextSpace(); } else nextQuiz();
   }
-  function paintCube() { const b = $('.ad-cube'), on = hub.connected(); b.textContent = on ? [hub.cube.name, hub.cube.battery != null && `${hub.cube.battery}%`].filter(Boolean).join(' · ') : 'Connect cube'; b.classList.toggle('on', on); }
+  function paintCube() { const b = $('.dr-cube'), on = hub.connected(); b.textContent = on ? [hub.cube.name, hub.cube.battery != null && `${hub.cube.battery}%`].filter(Boolean).join(' · ') : 'Connect cube'; b.classList.toggle('on', on); }
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) { if (mode === 'space' && run === 'run') press(); return; } const d = b.dataset; b.blur();
     if ('back' in d) close(); else if (d.mode) { mode = d.mode; A.mode = mode; save(); picker = new Picker(cases, A.order); start(); } else if ('cube' in d) openConnect();
@@ -191,10 +191,10 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
   const typing = (e) => e.target.closest && e.target.closest('input[type=text], textarea, select');
   const onKey = (e) => {
     if (document.querySelector('dialog[open]') || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const down = e.type === 'keydown';
-    if (e.code === 'Escape') { if (down) { if (mode === 'space' && run === 'run') { run = 'idle'; paintRun(); stage.querySelector('.ad-time').textContent = '0.00'; } else close(); } return; }
+    if (e.code === 'Escape') { if (down) { if (mode === 'space' && run === 'run') { run = 'idle'; paintRun(); stage.querySelector('.dr-time').textContent = '0.00'; } else close(); } return; }
     if (mode === 'space') { if (down && !e.repeat && run === 'run') { e.preventDefault(); press(); return; } if (e.code === 'Space') { e.preventDefault(); if (down && !e.repeat) press(); if (!down) release(); } else if (down && e.code === 'KeyX' && run === 'after') missed(); } else if (mode === 'quiz') { const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code); if (n && down && !e.repeat) { e.preventDefault(); answer(+n[1] - 1); } } else if (e.code === 'Space') e.preventDefault();
   };
-  const touch = (e) => { if (mode !== 'space' || e.pointerType === 'mouse' || e.target.closest('button, select, .ad-side, .ad-top')) return; e.preventDefault(); if (e.type === 'pointerdown') press(); else release(); };
+  const touch = (e) => { if (mode !== 'space' || e.pointerType === 'mouse' || e.target.closest('button, select, .dr-side, .dr-top')) return; e.preventDefault(); if (e.type === 'pointerdown') press(); else release(); };
   window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey); el.addEventListener('pointerdown', touch); el.addEventListener('pointerup', touch);
   const offs = [hub.on('move', onMove), hub.on('gyro', (q) => { if (view && mode === 'cube') view.orient(q); }), hub.on('battery', paintCube), hub.on('status', () => { paintCube(); if (mode === 'cube') start(); }), onAuto(() => { const p = stage.querySelector('[data-auto]'); if (p) p.textContent = autoText(); })];
   let lock = null; navigator.wakeLock?.request('screen').then((l) => { if (alive) lock = l; else l.release(); }).catch(() => {});

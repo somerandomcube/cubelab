@@ -118,7 +118,7 @@ export function openRun({ block, k, focus, num, steps, next, onNext, onClose }) 
   }
   function zone() {
     const z = $('.zone'); if (sum) { z.innerHTML = summary(); return; }
-    if (blocked()) { z.innerHTML = `<div class="ad-empty"><h2>This one needs your cube</h2><p>It counts the stops in your turning, so it can’t be done with a keyboard.</p><p class="hint" data-auto>${autoText()}</p><div class="btn-row center">${btn('cube', 'Connect a cube', { cls: 'primary' })}${next() ? btn('skip', `Skip to ${esc(next().title)}`) : ''}</div></div>`; return; }
+    if (blocked()) { z.innerHTML = `<div class="dr-empty"><h2>This one needs your cube</h2><p>It counts the stops in your turning, so it can’t be done with a keyboard.</p><p class="hint" data-auto>${autoText()}</p><div class="btn-row center">${btn('cube', 'Connect a cube', { cls: 'primary' })}${next() ? btn('skip', `Skip to ${esc(next().title)}`) : ''}</div></div>`; return; }
     z.innerHTML = `<div class="at-time timer-display"></div><div class="timer-hint">${hint()}</div>${last && !timer.running && !insp ? `<div class="s3-res">${last.text || ''}${last.redo ? `<div class="btn-row center">${btn('again', 'Same scramble again', { cls: 'sm' })}</div>` : ''}</div>` : ''}`; tick();
   }
   function tools() {
