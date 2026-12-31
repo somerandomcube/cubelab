@@ -3,6 +3,7 @@
 
 import { SERVICE, CHR_COMMAND, CHR_STATE, COMMANDS, GanCrypt, MoveLog, cleanMac, crcFits, findMac, macFitsName, parsePacket } from './gan4.js';
 import { pickWithHelper, helperCan, NoHelper } from './helper.js';
+import { app } from '../../app.js';
 import * as C from '../cube/cube.js';
 
 export { helperCan, NoHelper };
@@ -20,7 +21,7 @@ const EDGE = 'Open CubeLab in Edge or Chrome';
 /** What to tell someone in that state ('' when all is well). */
 export function bluetoothText(state) {
   if (state === 'off') return 'Bluetooth is off or missing on this device. Switch it on, then try again.';
-  if (state !== 'blocked') return '';
+  if (state !== 'blocked' || app) return ''; // the app reaches the cube by itself
   const who = /OPR\//.test(navigator.userAgent) ? 'Opera blocks Bluetooth for all websites.' : 'This browser can’t use Bluetooth.';
   return helperCan() ? `${who} Start the cube helper on this PC, then press Connect. Or use Edge, which needs no helper.` : `${who} ${EDGE}, on a computer or an Android phone.`;
 }

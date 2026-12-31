@@ -710,7 +710,7 @@ html.touch { touch-action: manipulation; -webkit-tap-highlight-color: transparen
 .touch .qp-btn { min-height: 38px; } .touch .nav-new { padding: 8px 13px; } .touch .nav-link { padding-top: 10px; padding-bottom: 10px; } .touch .brand { min-height: 40px; }
 .touch summary { padding: 8px 0; }
 .touch .linkish { padding: 6px 0; } .touch .news a { display: inline-block; padding: 4px 0; }
-.touch .sd-head { position: sticky; top: 0; z-index: 3; background: var(--panel); margin: -18px -20px 0; padding: 12px 12px 8px 20px; }
+.touch .site-dialog .sd-head { position: sticky; top: 0; z-index: 3; background: var(--panel); margin: -18px -20px 0; padding: 12px 12px 8px 20px; }
 .touch .av-row { padding: 11px 4px; }
 @media (max-width: 760px) { .touch .site-dialog:not(.sheet) { width: min(560px, calc(100vw - 16px)); max-height: calc(100dvh - 24px); } }
 @media (max-height: 480px) and (min-width: 541px) { .qp-pop { position: fixed; top: 58px; right: 12px; left: auto; transform: none; } }

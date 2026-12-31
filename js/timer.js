@@ -10,7 +10,7 @@ import {
 import { newScramble, preload } from './scramble.js';
 import { activeTab, reconReady } from './main.js';
 import { archivedOn, openSettings, openMore } from './nav.js';
-import { touch, say, PHONE, awake, awakeFor, onBack } from './phone.js';
+import { touch, say, PHONE, awake, awakeFor, onBack, speak } from './phone.js';
 import { initCstimer } from './timer-cstimer.js';
 import { setDigits } from './timer-digits.js';
 import { SETS, setById, setScramble } from './smart/sets.js';
@@ -194,7 +194,7 @@ function tick() {
 function beep(freq, words) {
   if (opts.voice === 'off') return;
   try {
-    if (opts.voice === 'voice' && globalThis.speechSynthesis) { const u = new SpeechSynthesisUtterance(words); u.lang = 'en'; u.rate = 1.15; speechSynthesis.speak(u); return; }
+    if (opts.voice === 'voice' && speak(words)) return;
     const ctx = beep.ctx || (beep.ctx = new AudioContext());
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.frequency.value = freq; g.gain.value = 0.08;

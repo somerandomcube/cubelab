@@ -1,12 +1,15 @@
 // What a page needs to know and do on a phone: fingers or a mouse, the screen that must not switch off,
-// and the back button. The Android app (tools/android-app) answers to the same names through window.CubeLabApp.
+// and the back button. In the Android app those go through js/app.js.
+
+import { app } from './app.js';
+
+/** the Android app around the page, or null */
+export { app };
 
 /** Fingers, not a mouse: sizes and texts go by this (html.touch, set in every head before the page is drawn). */
 export const touch = document.documentElement.classList.contains('touch') || matchMedia('(pointer: coarse)').matches;
 /** A phone held upright, or a window as narrow as one: tabs at the bottom. The same line is in css/style.css and css/timer.css. */
 export const PHONE = matchMedia('(max-width: 760px) and (min-height: 481px), (max-width: 540px)');
-/** the Android app around the page, or null */
-export const app = window.CubeLabApp || null;
 /** one text for a mouse and keyboard, one for fingers */
 export const say = (keys, fingers) => (touch ? fingers : keys);
 /** the same for a hint with keys in it: “hold <kbd>Space</kbd>” is holding the screen, any other key a tap, Escape has its own button */
@@ -23,7 +26,7 @@ const until = {};
 export function awakeFor(who, ms) { if (!touch) return; clearTimeout(until[who]); until[who] = setTimeout(() => awake(who, false), ms); if (!wants.has(who)) awake(who, true); }
 async function settle() {
   const on = wants.size > 0;
-  if (app) { try { app.awake(on); } catch { /* an older app */ } return; }
+  if (app) { app.awake(on); return; }
   if (on && !document.hidden && !lock && !asking && navigator.wakeLock) {
     asking = true;
     try { const l = lock = await navigator.wakeLock.request('screen'); l.addEventListener('release', () => { if (lock === l) lock = null; }); } catch { lock = null; /* battery saver says no */ }
@@ -31,6 +34,13 @@ async function settle() {
   } else if (!on && lock) { const l = lock; lock = null; l.release().catch(() => {}); }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) settle(); });
+
+/** a voice that says it, if there is one */
+export function speak(words) {
+  if (app) { app.say(words); return true; }
+  if (!globalThis.speechSynthesis) return false;
+  const u = new SpeechSynthesisUtterance(words); u.lang = 'en'; u.rate = 1.15; speechSynthesis.speak(u); return true;
+}
 
 // ---------------------------------------------------------------- the back button
 // On a phone "back" closes what is on top (a drill, a session) before it leaves the page. Windows made with

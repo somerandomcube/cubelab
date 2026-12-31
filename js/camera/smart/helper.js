@@ -1,17 +1,20 @@
 // A GAN cube through the cube helper (tools/cube-helper), for browsers that block Bluetooth, like Opera.
 // The helper runs on the same PC and passes the raw packets along. What comes back here looks like a
 // Web Bluetooth device, as far as ble.js uses one, plus `mac`: the helper knows the cube's address.
+// The Android app (js/app.js) does the same on a phone.
 
 import { CHR_COMMAND, CHR_STATE } from './gan4.js';
+import { app } from '../../app.js';
 
 const URL_ = 'ws://localhost:47632/';
 
 /** The helper isn't running on this PC (or it isn't Windows). */
 export class NoHelper extends Error { constructor() { super('the cube helper isn’t running'); this.name = 'NoHelper'; } }
 
-export const helperCan = () => /Windows/.test(globalThis.navigator ? navigator.userAgent : '');
+export const helperCan = () => !!app || /Windows/.test(globalThis.navigator ? navigator.userAgent : '');
 
 const open = (signal) => new Promise((resolve, reject) => {
+  if (app) { const l = app.cubeLine(); if (signal) signal.addEventListener('abort', () => l.close()); resolve(l); return; } // the Android app has its own Bluetooth and speaks the same words
   let ws; try { ws = new WebSocket(URL_); } catch { reject(new NoHelper()); return; }
   if (signal) signal.addEventListener('abort', () => ws.close()); // the line this search had is closed with it
   ws.onopen = () => resolve(ws); ws.onerror = () => reject(new NoHelper());

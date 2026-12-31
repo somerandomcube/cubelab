@@ -64,7 +64,7 @@ function saveSettings(s) {
 export const archivedOn = (id) => !!siteSettings().archived[id];
 
 export function applyTheme(theme = siteSettings().theme) {
-  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.theme = theme; if (app) app.theme(theme === 'light');
 }
 applyTheme();
 
@@ -103,7 +103,7 @@ export function edgeFade(n) {
 
 // "New" in the bar until it is opened once, for people who have been here before (js/news.js has the list); a first visit starts without.
 // The date of the newest news; a second lot on the same day gets a letter after it
-const NEWS = '2026-12-31c', NEWS_KEY = 'cubelab.news.v1';
+const NEWS = '2026-12-31d', NEWS_KEY = 'cubelab.news.v1';
 const newsSeen = () => { try { return localStorage.getItem(NEWS_KEY) >= NEWS; } catch { return true; } };
 const seeNews = () => { try { localStorage.setItem(NEWS_KEY, NEWS); } catch { /* storage off */ } };
 try { if (!Object.keys(localStorage).some((k) => k.startsWith('cubelab.'))) seeNews(); } catch { /* storage off */ }
@@ -168,7 +168,7 @@ export function openMore() {
     sheet.addEventListener('click', (e) => {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act || e.target === sheet || e.target.closest('a')) sheet.close();
-      if (act === 'settings') openSettings(); else if (act === 'news') openNews(); else if (act === 'devices') { if (page() === 'timer') document.dispatchEvent(new Event('open-devices')); else location.href = 'index.html#devices'; }
+      if (act === 'settings') openSettings(); else if (act === 'news') openNews(); else if (act === 'app') openApp(); else if (act === 'devices') { if (page() === 'timer') document.dispatchEvent(new Event('open-devices')); else location.href = 'index.html#devices'; }
     });
   }
   const s = siteSettings(), sub = /\/(pairs|pair-trainer)\.html$/.test(location.pathname) ? 'pairs' : page();
@@ -176,9 +176,24 @@ export function openMore() {
   const extra = ARCHIVED.filter((a) => s.archived[a.id]);
   sheet.innerHTML = `<div class="sh-body"><div class="sh-rows">${MAIN.filter((a) => a.note).map(row).join('')}${extra.map(row).join('')}</div>
     <div class="sh-rows sh-low"><button type="button" class="sh-row" data-act="devices"><b>Your other devices</b><small>The same times and alg progress on your phone and PC</small></button>
+      ${getsApp ? '<button type="button" class="sh-row" data-act="app"><b>Get the app</b><small>Your cube connects by itself and stays connected</small></button>' : ''}
       <button type="button" class="sh-row" data-act="settings"><b>Settings</b><small>Dark or light, and more tools for this menu</small></button>
       <button type="button" class="sh-row" data-act="news"><b>What’s new${newsSeen() ? '' : '<span class="nav-badge todo">•</span>'}</b></button></div></div>`;
   sheet.showModal(); sheet.scrollTop = 0;
+}
+
+// ------------------------------------------------------------------ the Android app (tools/android-app)
+/** an Android phone, and not in the app already */
+export const getsApp = !app && /Android/.test(navigator.userAgent);
+export function openApp() {
+  const d = document.createElement('dialog'); d.className = 'site-dialog';
+  d.innerHTML = `<form method="dialog" class="sd-body"><header class="sd-head"><h2>CubeLab for Android</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></header>
+    <p class="sd-note">The same CubeLab, in an app of its own. In a browser you pick your Bluetooth cube again on every page. The app finds it by itself and keeps it.</p>
+    <p><a class="btn primary" href="app/CubeLab.apk" download="CubeLab.apk">Download the app</a></p>
+    <ol class="sd-note"><li>Open the file when it’s downloaded. It isn’t from the Play Store, so Android asks if this browser may install apps. Allow it.</li><li>Open CubeLab, press the Bluetooth button and allow “Nearby devices”.</li></ol>
+    <p class="sd-note"><b>Your times don’t move over by themselves.</b> The app keeps its own. Switch on “Your other devices” here and in the app, and both have the same.</p>
+    <p class="sd-note">Android 12 or newer. New versions of CubeLab appear in it by themselves.</p></form>`;
+  document.body.append(d); d.addEventListener('close', () => d.remove()); d.addEventListener('click', (e) => { if (e.target === d) d.close(); }); d.showModal();
 }
 
 // ------------------------------------------------------------------ settings dialog
