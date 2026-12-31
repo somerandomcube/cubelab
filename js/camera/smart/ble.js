@@ -1,7 +1,7 @@
 // Bluetooth side of a GAN gen4 smart cube (Web Bluetooth: Edge, Chrome; the cube helper elsewhere). Everything stays between the
 // cube and this page. Packet decoding and the move log are in gan4.js.
 
-import { SERVICE, CHR_COMMAND, CHR_STATE, COMMANDS, GanCrypt, MoveLog, cleanMac, macFitsName, parsePacket } from './gan4.js';
+import { SERVICE, CHR_COMMAND, CHR_STATE, COMMANDS, GanCrypt, MoveLog, cleanMac, crcFits, findMac, macFitsName, parsePacket } from './gan4.js';
 import { pickWithHelper, helperCan, NoHelper } from './helper.js';
 import * as C from '../cube/cube.js';
 
@@ -90,23 +90,22 @@ async function advertisedMac(device, timeoutMs = 4000) {
 /** What you typed as an address. The first four pairs are enough: the cube's name holds the last two. */
 const typedAddress = (text, name) => { const end = /_([0-9A-F]{4})$/i.exec(name || ''); return cleanMac(text) || (end && cleanMac(String(text).replace(/[^0-9a-f]/gi, '') + end[1])); };
 
-/** Thrown when the address has to be typed in. */
+/** Thrown when the address has to be typed in: a cube whose chip has an address we don't know of. */
 export class NeedMac extends Error { constructor(name) { super('address needed'); this.device = name; } }
 
 /** A connected cube. handlers: { move(mv, t), gyro(q, t), state(log), info({name, battery}), packet(bytes, t), closed() }
  *  Every turn arrives, in order; lost packets are asked for again (see MoveLog). state() also runs when the cube's
  *  own state had to be taken over without knowing the turns. */
 export class SmartCube {
-  constructor(device, handlers) { this.device = device; this.h = handlers; this.log = new MoveLog(); this.name = device.name || 'GAN cube'; this.bad = 0; this.good = 0; }
+  constructor(device, handlers) { this.device = device; this.h = handlers; this.log = new MoveLog(); this.name = device.name || 'GAN cube'; this.bad = this.good = this.fits = 0; }
 
   async connect(typedMac = null) {
     const { device } = this, typed = typedMac && typedAddress(typedMac, this.name), old = loadMac(this.name);
     if (typedMac && !typed) throw new NeedMac(this.name);
-    const mac = typed || device.mac || old || await advertisedMac(device);
-    if (!mac) throw new NeedMac(this.name);
+    let mac = typed || device.mac || old;
     // kept from the start: a connection that fails for another reason must not cost you typing it again
     if (typed) saveMac(this.name, typed);
-    this.crypt = new GanCrypt(mac);
+    this.crypt = mac ? new GanCrypt(mac) : null; this.heard = [];
     if (!this._bound) { this._bound = true; device.addEventListener('gattserverdisconnected', () => { this.open = false; this.h.closed && this.h.closed(); }); }
     clearInterval(this._timer);
     const gatt = await device.gatt.connect();
@@ -121,16 +120,27 @@ export class SmartCube {
     st.addEventListener('characteristicvaluechanged', hear); this._deaf = () => st.removeEventListener('characteristicvaluechanged', hear);
     await st.startNotifications();
     this.open = true;
-    await this.send(COMMANDS.hardware());
-    await this.send(COMMANDS.facelets());
-    await this.send(COMMANDS.battery());
+    if (!mac) {
+      mac = await this._workOutMac() || await advertisedMac(device);
+      if (!mac) { const quiet = this.heard.length < 3; this.close(); if (quiet) throw new Error('the cube didn’t say anything. Turn a layer and connect again.'); throw new NeedMac(this.name); }
+      this.crypt = new GanCrypt(mac);
+    }
     // a wrong address turns everything into noise (about 1 packet in 16 still looks like one of ours).
     // No state is no proof: on a phone the first answer is sometimes late or lost, so ask again
     const noise = (n) => this.bad >= n && this.bad > 4 * this.good;
-    for (let i = 1; i <= 80 && this.log.last === null && this.open && !noise(10); i++) {
-      await new Promise((r) => setTimeout(r, 100));
-      if (i % 10 === 0 && this.log.last === null && this.open) this.send(COMMANDS.facelets()).catch(() => {});
-    }
+    // no checksum fits: the address is wrong (saved, or typed with a slip), and the packets say which one is right
+    let right; const other = () => !this.fits && this.heard.length >= 3 && !!(right ??= findMac(this.name, this.heard) || '') && right !== mac;
+    const ask = async () => {
+      await this.send(COMMANDS.hardware());
+      await this.send(COMMANDS.facelets());
+      await this.send(COMMANDS.battery());
+      for (let i = 1; i <= 80 && this.log.last === null && this.open && !other() && !noise(10); i++) {
+        await new Promise((r) => setTimeout(r, 100));
+        if (i % 10 === 0 && this.log.last === null && this.open) this.send(COMMANDS.facelets()).catch(() => {});
+      }
+    };
+    await ask();
+    if (this.open && other()) { mac = right; this.crypt = new GanCrypt(mac); this.log = new MoveLog(); this.bad = this.good = 0; await ask(); }
     if (this.log.last === null) {
       const wrong = noise(3); this.close();
       if (!wrong) throw new Error('the cube didn’t answer. Turn a layer and connect again.');
@@ -144,6 +154,17 @@ export class SmartCube {
     for (const ms of [1500, 6000]) setTimeout(() => { if (this.open && this.battery == null) this.send(COMMANDS.battery()).catch(() => {}); }, ms);
     return this;
   }
+  /** The cube talks by itself (tilts, 10 a second; a cube without a gyro when you turn it), and that is enough to find its address. */
+  async _workOutMac() {
+    for (let i = 0, seen = 0; i < 60 && this.open; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      if (this.heard.length < 3 || this.heard.length === seen) continue;
+      seen = this.heard.length;
+      const mac = findMac(this.name, this.heard); if (mac) return mac;
+      if (seen >= 9) return null; // plenty heard, and it's none of the addresses we know of
+    }
+    return null;
+  }
 
   // one write at a time: the Bluetooth stack rejects overlapping ones
   send(msg) {
@@ -153,7 +174,10 @@ export class SmartCube {
   }
 
   _packet(raw, t) {
+    if (this.heard.length < 9) this.heard.push(Uint8Array.from(raw));
+    if (!this.crypt) return; // still working out the address
     const b = this.crypt.decrypt(raw), p = parsePacket(b);
+    if (crcFits(b)) this.fits++;
     if (!p) { this.bad++; return; }
     this.good++;
     if (this.h.packet) this.h.packet(b, t);

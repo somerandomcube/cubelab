@@ -12,7 +12,7 @@ let tablesP = null;
 export const caseTables = () => (tablesP ||= loadCaseTables());
 
 /** Only what the decoder needs (the observer's extra per-frame arrays stay behind). */
-export const slimObs = (o) => ({ t: o.t, L: o.L, vis: o.vis, pEvent: o.pEvent, axisP: o.axisP, rotP: o.rotP, t0: o.t0, pDouble: o.pDouble });
+export const slimObs = (o) => ({ t: o.t, dt: o.dt, dtScale: o.dtScale, hold: o.hold, L: o.L, vis: o.vis, pEvent: o.pEvent, axisP: o.axisP, rotP: o.rotP, t0: o.t0, pDouble: o.pDouble });
 
 /**
  * @param path      decoder path in the physical frame from tracking start [{face, amount, t, t0}]
@@ -73,7 +73,7 @@ export function movesDiffer(a, b) {
 
 /** Runs the refinement in a worker. onProgress(text). Resolves with the worker's result. */
 let worker = null, nextId = 1;
-export function refineInWorker({ obs, start, scale, beam = 600 }, onProgress = () => {}) {
+export function refineInWorker({ obs, start, scale, beam = 600, live = null }, onProgress = () => {}) {
   if (!worker) worker = new Worker(new URL('../decode/offline.worker.js', import.meta.url), { type: 'module' });
   const id = nextId++;
   return new Promise((resolve, reject) => {
@@ -86,6 +86,6 @@ export function refineInWorker({ obs, start, scale, beam = 600 }, onProgress = (
       }
     };
     worker.addEventListener('message', onMsg);
-    worker.postMessage({ id, obs: obs.map(slimObs), start: Array.from(start), beam, scale });
+    worker.postMessage({ id, obs: obs.map(slimObs), start: Array.from(start), beam, scale, live });
   });
 }

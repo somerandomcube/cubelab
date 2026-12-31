@@ -8,6 +8,7 @@ import { BeamDecoder, allOrientations } from '../decode/beam.js';
 import { toNotation } from '../track/frames.js';
 import { CENTRE_SLOTS } from '../track/colouradapt.js';
 import { emaAlpha } from '../track/timebase.js';
+import { SOLVE_PRIOR } from '../decode/ngram.js';
 
 // OFF by default (normInput): it feeds on itself — a wrong tracked state picks the wrong "white" stickers,
 // the gain shifts every colour, and the reads get worse. Measured: no gain on the user's clips (±1 clip
@@ -28,6 +29,11 @@ function labToLinear([L, a, b]) {
 // Real-video settings measured on held-out solves (docs/camera-cube-gap-report.md); the decoder
 // adapts its evidence weight to the misread rate it measures.
 export const REAL_OBSERVER = { idleP: 0.01, maxW: 0.55, maxEventP: 0.3, obsScale: 1 };
+// A timed solve, tracked from the known scrambled state: the pictures count for more. With the settings above the decoder
+// listened too little as soon as it noticed misreads, and drifted off. 69 GAN solves the general network never saw, read
+// right live: 34 -> 56, and 18 -> 48 at 30 pictures a second (31 Dec 2026, scoreboard log 26). Not for following a scramble
+// (57 -> 54 of 69) or for tracking without a known start.
+export const SOLVE_TRACKING = { observer: { ...REAL_OBSERVER, maxW: 0.7, idleP: 0.02 }, adapt: { lo: 0.7 }, ngram: SOLVE_PRIOR };
 
 export class LiveTracker {
   /** fe: initialised FrontEndB (its colour model = the calibrated one); cam: CameraModel with calibrated Rwc/z0 */
@@ -44,7 +50,7 @@ export class LiveTracker {
   }
 
   /** Start from a known state (any grip: all 24 orientations are tried). */
-  /** opts.ngram: the n-gram move prior for this attempt (overrides the constructor's; null = off) */
+  /** opts: ngram (the n-gram move prior; null = off), observer, adapt for this attempt, instead of the constructor's */
   reset(state, opts = {}) {
     this.epoch = (this.epoch || 0) + 1;   // a picture still on its way through the network belongs to the attempt before
     const ngram = 'ngram' in opts ? opts.ngram : this.ngramOpts;
@@ -52,9 +58,10 @@ export class LiveTracker {
     this.logGain = [0, 0, 0]; this.gainT = null;
     if (fe.setInputGain) fe.setInputGain([1, 1, 1]);
     // colours adapt to the lighting from the visible centres (unless observer.adapt === false)
-    this.observer = new Observer(this.cam, { colour: fe.colour, ...this.obsOpts });
+    this.observer = new Observer(this.cam, { colour: fe.colour, ...(opts.observer || this.obsOpts) });
+    this.inspecting = false;   // true: only the whole cube can turn (inspection)
     this.starts = allOrientations(state);
-    this.dec = new BeamDecoder({ start: this.starts, beam: this.beam, adapt: this.adaptOpts, ...(this.bridgeOpts !== undefined ? { bridge: this.bridgeOpts } : {}),
+    this.dec = new BeamDecoder({ start: this.starts, beam: this.beam, adapt: opts.adapt ?? this.adaptOpts, ...(this.bridgeOpts !== undefined ? { bridge: this.bridgeOpts } : {}),
       ...(ngram ? { ngram } : {}) });
     if (this.debugBridge) this.dec.debug = [];
     this.frames = 0; this.tracked = 0; this.inferMs = 0;
@@ -92,6 +99,7 @@ export class LiveTracker {
     a = now();
     const obs = this.observer.toObs(out, t, { centreColour: CENTRE_SLOTS.map((j) => s[j]), state: s });
     P.obs += now() - a;
+    if (this.inspecting) obs.hold = true;
     if (this.normInput && out.ok) this._updateGain(out, obs, s, t);
     a = now();
     this.dec.step(obs);
@@ -131,7 +139,10 @@ export class LiveTracker {
   /** Moves so far in your frame (rotations included), from the best hypothesis or the
    *  confirmed prefix (all near-best hypotheses agree). */
   moves({ confirmed = false } = {}) {
-    const path = confirmed ? this.dec.confirmed(8) : BeamDecoder.path(this.dec.best().hist);
+    return this.movesOf(confirmed ? this.dec.confirmed(8) : BeamDecoder.path(this.dec.best().hist));
+  }
+  /** a decoder path as moves in your frame */
+  movesOf(path) {
     return toNotation(path.map((n) => ({ face: n.face, amount: n.amount, t: n.t, t0: n.t0 })), { holdMs: this.holdMs });
   }
   movesText(opts) { return this.moves(opts).map((m) => C.formatMove(m.face, m.amount)).join(' '); }

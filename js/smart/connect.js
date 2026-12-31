@@ -38,7 +38,7 @@ function build() {
       else if ((await hub.bluetoothState()) === 'off') say(hub.bluetoothText('off'));
       else if (e instanceof hub.NeedMac) {
         $('.bt-mac').hidden = false; $('.bt-mac input').focus();
-        say(`The browser hides this cube’s address, and its data can’t be read without it. Open ${browser()}://bluetooth-internals in a new tab, go to Devices, press Start scan, find “${e.device}” and type its address here (the first four pairs are enough). You only do this once.`);
+        say(`CubeLab couldn’t work out this cube’s address by itself, and its data can’t be read without it. Open ${browser()}://bluetooth-internals in a new tab, go to Devices, press Start scan, find “${e.device}” and type its address here (the first four pairs are enough). You only do this once.`);
       } else if (e.name === 'NotFoundError') say('No cube chosen. Turn a layer to wake the cube, then try again.');
       else say(`That didn’t work: ${e.message}`);
     }

@@ -1,7 +1,7 @@
 // Smart-cube (GAN gen4) driver against packets captured from real cubes, and the session cutter.
 import { test, assert, eq, near } from './harness.js';
 import * as C from '../cube/cube.js';
-import { aesKey, aesEncryptBlock, aesDecryptBlock, GanCrypt, MoveLog, bridge, parsePacket, cleanMac, macFitsName, COMMANDS } from '../smart/gan4.js';
+import { aesKey, aesEncryptBlock, aesDecryptBlock, GanCrypt, MoveLog, bridge, parsePacket, cleanMac, crc16, findMac, macFitsName, COMMANDS } from '../smart/gan4.js';
 import { missedTurns, oneAway } from '../../smart/missed.js';
 import { SmartSession } from '../smart/session.js';
 
@@ -52,6 +52,16 @@ for (const name of ['gan-i4', 'gan-16ui']) {
     assert(C.isSolved(log.state));
   });
 }
+
+test('smart: the address is worked out from the first packets and the name, for both captures', async () => {
+  for (const name of ['gan-i4', 'gan-16ui']) {
+    const fx = await load(name), raw = fx.notify.map(([, d]) => hex(d)), g = new GanCrypt(fx.mac);
+    for (const r of raw) { const b = g.decrypt(r); eq(crc16(b), b[18] | (b[19] << 8)); } // every packet ends in this checksum
+    for (let i = 0; i + 3 <= raw.length; i += 40) eq(findMac(fx.name, raw.slice(i, i + 3)), fx.mac);
+    const hurt = raw.slice(0, 6); hurt[2] = raw[2].map((x) => x ^ 5); eq(findMac(fx.name, hurt), fx.mac); // one damaged on the way
+    eq(findMac('GANi4_0000', raw.slice(0, 5)), null); eq(findMac('GAN', raw.slice(0, 5)), null); eq(findMac(fx.name, raw.slice(0, 1)), null);
+  }
+});
 
 test('smart: a wrong address is noticed, not decoded into moves', async () => {
   const fx = await load('gan-i4'), g = new GanCrypt('0C:3D:5E:BD:A2:6F'), log = new MoveLog();

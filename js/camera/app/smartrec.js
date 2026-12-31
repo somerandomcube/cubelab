@@ -82,7 +82,7 @@ export function initSmart(st) {
       else if ((await bluetoothState()) === 'off') say(bluetoothText('off'));
       else if (e instanceof NeedMac) {
         $('#smMacRow').classList.remove('hidden');
-        say(`The browser doesn’t show this cube’s Bluetooth address, and the cube’s data can’t be read without it. Open a new tab at ${/Edg\//.test(navigator.userAgent) ? 'edge' : 'chrome'}://bluetooth-internals → Devices → Start scan, find “${e.device}”, type its address here and press Connect again. Only needed once.`);
+        say(`CubeLab couldn’t work out this cube’s Bluetooth address by itself, and the cube’s data can’t be read without it. Open a new tab at ${/Edg\//.test(navigator.userAgent) ? 'edge' : 'chrome'}://bluetooth-internals → Devices → Start scan, find “${e.device}”, type its address here and press Connect again. Only needed once.`);
       } else if (e.name === 'NotFoundError') say('No cube chosen. If it isn’t in the list, turn a face to wake it and close any other app that is connected to it.');
       else say('Couldn’t connect: ' + e.message);
     } finally { $('#btnSmConnect').disabled = false; show(); }

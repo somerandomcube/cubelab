@@ -93,6 +93,31 @@ export class GanCrypt {
   encrypt(data) { const b = Uint8Array.from(data); this._enc(b, 0); if (b.length > 16) this._enc(b, b.length - 16); return b; }
 }
 
+// ---------- the address, worked out ----------
+// Browsers hide a cube's address and its packets can't be read without it. But the name holds its last two bytes, the first three
+// belong to the maker of the Bluetooth chip (every gen4 cube seen so far: Nanjing Qinheng), and each packet ends in a checksum.
+// That leaves 21 × 256 addresses to try, a tenth of a second. The list: maclookup.app, 31 Dec 2026; the three seen in GAN cubes first.
+const CHIP_MAKER = '9C7F64 0C3D5E 546C50 DC045A C817F5 E466E5 DC3262 3CAB72 701988 E04E7A 5C5310 5414A7 50547B D00C5E 50F8AD F40393 18F055 10A71A 2C37FB F4DE4D F807AF'.split(' ');
+/** CRC-16/CCITT over all but the last two bytes, which hold it (low byte first) */
+export function crc16(b) {
+  let c = 0xffff;
+  for (let i = 0; i < b.length - 2; i++) { c ^= b[i] << 8; for (let k = 0; k < 8; k++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xffff; }
+  return c;
+}
+export const crcFits = (b) => crc16(b) === (b[b.length - 2] | (b[b.length - 1] << 8));
+/** The address of the cube called name, from two or more of its raw packets, or null. */
+export function findMac(name, packets) {
+  const end = /_([0-9A-F]{4})$/i.exec(name || ''), [first, ...rest] = packets.filter((p) => p.length >= 18);
+  if (!end || !rest.length) return null;
+  const opens = (g, p) => crcFits(g.decrypt(p));
+  for (const maker of CHIP_MAKER) for (let x = 0; x < 256; x++) {
+    const mac = cleanMac(maker + x.toString(16).padStart(2, '0') + end[1]), g = new GanCrypt(mac);
+    // one chance hit in 65,536 on the first packet; most of the others have to agree (a packet can arrive damaged)
+    if (opens(g, first) && rest.filter((p) => opens(g, p)).length * 2 > rest.length) return mac;
+  }
+  return null;
+}
+
 // ---------- packets ----------
 const cmd = (...bytes) => { const m = new Uint8Array(20); m.set(bytes); return m; };
 export const COMMANDS = {

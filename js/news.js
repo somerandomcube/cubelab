@@ -1,6 +1,7 @@
 // What's new: the list behind the "New" button in the top bar and in Settings. The newest date must be the one in nav.js (NEWS).
 export const LIST = [
   { date: '2026-12-31', items: [
+    { t: 'No more typing the cube’s address', d: 'A browser hides it, on a phone most of all. CubeLab now works it out from the first things your GAN cube says, in half a second, and remembers it.', href: 'index.html' },
     { t: 'Camera Cube loses your cube less often', d: 'Scramble, start the timer and solve: it now keeps following when it can’t read some stickers for a moment. Many more solves come out right, most of all with a camera of 30 pictures a second.', href: 'camera.html' },
     { t: 'Inspection is only inspection', d: 'With inspection on, turning the cube over in your hands is no longer mistaken for moves. The same goes for putting the cube down at the end.', href: 'camera.html' },
     { t: 'A better second look', d: 'When a solve wasn’t read right the first time, Camera Cube now works from the scramble and from the solved cube at once until both agree. If your cube wasn’t solved, it still says so.', href: 'camera.html' },
