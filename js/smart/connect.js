@@ -4,6 +4,7 @@
 import * as main from './hub.js';
 import { VIRTUAL_KEYS } from './hub.js';
 import { autoOn, autoText, onAuto, stayOff } from './auto.js';
+import { touch } from '../phone.js';
 
 // the "It is solved" button next to a scramble (guide.js), on every page
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-cube-solved]'); if (b) { b.blur(); main.markSolved(); } });
@@ -49,7 +50,7 @@ function build() {
     if (!b || b.type === 'submit') return;
     const d = b.dataset;
     if ('go' in d) go();
-    else if ('virt' in d) { await hub.connectVirtual(); dlg.close(); }
+    else if ('virt' in d) { await hub.connectVirtual(); dlg.close(); if (touch) (await import('../state.js')).toast('Swipe a layer to turn it. Drag beside the cube to look around.', null, 6000); }
     else if ('straight' in d) say(hub.recentre() ? 'Gyro straightened.' : 'No gyro data yet. Move the cube a little and try again.');
     else if ('solved' in d) say((await hub.markSolved()) ? 'Set to solved.' : 'The cube didn’t take it. Turn a layer and try again.');
     else if ('off' in d) { if (hub === main) { stayOff(); say('Disconnected. It stays off until you press Connect.'); } else { hub.disconnect(); say(''); } }
@@ -72,7 +73,7 @@ async function check() {
 function paint() {
   const on = hub.connected();
   $('.bt-live').hidden = !on; $('[data-go]').hidden = on && hub.cube.kind === 'gan'; $('[data-edge]').hidden = on || state !== 'blocked' || !hub.helperCan(); $('[data-virt]').hidden = !virtual || (on && hub.cube.kind === 'virtual');
-  $('.bt-keys').hidden = hub.cube.kind !== 'virtual';
+  $('.bt-keys').hidden = touch || hub.cube.kind !== 'virtual';
   $('[data-go]').disabled = !hub.supported();
   $('h2').textContent = on ? `${hub.cube.name}${hub.cube.battery != null ? ` · ${hub.cube.battery}%` : ''}` : title;
 }

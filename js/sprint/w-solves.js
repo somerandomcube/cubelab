@@ -7,7 +7,8 @@ import { SplitTimer, fmtRun, nextScramble, prefetch } from './clock.js';
 import { ftoSolves, ftoOn, logFto } from './data.js';
 import { fmtDay } from './plan.js';
 import { rolling, bestOf } from './w-attempts.js';
-import { esc, btn, onAct, copyText } from './ui.js';
+import { esc, btn, onAct, copyText, keyHint } from './ui.js';
+import { touch, awake, onBack } from '../phone.js';
 import { updateSolve, deleteSolve } from '../state.js';
 import { createPlayer } from '../vendor.js';
 
@@ -155,10 +156,10 @@ export function mountSolves(el, block, ctx) {
       ? `<div class="scramble">${esc(scr.alg)}${scr.official ? '' : ' <small class="dim" title="The official scrambler didn\'t load, so this is a random-move scramble.">(random-move)</small>'}</div>`
       : '<div class="scramble pending">generating scramble…</div>';
     const last = mine().at(-1);
-    const hint = insp ? 'inspecting… hold <kbd>Space</kbd>, let go to start'
+    const hint = keyHint(insp ? 'inspecting… hold <kbd>Space</kbd>, let go to start'
       : timer.running ? '<kbd>Space</kbd> to stop'
         : `${opts.insp ? 'press <kbd>Space</kbd> to inspect, then hold and let go' : 'hold <kbd>Space</kbd> and let go'} · <kbd>Esc</kbd> back to the session`
-          + (last ? ` · last solve: <kbd>2</kbd> +2 · <kbd>3</kbd> DNF · <kbd>Ctrl</kbd>+<kbd>Z</kbd> delete` : '');
+          + (last && !touch ? ` · last solve: <kbd>2</kbd> +2 · <kbd>3</kbd> DNF · <kbd>Ctrl</kbd>+<kbd>Z</kbd> delete` : ''));
     return `${tools}${scramble}
       <div class="timer-zone tv-zone zone">
         <div class="at-time timer-display ${timer.state}">${fmtRun(timer.elapsed())}</div>
@@ -218,9 +219,10 @@ export function mountSolves(el, block, ctx) {
     timer.up();
   }
 
+  let unback = null;
   function openView() {
     closed.delete(key);
-    if (tv) return;
+    if (tv) return; awake('sprint', true); unback = onBack(() => { closeView(); return !!tv; });
     tv = document.createElement('div');
     tv.className = 'sx-tv';
     tv.innerHTML = `
@@ -245,7 +247,7 @@ export function mountSolves(el, block, ctx) {
     draw();
   }
   function removeView() {
-    if (!tv) return;
+    if (!tv) return; awake('sprint', false); if (unback) unback();
     tv._off();
     tv.remove();
     tv = null;

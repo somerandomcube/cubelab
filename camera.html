@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!-- head: tools/site/heads.py -->
+  <script>if(matchMedia('(pointer: coarse)').matches||/Android|iPhone|iPad/.test(navigator.userAgent))document.documentElement.classList.add('touch')</script>
   <title>Camera Cube · CubeLab</title>
   <meta name="description" content="Film your solve with a webcam or phone and get the reconstruction. Runs in your browser, nothing is uploaded." />
   <meta property="og:title" content="Camera Cube · CubeLab" />
@@ -19,9 +20,9 @@
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
   <!-- /head -->
-  <link rel="stylesheet" href="css-c5be1d35/style.css" />
-  <link rel="stylesheet" href="css-c5be1d35/legacy.css" />
-  <link rel="stylesheet" href="css-c5be1d35/camera.css" />
+  <link rel="stylesheet" href="css-c33dd9db/style.css" />
+  <link rel="stylesheet" href="css-c33dd9db/legacy.css" />
+  <link rel="stylesheet" href="css-c33dd9db/camera.css" />
   <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
 </head>
 <body>
@@ -83,7 +84,7 @@
         </div>
         <div class="cam-timer" id="camTimer">
           <div class="t mono" id="timerTime">0.00</div>
-          <div class="hint-inline" id="timerHint">Scramble, then hold space to start (any key stops)</div>
+          <div class="hint-inline" id="timerHint"><span class="for-keys">Scramble, then hold space to start (any key stops)</span><span class="for-touch">Scramble, then hold here and let go to start (a tap stops)</span></div>
         </div>
         <div class="live-cube-wrap">
           <canvas class="live-cube3d hidden" id="liveCube3d" aria-label="Your cube as you hold it right now"></canvas>
@@ -229,7 +230,7 @@
           <p class="v ok">You can skip all this: <b>Live</b> finds the camera and your cube by itself. Do this longer setup if tracking keeps going wrong. It also learns the colours of all six sides.</p>
           <h2>1 · Camera</h2>
           <p class="muted">Use your phone as a webcam (DroidCam, Iriun …) or any webcam. Set the phone app to its
-            highest resolution and frame rate. Tracking runs on this PC; video is never uploaded.</p>
+            highest resolution and frame rate. Tracking runs on this device; video is never uploaded.</p>
           <p class="muted hidden" id="usbHint"><b>Phone over USB</b> in the list below needs no app: plug in an Android phone
             with USB debugging on, lying on its side, for a true 60 or 120 fps. The first time, the browser asks which
             phone, and the phone asks to allow it. <a href="camera-howto.html#usb">How to ↗</a></p>
@@ -305,8 +306,8 @@
       partly on the <a href="https://github.com/KingBobJoeIV/cubed-core" target="_blank" rel="noopener">Cubed Core dataset</a>
       (© 2026 Manas, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</p>
   </main>
-  <script type="module" src="js-44e18abc/nav.js"></script>
-  <script type="module" src="js-44e18abc/camera/app/wizard.js"></script>
-  <script type="module" src="js-44e18abc/pairs/quick.js"></script>
+  <script type="module" src="js-7d57f495/nav.js"></script>
+  <script type="module" src="js-7d57f495/camera/app/wizard.js"></script>
+  <script type="module" src="js-7d57f495/pairs/quick.js"></script>
 </body>
 </html>

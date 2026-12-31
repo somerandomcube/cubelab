@@ -9,7 +9,8 @@ import {
 } from './state.js';
 import { newScramble, preload } from './scramble.js';
 import { activeTab, reconReady } from './main.js';
-import { archivedOn, openSettings } from './nav.js';
+import { archivedOn, openSettings, openMore } from './nav.js';
+import { touch, say, PHONE, awake, awakeFor, onBack } from './phone.js';
 import { initCstimer } from './timer-cstimer.js';
 import { setDigits } from './timer-digits.js';
 import { SETS, setById, setScramble } from './smart/sets.js';
@@ -25,14 +26,13 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 const OPT_KEY = 'cubelab.timer.opts.v1';
 const TABS = [['timer', 'Timer'], ['look', 'Display'], ['scr', 'Scramble'], ['cube', 'Bluetooth cube']];
-const touch = matchMedia('(pointer: coarse)').matches;
 const OPTS = [
   { tab: 'timer', id: 'inspection', label: 'WCA inspection', note: '15 s; +2 after 15 s, DNF after 17 s', type: 'bool', def: false },
   { tab: 'timer', id: 'voice', label: 'Inspection alerts', note: 'At 8 s and 12 s', type: 'choice', def: 'voice', choices: [['voice', 'voice'], ['beep', 'beep'], ['off', 'off']] },
-  { tab: 'timer', id: 'hold', label: 'Hold to start', note: 'How long space must be held', type: 'choice', def: 300, choices: [[0, 'none'], [300, '0.3 s'], [550, '0.55 s'], [1000, '1 s']] },
+  { tab: 'timer', id: 'hold', label: 'Hold to start', note: say('How long space must be held', 'How long your finger has to be down'), type: 'choice', def: 300, choices: [[0, 'none'], [300, '0.3 s'], [550, '0.55 s'], [1000, '1 s']] },
   { tab: 'timer', id: 'input', label: 'Enter times by', note: 'Typing takes times like 1234 = 12.34. Stackmat listens to a speed timer on the microphone jack.', type: 'choice', def: 'timer', choices: [['timer', 'timer'], ['typing', 'typing'], ['stackmat', 'Stackmat']] },
   { tab: 'timer', id: 'update', label: 'While the timer runs, show', note: '', type: 'choice', def: 'full', choices: [['full', '0.01'], ['tenths', '0.1'], ['seconds', '1 s'], ['none', 'nothing']] },
-  { tab: 'timer', id: 'phases', label: 'Phases', note: 'Split a solve, e.g. 2 for BLD memo / execution: each key press ends a phase', type: 'choice', def: 1, choices: [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']] },
+  { tab: 'timer', id: 'phases', label: 'Phases', note: 'Split a solve, e.g. 2 for BLD memo / execution: each ' + say('key press', 'tap') + ' ends a phase', type: 'choice', def: 1, choices: [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']] },
   { tab: 'timer', id: 'focus', label: 'Hide everything while timing', note: '', type: 'bool', def: true },
   { tab: 'look', id: 'layout', label: 'Layout', note: 'The tape shows every turn of your last solve under the time. csTimer’s has the times and the tools around it.', type: 'choice', def: 'cst', choices: [['cst', 'like csTimer'], ['tape', 'the tape']] },
   { tab: 'look', id: 'font', label: 'Digits', note: 'In the csTimer layout', type: 'choice', def: 'lcd', choices: [['lcd', 'LCD'], ['plain', 'plain']] },
@@ -42,7 +42,7 @@ const OPTS = [
   { tab: 'look', id: 'quick', label: 'OK / +2 / DNF buttons under the time', note: 'Clicking a time in the list does the same', type: 'bool', def: touch },
   { tab: 'scr', id: 'image', label: 'Scramble image', note: 'In the draw scramble tool', type: 'choice', def: '2D', choices: [['2D', 'flat'], ['3D', '3D']] },
   { tab: 'scr', id: 'cross', label: 'Your cross colour', note: 'PLL, OLL and last-slot scrambles put the cross here', type: 'choice', def: 'W', choices: [['W', 'white'], ['Y', 'yellow'], ['G', 'green'], ['B', 'blue'], ['R', 'red'], ['O', 'orange']] },
-  { tab: 'cube', id: 'startBy', label: 'Time with a Bluetooth cube', note: 'By turning: starts on your first turn after the scramble and stops when the cube is solved. By keys: the spacebar times, the cube records.', type: 'choice', def: 'turn', choices: [['turn', 'turning'], ['keys', 'keys']] },
+  { tab: 'cube', id: 'startBy', label: 'Time with a Bluetooth cube', note: 'By turning: starts on your first turn after the scramble and stops when the cube is solved. ' + say('By keys: the spacebar times', 'By hand: you hold and tap the screen') + ', the cube records.', type: 'choice', def: 'turn', choices: [['turn', 'turning'], ['keys', 'keys']] },
   { tab: 'cube', id: 'showCube', label: 'Show the live cube while solving', note: '', type: 'bool', def: true },
   { tab: 'cube', id: 'tips', label: 'Say what cost the most time', note: 'One line after each solve, with a link to drill it', type: 'bool', def: true },
 ];
@@ -58,7 +58,9 @@ function loadOpts() {
 const opts = loadOpts();
 /** which panels show: each layout has its own; the tape starts without any */
 const panels = () => (opts.layout !== 'tape' ? opts.panels : { scr: true, list: false, tools: false, ...(opts.tp || {}) });
-function togglePanel(k) { const on = { ...panels(), [k]: !panels()[k] }; if (opts.layout !== 'tape') opts.panels = on; else opts.tp = on; saveOpts(); applyOpts(); }
+// on a phone the times and the picture share one place: the one you ask for is the one you see
+const covered = (k) => k === 'tools' && PHONE.matches && opts.layout !== 'tape' && panels().list;
+function togglePanel(k) { const on = { ...panels(), [k]: covered(k) || !panels()[k] }; if (covered(k)) on.list = false; if (opts.layout !== 'tape') opts.panels = on; else opts.tp = on; saveOpts(); applyOpts(); }
 const saveOpts = () => { try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch { /* ignore */ } };
 
 // ------------------------------------------------------------------ scramble state
@@ -217,7 +219,14 @@ function inspectionPenalty() {
   return s > 17 ? 'dnf' : s > 15 ? 2 : 0;
 }
 
-const inspHint = () => (smart.turnStarts() ? 'inspecting · starts on your first turn' : opts.input === 'stackmat' ? 'inspecting · start the Stackmat' : 'inspecting · hold space to start');
+const inspHint = () => (smart.turnStarts() ? 'inspecting · starts on your first turn' : opts.input === 'stackmat' ? 'inspecting · start the Stackmat' : say('inspecting · hold space to start', 'inspecting · hold the screen, let go to start'));
+
+// while a go is on: the screen stays on, and “back” does what a key would (Escape while you look, any key while it runs)
+let off = null;
+function atWork(on) {
+  awake('timer-go', on); awakeFor('timer', 180e3);
+  if (on) off ||= onBack(() => { off = null; if (tState === 'running' && !smart.turnStarts()) stopTimer(); else cancelTimer(); }); else { off?.(); off = null; }
+}
 
 function startInspection() {
   tState = 'inspecting';
@@ -226,7 +235,7 @@ function startInspection() {
   if (opts.focus) document.body.classList.add('timing');
   setDiff(false);
   els.last.textContent = '';
-  els.hint.textContent = inspHint();
+  els.hint.textContent = inspHint(); $('#tapCancel').hidden = !touch; atWork(true);
   inspTick();
   inspTimer = setInterval(inspTick, 100);
 }
@@ -279,7 +288,7 @@ function startRun(at) {
   setDiff(false);
   if (opts.focus) document.body.classList.add('timing');
   els.hint.textContent = '';
-  els.last.textContent = '';
+  els.last.textContent = ''; $('#tapCancel').hidden = true; atWork(true);
   if (tapeOn() && scrollY) scrollTo(0, 0);
   smart.started(at);
   raf = requestAnimationFrame(tick);
@@ -296,7 +305,7 @@ const fromCube = {
     if (opts.inspection && !smart.blind) { startInspection(); return; }
     tState = 'idle';
     setDisplay('0.00', 'ready'); setDiff(false); els.last.textContent = '';
-    els.hint.textContent = smart.blind ? 'scrambled · space starts memo, your first turn ends it' : 'scrambled · starts on your first turn';
+    els.hint.textContent = smart.blind ? `scrambled · ${say('space', 'a tap')} starts memo, your first turn ends it` : 'scrambled · starts on your first turn';
   },
   unscrambled() { if (tState === 'inspecting') cancelTimer(); else if (tState === 'idle' || tState === 'stopped') { showLast(); renderStats(); } },
   canStart: () => tState === 'idle' || tState === 'stopped' || tState === 'inspecting',
@@ -359,7 +368,7 @@ function stopTimer(at = performance.now(), extra = {}) {
   cancelAnimationFrame(raf);
   const ms = Math.round(at - t0);
   tState = 'stopped';
-  document.body.classList.remove('timing');
+  document.body.classList.remove('timing'); atWork(false);
   inspStart = 0;
   els.hint.classList.remove('splits');
   const solve = { id: uid(), ms, pen: inspPen, scr: currentScramble || '', ts: Date.now(), ...extra };
@@ -375,7 +384,7 @@ function cancelTimer() {
   clearTimeout(holdTimeout);
   clearInterval(inspTimer);
   cancelAnimationFrame(raf);
-  document.body.classList.remove('timing');
+  document.body.classList.remove('timing'); $('#tapCancel').hidden = true; atWork(false);
   inspStart = 0;
   splits = [];
   els.hint.classList.remove('splits');
@@ -389,7 +398,7 @@ function cancelTimer() {
 }
 
 // a hint only until there are times to look at (the Bluetooth cube says its own)
-const hintIdle = () => (opts.input === 'stackmat' ? matText : null) ?? smart.hint() ?? (session().solves.length ? '' : opts.inspection ? 'space to inspect' : touch ? 'hold the screen, let go to start' : opts.hold ? 'hold space, let go to start' : 'press space');
+const hintIdle = () => (opts.input === 'stackmat' ? matText : null) ?? smart.hint() ?? (session().solves.length ? '' : opts.inspection ? say('space to inspect', 'tap to inspect') : touch ? 'hold the screen, let go to start' : opts.hold ? 'hold space, let go to start' : 'press space');
 // what else there is, for somebody who just arrived; gone with the first time
 const noTimes = () => store.order.every((id) => !store.sessions[id].solves.length);
 function showLast() { $('#also').hidden = opts.input === 'typing' || smart.ready || !noTimes(); setDisplay(lastDisplay()); setDiff(true); els.hint.textContent = opts.input === 'typing' ? 'type a time, Enter saves' : hintIdle(); }
@@ -726,7 +735,7 @@ function applyOpts() {
   const ses = $('.side-ses'); if (tape !== ($('#tpBar').contains(ses))) (tape ? $('#tpBar') : $('#sidePanel')).prepend(ses);
   for (const [k, btn] of [['scr', '#tgScr'], ['list', '#tgList'], ['tools', '#tgTools']]) {
     els.cst.classList.toggle(`no-${k}`, !panels()[k]);
-    for (const b of [$(btn), $(`#tpBar [data-tp="${k}"]`)]) b?.setAttribute('aria-pressed', !!panels()[k]);
+    for (const b of [$(btn), $(`#tpBar [data-tp="${k}"]`)]) b?.setAttribute('aria-pressed', !!panels()[k] && !covered(k));
   }
   if (tape && !was) showTape();
   renderStats();
@@ -867,7 +876,8 @@ export function initTimer() {
     if (k === 'cube') smart.openConnect(); else if (k === 'options') openOptions(); else if (k === 'files') $('#btnSessionMenu').click(); else { togglePanel(k); if (panels()[k]) $(k === 'list' ? '#sidePanel' : '#toolDock').scrollIntoView({ block: 'nearest' }); }
   });
   const menu = (on) => { document.body.classList.toggle('menu-open', on); $('#btnMenu').setAttribute('aria-expanded', on); };
-  $('#btnMenu').addEventListener('click', (e) => { menu(!document.body.classList.contains('menu-open')); e.currentTarget.blur(); });
+  $('#btnMenu').addEventListener('click', (e) => { e.currentTarget.blur(); if (PHONE.matches) openMore(); else menu(!document.body.classList.contains('menu-open')); });
+  PHONE.addEventListener('change', () => { menu(false); applyOpts(); });
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.topbar, #btnMenu')) menu(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
   const dot = () => { $('#menuDot').hidden = !document.querySelector('.topbar .nav-badge.todo, .topbar #navNews'); };
@@ -891,7 +901,10 @@ export function initTimer() {
   els.find.addEventListener('keydown', (e) => { if (e.key === 'Escape') { els.find.hidden = true; renderSolves(); } });
   els.last.addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (b) openAvgDialog(Number(b.dataset.n), session().solves.length); });
   // buttons inside the timer area are buttons, not the spacebar
-  for (const t of ['pointerdown', 'pointerup']) for (const el of [els.last, els.quick, $('#also'), $('#cubeStage'), $('#solveStrip')]) el.addEventListener(t, (e) => { if (tState !== 'running' && e.target.closest('button, a, canvas, .solve-strip')) e.stopPropagation(); });
+  for (const t of ['pointerdown', 'pointerup']) for (const el of [els.last, els.quick, $('#also'), $('#cubeStage'), $('#solveStrip'), $('#tapCancel')]) el.addEventListener(t, (e) => { if ((tState !== 'running' && e.target.closest('button, a, canvas, .solve-strip')) || (smart.byHand && e.target.closest('canvas'))) e.stopPropagation(); });
+
+  $('#tapCancel').addEventListener('click', cancelTimer);
+  if (touch) document.addEventListener('pointerdown', () => awakeFor('timer', 180e3), { passive: true });
 
   // times list + stats table
   els.solves.addEventListener('click', (e) => {
@@ -946,6 +959,9 @@ export function initTimer() {
     $('#importPasteRow').hidden = true;
     $('#sessionDialog').showModal();
   });
+  const devices = () => { $('#btnSessionMenu').click(); $('#syncHead').scrollIntoView({ block: 'start' }); };
+  document.addEventListener('open-devices', devices);
+  if (location.hash === '#devices') { window.history.replaceState(null, '', location.pathname); setTimeout(devices, 0); }
   // all sessions: new, rename, open, delete
   $('#btnSessions').addEventListener('click', () => openManager(false));
   $('#sesFromExport').addEventListener('click', () => { $('#sessionDialog').close(); openManager(false); });
@@ -1012,8 +1028,10 @@ export function initTimer() {
     tState === 'running' ? splitOrStop() : armDown();
   });
   zone.addEventListener('pointerup', (e) => { if (opts.input === 'typing') return; e.preventDefault(); armUp(); });
-  // in the tape layout the time is only a part of the page: while it runs, a tap anywhere stops it
-  document.addEventListener('pointerdown', (e) => { if (tState !== 'running' || !tapeOn() || activeTab() !== 'timer' || e.button > 0 || zone.contains(e.target) || document.querySelector('dialog[open]')) return; e.preventDefault(); splitOrStop(); });
+  // while it runs, a finger anywhere on the screen stops it (in the tape layout a click too: there the time is only a part of the page).
+  // That tap is for the clock, not for what happens to be under it
+  let tapped = -1e9; document.addEventListener('click', (e) => { if (e.isTrusted && performance.now() - tapped < 600) { e.preventDefault(); e.stopPropagation(); } tapped = -1e9; }, true);
+  document.addEventListener('pointerdown', (e) => { if (tState !== 'running' || (!tapeOn() && e.pointerType === 'mouse') || activeTab() !== 'timer' || e.button > 0 || zone.contains(e.target) || document.querySelector('dialog[open]')) return; e.preventDefault(); if (e.pointerType !== 'mouse') tapped = performance.now(); splitOrStop(); });
   zone.addEventListener('pointercancel', () => { if (tState === 'holding' || tState === 'ready') cancelTimer(); });
 
   document.addEventListener('solves-changed', () => {

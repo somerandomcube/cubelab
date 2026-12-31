@@ -6,6 +6,7 @@ import * as C from '../camera/cube/cube.js';
 import { SplitTimer, fmtRun, nextScramble, prefetch } from '../sprint/clock.js';
 import { CubeRun, cubeBtn, cubeOn, liveCube, openConnect, on as onCube } from '../sprint/cube.js';
 import * as hub from '../smart/hub.js';
+import { say, hint as keyHint, awake, onBack } from '../phone.js';
 import { autoText, onAuto } from '../smart/auto.js';
 import { oneAway } from '../smart/missed.js';
 import { putRight } from '../smart/level.js';
@@ -28,7 +29,7 @@ const time = (x) => (x.pen === 'dnf' ? `DNF(${fmtRun(x.ms)})` : `${fmtRun(effMs(
  */
 export function openRun({ block, k, focus, num, steps, next, onNext, onClose }) {
   const kind = block.kind, meter = focus ? METER[focus] : null;
-  let scr = null, live = null, still = null, insp = 0, inspT = 0, pen = 0, plan = null, last = null, lastState = 'idle', sum = count(k, block.id) >= block.n, alive = true, asked = 0, wait = 0, detail = null, report = null, lock = null, redo = false;
+  let scr = null, live = null, still = null, insp = 0, inspT = 0, pen = 0, plan = null, last = null, lastState = 'idle', sum = count(k, block.id) >= block.n, alive = true, asked = 0, wait = 0, detail = null, report = null, redo = false;
   const el = document.createElement('div'); el.className = `sx-tv s3-run k-${kind}`;
   el.innerHTML = `<div class="tv-top"><button type="button" class="btn ghost sm" data-act="close" title="Esc">← Today</button><span class="tv-block"><b>${esc(block.title)}</b></span><span class="s3-count"></span><span class="tv-steps"></span><span class="s3-cube"></span></div>
     <div class="tm-layout tv-layout"><aside class="tm-side tv-side"></aside><div class="tm-stage tv-stage"><div class="tm-toolbar"></div><div class="scramble"></div><div class="scr-fix"></div><div class="timer-zone tv-zone zone"></div><div class="tm-bottom"><p class="s3-say"></p><div class="tv-img"></div></div></div></div><dialog class="site-dialog tv-detail"></dialog>`;
@@ -112,13 +113,13 @@ export function openRun({ block, k, focus, num, steps, next, onNext, onClose }) 
   }
   function hint() {
     if (timer.running) return cubeOn() && run.mine ? '' : 'any key stops';
-    if (insp) return run.ready ? (kind === 'cross' ? 'plan it all, then turn' : 'your first turn starts the time') : 'hold <kbd>Space</kbd>, let go to start';
+    if (insp) return run.ready ? (kind === 'cross' ? 'plan it all, then turn' : 'your first turn starts the time') : keyHint('hold <kbd>Space</kbd>, let go to start');
     if (cubeOn()) return kind === 'flow' ? 'scramble, then turn slowly and evenly · it stops when the F2L is in' : 'scramble your cube, the rest goes by itself';
-    return `${looking() ? 'press <kbd>Space</kbd> to look, then hold and let go' : 'hold <kbd>Space</kbd>, let go to start'}`;
+    return keyHint(looking() ? 'press <kbd>Space</kbd> to look, then hold and let go' : 'hold <kbd>Space</kbd>, let go to start');
   }
   function zone() {
     const z = $('.zone'); if (sum) { z.innerHTML = summary(); return; }
-    if (blocked()) { z.innerHTML = `<div class="dr-empty"><h2>This one needs your cube</h2><p>It counts the stops in your turning, so it can’t be done with a keyboard.</p><p class="hint" data-auto>${autoText()}</p><div class="btn-row center">${btn('cube', 'Connect a cube', { cls: 'primary' })}${next() ? btn('skip', `Skip to ${esc(next().title)}`) : ''}</div></div>`; return; }
+    if (blocked()) { z.innerHTML = `<div class="dr-empty"><h2>This one needs your cube</h2><p>It counts the stops in your turning, so it can’t be done ${say('with a keyboard', 'by tapping')}.</p><p class="hint" data-auto>${autoText()}</p><div class="btn-row center">${btn('cube', 'Connect a cube', { cls: 'primary' })}${next() ? btn('skip', `Skip to ${esc(next().title)}`) : ''}</div></div>`; return; }
     z.innerHTML = `<div class="at-time timer-display"></div><div class="timer-hint">${hint()}</div>${last && !timer.running && !insp ? `<div class="s3-res">${last.text || ''}${last.redo ? `<div class="btn-row center">${btn('again', 'Same scramble again', { cls: 'sm' })}</div>` : ''}</div>` : ''}`; tick();
   }
   function tools() {
@@ -176,7 +177,7 @@ export function openRun({ block, k, focus, num, steps, next, onNext, onClose }) 
   function press() { if (sum || blocked() || !scr || wait) return; if (timer.running) { timer.down(); return; } if (looking() && !insp) { looked = true; return; } timer.down(); }
   function release() { if (looked) { looked = false; look(); return; } timer.up(); }
   const busy = () => timer.running || timer.armed || !!insp || !!wait;
-  function close() { if (!alive) return; alive = false; clearTimeout(wait); clearInterval(inspT); insp = 0; timer.cancel(); run.destroy(); offs.forEach((f) => f()); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); if (live) live.destroy(); if (still) still.destroy(); if (report) report.destroy(); if (lock) lock.release(); el.remove(); document.body.classList.remove('tv-open', 'timing'); }
+  function close() { if (!alive) return; alive = false; clearTimeout(wait); clearInterval(inspT); insp = 0; timer.cancel(); run.destroy(); offs.forEach((f) => f()); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); if (live) live.destroy(); if (still) still.destroy(); if (report) report.destroy(); awake('sprint', false); back(); el.remove(); document.body.classList.remove('tv-open', 'timing'); }
   function leave(then) { close(); then(); }
   const goOn = () => leave(next() ? onNext : onClose);
   const offs = [onAct(el, {
@@ -194,7 +195,7 @@ export function openRun({ block, k, focus, num, steps, next, onNext, onClose }) 
     if (timer.running && down && !e.repeat) { e.preventDefault(); timer.down(); }
   }
   window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);
-  navigator.wakeLock?.request('screen').then((l) => { if (alive) lock = l; else l.release(); }).catch(() => {});
+  awake('sprint', true); const back = onBack(() => { onKey({ code: 'Escape', type: 'keydown', target: el, preventDefault() {} }); return alive; });
   prefetch('333'); redraw(); if (kind === 'cross') setTimeout(() => import('../smart/cross.js').then((m) => m.solveCrosses(C.solved(), { max: 1 })), 300); load(); // the cross table takes a moment the first time
   return (el.run = { close, get scramble() { return scr && scr.alg; }, get ready() { return run.ready; }, get last() { return last; }, busy }); // on the element too: for the tests
 }

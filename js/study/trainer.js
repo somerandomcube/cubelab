@@ -5,6 +5,8 @@
 // favours cases you have never timed and the ones with the slowest recent mean.
 // Times per case are kept in this browser (cubelab.l3t.times.v1).
 
+import { say, awake, awakeFor } from '../phone.js';
+
 const $ = (id) => document.getElementById(id);
 const TIMES_KEY = 'cubelab.l3t.times.v1';
 const HOLD_MS = 300;
@@ -78,7 +80,7 @@ function renderScramble() {
   $('trScramble').classList.toggle('pending', !c);
   $('trTime').textContent = '0.00';
   $('trTime').className = 'tr-time';
-  $('trHint').textContent = c ? 'hold space, release to start · A shows the alg' : '';
+  $('trHint').textContent = c ? say('hold space, release to start · A shows the alg', 'hold here, let go to start') : '';
   if (mode === 'recap') {
     const total = pool().length;
     $('trProgress').textContent = c ? `${total - queue.length} / ${total} this round` : '';
@@ -143,8 +145,8 @@ function up() {
     state = 'running';
     t0 = performance.now();
     $('trTime').className = 'tr-time running';
-    document.body.classList.add('tr-timing');
-    $('trHint').textContent = 'any key stops';
+    document.body.classList.add('tr-timing'); awake('l3t', true);
+    $('trHint').textContent = say('any key stops', 'tap to stop');
     raf = requestAnimationFrame(tick);
   } else if (state === 'holding') { state = 'idle'; $('trTime').className = 'tr-time'; }
 }
@@ -152,7 +154,7 @@ function up() {
 function stop() {
   cancelAnimationFrame(raf);
   const ms = Math.round(performance.now() - t0);
-  state = 'done';
+  state = 'done'; awake('l3t', false); awakeFor('l3t-next', 180000);
   document.body.classList.remove('tr-timing');
   $('trTime').textContent = fmt(ms);
   $('trTime').className = 'tr-time';

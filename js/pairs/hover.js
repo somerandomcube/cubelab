@@ -1,6 +1,7 @@
 // Hover (or focus) anything with data-pair to see its word; click / Enter to change it there.
 // data-note on a letter inside adds a second line.
 import { getWord, setWord, resetWord, isEdited, isDouble, defaultWord, saveFailed } from './store.js';
+import { say } from '../phone.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const box = (cls, role) => {
@@ -31,7 +32,7 @@ export function initPairHover({ toast = () => {} } = {}) {
   function show(t, note) {
     const key = t.dataset.pair, word = getWord(key), dbl = isDouble(key);
     tip.innerHTML = `<div><b class="k">${esc(key)}</b> ${word ? `<span class="w">${esc(word)}</span>` : `<span class="none">${dbl ? 'never comes up in a solve' : 'no word yet'}</span>`}</div>` +
-      (dbl ? '' : `<small>${note ? `${esc(note)} · ` : ''}click to ${word ? 'change' : 'add'}</small>`);
+      (dbl ? '' : `<small>${note ? `${esc(note)} · ` : ''}${say('click', 'tap')} to ${word ? 'change' : 'add'}</small>`);
     if (shown && shown !== t) shown.removeAttribute('aria-describedby');
     shown = t;
     t.setAttribute('aria-describedby', 'pairTip');

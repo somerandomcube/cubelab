@@ -1,6 +1,8 @@
 // What's new: the list behind the "New" button in the top bar and in Settings. The newest date must be the one in nav.js (NEWS).
 export const LIST = [
   { date: '2026-12-31', items: [
+    { t: 'CubeLab on your phone', d: 'Every page now fits a phone, upright or sideways: tabs at the bottom, buttons made for a thumb, and a tap anywhere stops the timer. The screen stays on while you solve.', href: 'index.html' },
+    { t: 'Turn the virtual cube with a finger', d: 'Swipe a layer and it turns. Drag beside the cube to look around it. In FTO Lab, two fingers zoom and holding a face turns it the other way.', href: 'index.html' },
     { t: 'No more typing the cube’s address', d: 'A browser hides it, on a phone most of all. CubeLab now works it out from the first things your GAN cube says, in half a second, and remembers it.', href: 'index.html' },
     { t: 'Camera Cube loses your cube less often', d: 'Scramble, start the timer and solve: it now keeps following when it can’t read some stickers for a moment. Many more solves come out right, most of all with a camera of 30 pictures a second.', href: 'camera.html' },
     { t: 'Inspection is only inspection', d: 'With inspection on, turning the cube over in your hands is no longer mistaken for moves. The same goes for putting the cube down at the end.', href: 'camera.html' },

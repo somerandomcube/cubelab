@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!-- head: tools/site/heads.py -->
+  <script>if(matchMedia('(pointer: coarse)').matches||/Android|iPhone|iPad/.test(navigator.userAgent))document.documentElement.classList.add('touch')</script>
   <script>(function(){if(document.hidden)return;var L=localStorage,k='cubelab.start.'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),r={p:location.pathname.split('/').pop()||'index.html',t:Date.now(),s:[]},on=1,drawn=0,put=function(){try{L.setItem(k,JSON.stringify(r))}catch(e){}},end=function(){on=0;try{L.removeItem(k)}catch(e){}},step=window.startStep=function(n){if(on){r.s.push([n,Math.round(performance.now())]);put()}};step('head');addEventListener('DOMContentLoaded',function(){step('scripts')});addEventListener('load',function(){step('loaded')});var gone=function(n){if(on&&n){if(drawn||performance.now()<700)end();else{step(n);if(n==='left')on=0}}};addEventListener('visibilitychange',function(){gone(document.hidden&&'out of sight')});addEventListener('pagehide',function(){gone('left')});try{new PerformanceObserver(function(l,o){drawn=1;step('drawn');o.disconnect();var fine=function(){if(!on||document.hidden)return;if(document.body.innerText.trim().length>40)end();else step('drawn, but empty, body '+(document.body.className||'plain')+', on top '+((document.elementFromPoint(innerWidth/2,innerHeight/2)||{}).className||'nothing'))};setTimeout(function(){if(document.readyState==='complete')fine();else addEventListener('load',function(){setTimeout(fine,800)})},1200)}).observe({type:'paint',buffered:true})}catch(e){end()}setTimeout(function(){if(!on||drawn)return;var w=[].filter.call(document.querySelectorAll('link[rel=stylesheet]'),function(l){return!l.sheet});step(w.length?'waiting for '+w.map(function(l){return l.getAttribute('href')}).join(' '):'awake, nothing drawn, '+document.readyState+', '+document.documentElement.scrollHeight+' high, on top '+((document.elementFromPoint(innerWidth/2,innerHeight/2)||{}).className||'nothing'));w.forEach(function(l){l.remove()})},4000)})()</script>
   <title>FTO Solver · CubeLab</title>
   <meta name="description" content="Shortest solutions for any part of a face-turning octahedron." />
@@ -20,8 +21,8 @@
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
   <!-- /head -->
-  <link rel="stylesheet" href="css-c5be1d35/style.css" />
-  <link rel="stylesheet" href="css-c5be1d35/fto.css" />
+  <link rel="stylesheet" href="css-c33dd9db/style.css" />
+  <link rel="stylesheet" href="css-c33dd9db/fto.css" />
   <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
 </head>
 <body>
@@ -30,7 +31,7 @@
   <main class="fto-main">
     <div class="solver-grid">
       <div class="card solver-left">
-        <div class="card-title">FTO editor <span class="hint-inline">— drag to rotate · click a sticker to paint · click it again to erase</span></div>
+        <div class="card-title">FTO editor <span class="hint-inline">— drag to rotate · <span class="for-keys">click</span><span class="for-touch">tap</span> a sticker to paint, again to erase</span></div>
         <div class="fto-editor-scene"><canvas id="editorCanvas"></canvas></div>
         <div id="palette" class="palette"></div>
         <div class="btn-row center">
@@ -100,8 +101,8 @@
     notation matches Twizzle (cubing.js)
   </footer>
 
-  <script type="module" src="js-44e18abc/nav.js"></script>
-  <script type="module" src="js-44e18abc/fto/solver-page.js"></script>
-  <script type="module" src="js-44e18abc/pairs/quick.js"></script>
+  <script type="module" src="js-7d57f495/nav.js"></script>
+  <script type="module" src="js-7d57f495/fto/solver-page.js"></script>
+  <script type="module" src="js-7d57f495/pairs/quick.js"></script>
 </body>
 </html>

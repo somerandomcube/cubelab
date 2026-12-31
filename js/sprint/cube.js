@@ -67,7 +67,7 @@ export function liveCube(box) {
   let view = null, dead = false; const off = [];
   import('../smart/view3d.js').then(({ CubeView }) => {
     if (dead) return;
-    try { view = new CubeView(cv); } catch { cv.remove(); return; }
+    try { view = new CubeView(cv); view.live = true; } catch { cv.remove(); return; }
     view.set(hub.cube.state); if (hub.cube.q) view.orient(hub.cube.q, true);
     off.push(hub.on('move', (e) => view.turn(e.m)), hub.on('gyro', (q) => view.orient(q)), hub.on('state', (s) => view.set(s)));
   });

@@ -7,6 +7,7 @@ import * as C from '../camera/cube/cube.js';
 import * as hub1 from '../smart/hub.js';
 import { openConnect, connectWindow } from '../smart/connect.js';
 import { autoConnect } from '../smart/auto.js';
+import { touch as fingers, say, awake, onBack } from '../phone.js';
 import { Guide, followHtml, fixHtml } from '../smart/guide.js';
 import { oneAway } from '../smart/missed.js';
 import { packSolve } from '../smart/recon.js';
@@ -29,13 +30,13 @@ const send = (m) => { if (net) net.send(JSON.stringify(m)); };
 
 // ---------------------------------------------------------------- setting up
 function setup() {
-  document.body.classList.remove('playing'); const code = cleanCode(new URLSearchParams(location.hash.slice(1)).get('join'));
+  document.body.classList.remove('playing'); awake('match', false); if (unback) unback(); unback = null; const code = cleanCode(new URLSearchParams(location.hash.slice(1)).get('join'));
   $('#view').innerHTML = `<h1>Match</h1><p class="mt-lead">Same scramble, the quicker time gets the point.</p>
     <div class="mt-rules"><label>Event <select class="select sm" id="mtEvent">${opts(EVENTS.filter((e) => !/fm$/.test(e.id)).map((e) => [e.id, e.name]), O.event)}</select></label>
       <label>First to <select class="select sm" id="mtTarget">${opts([[3, '3 points'], [5, '5 points'], [7, '7 points'], [10, '10 points'], [0, 'no end']], O.target)}</select></label>
       <label class="mt-save"><input type="checkbox" class="switch" id="mtSave"${O.save ? ' checked' : ''} /> Save my times in a “Match” session</label></div>
-    <div class="mt-modes"><form class="card" id="fLocal"><h2>On this computer</h2><label>Left player<input class="text-input" maxlength="20" name="a" value="${esc(O.names[0])}" /></label><label>Right player<input class="text-input" maxlength="20" name="b" value="${esc(O.names[1])}" /></label>
-        <p class="hint">Each player holds a key on their own half of the keyboard, their half of a touch screen, or uses their own Bluetooth cube. “My times” are the left player’s.</p><button class="btn primary">Start</button></form>
+    <div class="mt-modes"><form class="card" id="fLocal"><h2>${say('On this computer', 'On this phone')}</h2><label>${say('Left player', 'You (this side)')}<input class="text-input" maxlength="20" name="a" value="${esc(O.names[0])}" /></label><label>${say('Right player', 'The other side')}<input class="text-input" maxlength="20" name="b" value="${esc(O.names[1])}" /></label>
+        <p class="hint">${say('Each player holds a key on their own half of the keyboard, their half of a touch screen, or uses their own Bluetooth cube.', 'Put the phone between you. Each player holds their own half of the screen, or uses their own Bluetooth cube.')} ${say('“My times” are the left player’s.', '“My times” are the first player’s.')}</p><button class="btn primary">Start</button></form>
       <div class="card" id="fOnline"><h2>Online</h2><label>Your name<input class="text-input" maxlength="20" id="mtMe" value="${esc(O.me)}" placeholder="Shown to the other player" /></label>
         <form id="fJoin"><label>Code from your friend<span class="mt-join"><input class="text-input" id="mtCode" maxlength="9" autocomplete="off" spellcheck="false" placeholder="ABC234" value="${code || ''}" /><button class="btn${code ? ' primary' : ''}">Join</button></span></label></form>
         <button type="button" class="btn${code ? '' : ' primary'}" id="mtHost">Create a match</button>
@@ -63,8 +64,11 @@ async function enter(code) {
 function leave() { send({ t: 'bye' }); const n = net; net = null; setTimeout(() => n && n.close(), 60); stopAll(); G = null; P = []; history.replaceState(null, '', location.pathname); setup(); }
 
 // ---------------------------------------------------------------- the match
+let unback = null, warned = 0;
+/** the phone's back button doesn't throw a match away by accident: it takes two */
+function guard() { if (unback) unback(); unback = onBack(() => { if (Date.now() - warned < 3000) { unback = null; leave(); return false; } warned = Date.now(); toast('Go back once more to leave the match'); return true; }); }
 function begin(mode, names, code = null) {
-  G = { mode, code, names, event: O.event, target: O.target, rounds: [], me: mode === 'guest' ? 1 : 0, on: mode === 'local' }; P = [0, 1].map(player); document.body.classList.add('playing');
+  G = { mode, code, names, event: O.event, target: O.target, rounds: [], me: mode === 'guest' ? 1 : 0, on: mode === 'local' }; P = [0, 1].map(player); document.body.classList.add('playing'); awake('match', true); guard();
   const order = G.me ? [1, 0] : [0, 1];
   $('#view').innerHTML = `<div class="mt-bar"><span id="mtWhat"></span><span class="spacer"></span><button type="button" class="btn ghost sm" id="mtSkip">New scramble</button><button type="button" class="btn ghost sm" id="mtLeave">Leave</button></div>
     <div class="mt-wait" id="mtWait" hidden></div><div class="scramble" id="mtScr" aria-live="polite"></div><div class="mt-two ${mode}">${order.map(panel).join('')}</div><div class="mt-end" id="mtEnd" hidden></div><div class="mt-rounds" id="mtRounds"></div>`;
@@ -136,7 +140,7 @@ function player(i) {
     look() {
       const t = p.$('.mt-time'), r = round() && round().res[i], last = r || lastOf(i); p.el.dataset.st = p.st; if (p.st !== 'running') t.textContent = p.st === 'idle' ? (last ? fmtSolve(last) : '0.00') : '0.00';
       t.classList.toggle('old', p.st === 'idle' && !r); p.$('.mt-pen').hidden = !mine(i) || !last || p.st !== 'idle'; for (const b of p.el.querySelectorAll('[data-pen]')) b.classList.toggle('on', !!last && String(last.pen) === b.dataset.pen);
-      p.$('.mt-say').textContent = p.say || (p.st !== 'idle' ? '' : r && over() === null && !round().res[1 - i] ? `waiting for ${G.names[1 - i]}` : !r && round() && mine(i) && over() === null && !p.cubed() ? (matchMedia('(pointer: coarse)').matches ? 'hold here, let go to start' : G.mode === 'local' ? `hold ${i ? 'L' : 'A'}, let go to start` : 'hold space, let go to start') : '');
+      p.$('.mt-say').textContent = p.say || (p.st !== 'idle' ? '' : r && over() === null && !round().res[1 - i] ? `waiting for ${G.names[1 - i]}` : !r && round() && mine(i) && over() === null && !p.cubed() ? (fingers ? 'hold here, let go to start' : G.mode === 'local' ? `hold ${i ? 'L' : 'A'}, let go to start` : 'hold space, let go to start') : '');
     },
   };
   return p;
@@ -164,18 +168,18 @@ function sit(p, hub) {
   });
   on('gyro', (q) => { if (p.view) p.view.orient(q); const now = performance.now(); if (net && now - sent > 80) { sent = now; send({ t: 'g', q: q.map((x) => Math.round(x * 1000) / 1000) }); } });
   on('state', (s) => { if (p.view) p.view.set(s); send({ t: 'cube', on: true, state: Array.from(s) }); if (p.cubed() && p.st === 'running') { if (C.isSolved(s)) p.stop(performance.now()); } else if (p.cubed() && round() && !round().res[p.i]) p.deal(round().scr); });
-  on('status', (c) => { if (c.status === 'connecting') return; if (c.status === 'on') p.aside = p.st !== 'idle' && !p.byCube; if (c.status === 'off' && p.st === 'running' && p.byCube) p.tell('cube disconnected: press any key to stop'); else if (c.status === 'on' && p.st === 'running') p.tell(''); show(p, hub.connected()); cubeNews(); if (round() && !round().res[p.i] && p.st !== 'running') { p.set = false; p.deal(round().scr); p.look(); } paint(); });
+  on('status', (c) => { if (c.status === 'connecting') return; if (c.status === 'on') p.aside = p.st !== 'idle' && !p.byCube; if (c.status === 'off' && p.st === 'running' && p.byCube) p.tell(say('cube disconnected: press any key to stop', 'cube disconnected: tap to stop')); else if (c.status === 'on' && p.st === 'running') p.tell(''); show(p, hub.connected()); cubeNews(); if (round() && !round().res[p.i] && p.st !== 'running') { p.set = false; p.deal(round().scr); p.look(); } paint(); });
   if (hub.connected()) show(p, true);
 }
 async function show(p, on) {
   const c = p.$('.mt-cube'); on &&= CUBE.has(G.event); c.hidden = !on; if (!on) return;
-  if (!p.view) { const { CubeView } = await import('../smart/view3d.js'); if (p.view || P[p.i] !== p) return; try { p.view = new CubeView(c); } catch { c.hidden = true; return; } }
+  if (!p.view) { const { CubeView } = await import('../smart/view3d.js'); if (p.view || P[p.i] !== p) return; try { p.view = new CubeView(c); p.view.live = p.hub === hub1; } catch { c.hidden = true; return; } }
   if (p.hub) { p.view.set(p.hub.cube.state); if (p.hub.cube.q) p.view.orient(p.hub.cube.q, true); }
 }
 const cubeNews = () => { if (online() && G.on) send(hub1.connected() ? { t: 'cube', on: true, state: Array.from(hub1.cube.state) } : { t: 'cube', on: false }); };
 // the right player's own cube: a second copy of the cube module, so both can be connected at once
 let open2 = null;
-async function rightCube() { if (!hub2) { hub2 = await import('../smart/hub.js?right'); open2 = connectWindow(hub2, { virtual: false, title: 'Right player’s cube' }); } if (G && G.mode === 'local' && !P[1].hub) { sit(P[1], hub2); paint(); if (round() && !round().res[1] && P[1].cubed()) P[1].deal(round().scr); } }
+async function rightCube() { if (!hub2) { hub2 = await import('../smart/hub.js?right'); open2 = connectWindow(hub2, { virtual: false, title: say('Right player’s cube', 'The other player’s cube') }); } if (G && G.mode === 'local' && !P[1].hub) { sit(P[1], hub2); paint(); if (round() && !round().res[1] && P[1].cubed()) P[1].deal(round().scr); } }
 
 // ---------------------------------------------------------------- the other player's browser
 const sync = () => { if (G.mode === 'host') send({ t: 'sync', event: G.event, target: G.target, rounds: G.rounds.slice(-200), name: G.names[0] }); };

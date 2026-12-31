@@ -1,6 +1,7 @@
 // The Story card on both BLD helpers.
 import { makeStory, pairKeys, startScenes, storyText } from './story.js';
 import { getWord, onChange } from './store.js';
+import { say } from '../phone.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -12,7 +13,7 @@ export function storyCard(el, { toast = () => {} } = {}) {
     '<button class="btn ghost small" data-act="copy">Copy story</button>' +
     '<button class="btn ghost small" data-act="ai" title="A ready-made request to paste into ChatGPT, Claude …">Copy AI prompt</button>' +
     '</div></div><div class="story"></div>' +
-    '<p class="hint">Bold words are your letter pairs in memo order. Hover to see the letters, click to change the word.</p>';
+    `<p class="hint">Bold words are your letter pairs in memo order. ${say('Hover to see the letters, click to change the word.', 'Tap one to see its letters or change the word.')}</p>`;
   const body = el.querySelector('.story');
   const draw = () => {
     const scenes = startScenes(parts.length, seed);

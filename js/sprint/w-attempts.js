@@ -6,7 +6,8 @@
 import { SplitTimer, fmtRun, nextScramble, prefetch } from './clock.js';
 import { attempts, attemptsOn, logAttempt, removeAttempt, updateAttempt, memoFor, isOk, effMs, memoMs, real } from './data.js';
 import { CAUSES, causeLabel, COMP, MEMO_METHODS, fmtDay } from './plan.js';
-import { esc, btn, onAct, secs, bindZone, toast, copyText } from './ui.js';
+import { esc, btn, onAct, secs, bindZone, toast, copyText, keyHint } from './ui.js';
+import { awake, onBack } from '../phone.js';
 import { createPlayer } from '../vendor.js';
 import { CubeRun, cubeBtn, cubeOn, liveCube, on as onCube } from './cube.js';
 import { reportHtml, checkSolve } from '../smart/bldcheck.js';
@@ -225,7 +226,7 @@ export function mountAttempts(el, block, ctx) {
       zone = `<div class="timer-zone tv-zone zone">
         <div class="at-time timer-display ${timer.state}">${fmtRun(timer.elapsed())}</div>
         <div class="at-split timer-hint splits">${splitText(timer.splits, timer.elapsed())}</div>
-        <div class="timer-hint">${st === 'loading' ? '' : hint}</div>
+        <div class="timer-hint">${st === 'loading' ? '' : keyHint(hint)}</div>
       </div>`;
     }
     return `${tools}${scramble}${zone}
@@ -242,9 +243,10 @@ export function mountAttempts(el, block, ctx) {
 
   // ---------------------------------------------------------------- full-screen view
 
+  let unback = null;
   function openView() {
     closed.delete(key);
-    if (tv) return;
+    if (tv) return; awake('sprint', true); unback = onBack(() => { closeView(); return !!tv; });
     tv = document.createElement('div');
     tv.className = 'sx-tv';
     tv.innerHTML = `
@@ -271,7 +273,7 @@ export function mountAttempts(el, block, ctx) {
     draw();
   }
   function removeView() {
-    if (!tv) return;
+    if (!tv) return; awake('sprint', false); if (unback) unback();
     tv._off();
     if (live) { live.destroy(); live = null; }
     tv.remove();

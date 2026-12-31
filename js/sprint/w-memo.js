@@ -5,7 +5,7 @@ import { SplitTimer, fmtRun, nextScramble, prefetch } from './clock.js';
 import { memoFor, checkPart, bldSettings, cleanLetters } from './memo3.js';
 import { addMemoDrill, memoOn, S } from './data.js';
 import { weekOf } from './plan.js';
-import { esc, btn, onAct, pairs, secs, bindZone } from './ui.js';
+import { esc, btn, onAct, pairs, secs, bindZone, keyHint } from './ui.js';
 
 export function mountMemo(el, block, ctx) {
   const k = ctx.k;
@@ -80,7 +80,7 @@ export function mountMemo(el, block, ctx) {
         <div class="w-scr mono${running ? ' faded' : ''}">${esc(scr.alg)}</div>
         <p class="dim small">Scramble with white on top and green in front, then pick it up ${esc(s.holdTop)} top, ${esc(s.holdFront)} front${memo.holdRotation ? ` (${esc(memo.holdRotation)})` : ''}.</p>
         <div class="md-time big-time ${timer.state}">${fmtRun(timer.elapsed())}</div>
-        <p class="w-hint">${timer.running ? 'Memorising… press <kbd>Space</kbd> when you have it all' : 'Hold <kbd>Space</kbd> (or press here) and let go to start the memo clock'}</p>
+        <p class="w-hint">${keyHint(timer.running ? 'Memorising… press <kbd>Space</kbd> when you have it all' : 'Hold <kbd>Space</kbd> (or press here) and let go to start the memo clock')}</p>
       </div>`;
     } else if (st === 'recall') {
       body = `<div class="w-stage">

@@ -282,13 +282,21 @@ export class FTOViewer {
   _initInput() {
     const el = this.canvas;
     let down = null, moved = false, last = null;
+    const on = new Map(); let apart = 0; // fingers on the picture; how far apart two of them were
+    const gap = () => { const [a, b] = [...on.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    const off = (e) => { on.delete(e.pointerId); apart = 0; };
+    el.addEventListener('pointercancel', (e) => { off(e); down = null; });
     el.addEventListener('pointerdown', (e) => {
-      down = { x: e.clientX, y: e.clientY, button: e.button, shift: e.shiftKey };
+      on.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (on.size === 2) { apart = gap(); moved = true; return; }
+      down = { x: e.clientX, y: e.clientY, button: e.button, shift: e.shiftKey, at: e.timeStamp, finger: e.pointerType === 'touch' };
       last = { x: e.clientX, y: e.clientY };
       moved = false;
       try { el.setPointerCapture(e.pointerId); } catch { /* synthetic pointers */ }
     });
     el.addEventListener('pointermove', (e) => {
+      if (on.has(e.pointerId)) on.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (on.size === 2) { const g = gap(); if (apart > 0 && g > 0) this.dist = Math.max(3.1, Math.min(8, this.dist * apart / g)); apart = g; return; }
       if (!down) return;
       if (Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > 6) moved = true;
       if (moved) {
@@ -305,12 +313,13 @@ export class FTOViewer {
     });
     el.addEventListener('dblclick', () => { this.orbit = mat4RotAxis([1, 0, 0], 0.10); this.dist = 4.4; });
     el.addEventListener('pointerup', (e) => {
+      const more = on.size > 1; off(e); if (more) { last = { ...[...on.values()][0] }; return; } // the finger that stays turns on from where it is
       if (down && !moved && this.onStickerClick) {
         const i = this.pickFacelet(e);
         if (i >= 0) this.onStickerClick(i, e);
       } else if (down && !moved && this.onFaceClick) {
         const face = this._pickFace(e);
-        if (face >= 0) this.onFaceClick(face, down.button === 2 || down.shift);
+        if (face >= 0) this.onFaceClick(face, down.button === 2 || down.shift || (down.finger && e.timeStamp - down.at > 400));
       }
       down = null;
     });

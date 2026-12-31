@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!-- head: tools/site/heads.py -->
+  <script>if(matchMedia('(pointer: coarse)').matches||/Android|iPhone|iPad/.test(navigator.userAgent))document.documentElement.classList.add('touch')</script>
   <title>Record solves · CubeLab</title>
   <meta name="description" content="Film solves with a smart cube, so Camera Cube can learn from them." />
   <meta property="og:title" content="Record solves · CubeLab" />
@@ -19,44 +20,45 @@
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
   <!-- /head -->
-  <link rel="stylesheet" href="css-c5be1d35/style.css" />
-  <link rel="stylesheet" href="css-c5be1d35/smart.css" />
-  <link rel="stylesheet" href="css-c5be1d35/record.css" />
+  <link rel="stylesheet" href="css-c33dd9db/style.css" />
+  <link rel="stylesheet" href="css-c33dd9db/smart.css" />
+  <link rel="stylesheet" href="css-c33dd9db/record.css" />
   <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('cubelab.site.v1')||'{}').theme||'dark'}catch(e){}</script>
   <!-- preload: tools/preload.py -->
-  <link rel="modulepreload" href="js-44e18abc/nav.js" />
-  <link rel="modulepreload" href="js-44e18abc/record/app.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/cube/cube.js" />
-  <link rel="modulepreload" href="js-44e18abc/smart/hub.js" />
-  <link rel="modulepreload" href="js-44e18abc/smart/auto.js" />
-  <link rel="modulepreload" href="js-44e18abc/smart/connect.js" />
-  <link rel="modulepreload" href="js-44e18abc/smart/guide.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/app/capture.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/app/recorder.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/smart/session.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/app/model.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/app/phonecam.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/app/cores.js" />
-  <link rel="modulepreload" href="js-44e18abc/scramble.js" />
-  <link rel="modulepreload" href="js-44e18abc/state.js" />
-  <link rel="modulepreload" href="js-44e18abc/record/folder.js" />
-  <link rel="modulepreload" href="js-44e18abc/record/look.js" />
-  <link rel="modulepreload" href="js-44e18abc/record/spots.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/smart/ble.js" />
-  <link rel="modulepreload" href="js-44e18abc/smart/quat.js" />
-  <link rel="modulepreload" href="js-44e18abc/smart/solve.js" />
-  <link rel="modulepreload" href="js-44e18abc/smart/human.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/app/adb.js" />
-  <link rel="modulepreload" href="js-44e18abc/vendor.js" />
-  <link rel="modulepreload" href="js-44e18abc/scramble222.js" />
-  <link rel="modulepreload" href="js-44e18abc/gyro-store.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/app/calib.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/track/orient.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/track/colour.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/smart/gan4.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/smart/helper.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/app/acquire.js" />
-  <link rel="modulepreload" href="js-44e18abc/camera/track/frontA.js" />
+  <link rel="modulepreload" href="js-7d57f495/nav.js" />
+  <link rel="modulepreload" href="js-7d57f495/record/app.js" />
+  <link rel="modulepreload" href="js-7d57f495/phone.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/cube/cube.js" />
+  <link rel="modulepreload" href="js-7d57f495/smart/hub.js" />
+  <link rel="modulepreload" href="js-7d57f495/smart/auto.js" />
+  <link rel="modulepreload" href="js-7d57f495/smart/connect.js" />
+  <link rel="modulepreload" href="js-7d57f495/smart/guide.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/app/capture.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/app/recorder.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/smart/session.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/app/model.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/app/phonecam.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/app/cores.js" />
+  <link rel="modulepreload" href="js-7d57f495/scramble.js" />
+  <link rel="modulepreload" href="js-7d57f495/state.js" />
+  <link rel="modulepreload" href="js-7d57f495/record/folder.js" />
+  <link rel="modulepreload" href="js-7d57f495/record/look.js" />
+  <link rel="modulepreload" href="js-7d57f495/record/spots.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/smart/ble.js" />
+  <link rel="modulepreload" href="js-7d57f495/smart/quat.js" />
+  <link rel="modulepreload" href="js-7d57f495/smart/solve.js" />
+  <link rel="modulepreload" href="js-7d57f495/smart/human.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/app/adb.js" />
+  <link rel="modulepreload" href="js-7d57f495/vendor.js" />
+  <link rel="modulepreload" href="js-7d57f495/scramble222.js" />
+  <link rel="modulepreload" href="js-7d57f495/gyro-store.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/app/calib.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/track/orient.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/track/colour.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/smart/gan4.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/smart/helper.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/app/acquire.js" />
+  <link rel="modulepreload" href="js-7d57f495/camera/track/frontA.js" />
   <!-- /preload -->
 </head>
 <body>
@@ -64,7 +66,7 @@
   <main class="r-main">
     <header class="r-head">
       <h1>Record solves</h1>
-      <p>The camera films you while your Bluetooth cube writes down every turn. Camera Cube learns from these videos. They stay on this computer.</p>
+      <p>The camera films you while your Bluetooth cube writes down every turn. Camera Cube learns from these videos. They stay on this device.</p>
     </header>
 
     <section class="card r-run" id="run" data-phase="idle">
@@ -123,7 +125,7 @@
     </section>
   </main>
   <div id="toast" class="toast" role="status"></div>
-  <script type="module" src="js-44e18abc/nav.js"></script>
-  <script type="module" src="js-44e18abc/record/app.js"></script>
+  <script type="module" src="js-7d57f495/nav.js"></script>
+  <script type="module" src="js-7d57f495/record/app.js"></script>
 </body>
 </html>

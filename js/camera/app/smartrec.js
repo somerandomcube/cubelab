@@ -13,6 +13,7 @@ import { SmartCube, NeedMac, pickCube, smartSupported, bluetoothState, bluetooth
 import { SmartSession } from '../smart/session.js';
 import { newScramble } from '../../scramble.js';
 import { fmtClock, avgMs } from '../../state.js';
+import { awake as keepOn } from '../../phone.js';
 
 const $ = (s) => document.querySelector(s);
 const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
@@ -106,7 +107,7 @@ export function initSmart(st) {
     const alg = await newScramble('333').then((x) => x.alg, () => null);
     if (sm.session === s && !s.scramble) { s.aim(alg); show(); }
   }
-  async function awake(on) { try { if (on) sm.lock = await navigator.wakeLock.request('screen'); else if (sm.lock) { await sm.lock.release(); sm.lock = null; } } catch { /* then the screen may switch off */ } }
+  const awake = (on) => keepOn('drill', on);
 
   const newRecorder = () => new ClipRecorder({ width: st.cap.aw, height: st.cap.ah, ...st.cap.clipRate(5_000_000) }).start();
 

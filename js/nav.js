@@ -4,6 +4,8 @@
 // Archived tools stay on disk and keep working when opened directly; they just don't show in
 // the nav unless switched on under Settings → Archived tools.
 
+import { touch, PHONE, app } from './phone.js';
+
 const KEY = 'cubelab.site.v1';
 
 export const ARCHIVED = [
@@ -27,10 +29,20 @@ const MAIN = [
   { id: 'sprint3', label: '3×3 Sprint', href: 'sprint3.html' },
   { id: 'stats',   label: 'Stats',    href: 'stats.html' },
   { id: 'algs',    label: 'Algs',     href: 'algs.html' },
-  { id: 'zbll',    label: 'ZBLL',     href: 'zbll.html' },
-  { id: 'fto',     label: 'FTO Algs', href: 'lbt.html' },
-  { id: 'bld',     label: 'BLD',      href: 'bld.html' },
+  { id: 'zbll',    label: 'ZBLL',     href: 'zbll.html',  note: 'All 472 cases, in small lessons with reviews' },
+  { id: 'fto',     label: 'FTO Algs', href: 'lbt.html',   note: 'L3T cases with a trainer' },
+  { id: 'bld',     label: 'BLD',      href: 'bld.html',   note: 'Memo and solution for any 3×3 or 4×4 scramble' },
+  { id: 'pairs',   label: 'Letter pairs', href: 'pairs.html', note: 'Your words, and a trainer for them', phone: true },
 ];
+// on a phone the menu is a row of tabs at the bottom; everything else is behind “More”
+const ICON = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const TABS = [
+  ['timer', 'Timer', ICON('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.8h5"/>')],
+  ['sprint3', 'Sprint', ICON('<path d="M13 2.8 5 13.6h6l-1 7.6 8-10.8h-6z"/>')],
+  ['algs', 'Algs', ICON('<path d="M3.8 9.3h16.4M3.8 14.7h16.4M9.3 3.8v16.4M14.7 3.8v16.4"/><rect x="3.8" y="3.8" width="16.4" height="16.4" rx="3"/>')],
+  ['stats', 'Stats', ICON('<path d="M5 20v-7M12 20V4M19 20v-11"/>')],
+];
+const MORE = ICON('<path d="M4 7h16M4 12h16M4 17h16"/>');
 
 const DEFAULTS = { theme: 'dark', archived: {} };
 
@@ -91,11 +103,11 @@ export function edgeFade(n) {
 
 // "New" in the bar until it is opened once, for people who have been here before (js/news.js has the list); a first visit starts without.
 // The date of the newest news; a second lot on the same day gets a letter after it
-const NEWS = '2026-12-31b', NEWS_KEY = 'cubelab.news.v1';
+const NEWS = '2026-12-31c', NEWS_KEY = 'cubelab.news.v1';
 const newsSeen = () => { try { return localStorage.getItem(NEWS_KEY) >= NEWS; } catch { return true; } };
 const seeNews = () => { try { localStorage.setItem(NEWS_KEY, NEWS); } catch { /* storage off */ } };
 try { if (!Object.keys(localStorage).some((k) => k.startsWith('cubelab.'))) seeNews(); } catch { /* storage off */ }
-function openNews() { seeNews(); document.getElementById('navNews')?.remove(); document.dispatchEvent(new Event('news-seen')); import('./news.js').then((m) => m.openNews()).catch(() => { /* offline before it was ever loaded */ }); }
+function openNews() { seeNews(); document.getElementById('navNews')?.remove(); document.querySelector('.tabbar button .nav-badge')?.remove(); document.dispatchEvent(new Event('news-seen')); import('./news.js').then((m) => m.openNews()).catch(() => { /* offline before it was ever loaded */ }); }
 
 function render() {
   const bar = document.querySelector('header.topbar');
@@ -111,8 +123,9 @@ function render() {
   const others = [...bar.querySelectorAll(':scope > .qp')]; // the Pair button is another module's (js/pairs/quick.js)
   bar.innerHTML = `
     <a class="brand" href="index.html" aria-label="CubeLab home">${LOGO}<span>CubeLab</span></a>
+    <b class="bar-title">${esc(titleOf(page))}</b>
     <nav class="nav" aria-label="Main">
-      ${MAIN.map(link).join('')}
+      ${MAIN.filter((a) => !a.phone).map(link).join('')}
       ${extra.length ? `<span class="nav-sep" aria-hidden="true"></span>${extra.map((a) => link(a)).join('')}` : ''}
     </nav>
     <div class="nav-tools">
@@ -120,7 +133,7 @@ function render() {
       <button class="icon-btn" id="navSettings" title="Settings" aria-label="Settings">${GEAR}</button>
     </div>`;
   bar.append(...others); bar.querySelector('#navSettings').addEventListener('click', openSettings); bar.querySelector('#navNews')?.addEventListener('click', openNews);
-  edgeFade(bar.querySelector('.nav')); showActive();
+  edgeFade(bar.querySelector('.nav')); showActive(); tabs(page, extra);
   // archived sub-pages linked from page-level menus (BLD: Speffz)
   for (const a of document.querySelectorAll('.size-switch a[href="speffz.html"]')) a.hidden = !s.archived.speffz;
   // an archived page opened directly says so
@@ -132,6 +145,40 @@ function render() {
     note.querySelector('button').addEventListener('click', openSettings);
     bar.after(note);
   } else if (own && s.archived[own.id]) document.querySelector('.archived-note')?.remove();
+}
+
+// ------------------------------------------------------------------ on a phone: tabs, and the sheet behind “More”
+
+const titleOf = (page) => [...MAIN, ...ARCHIVED].find((x) => x.id === page)?.label || 'CubeLab';
+const badgeOf = (id) => (SPRINTS[id] ? sprintBadge(id) : '');
+function tabs(page) {
+  let bar = document.querySelector('.tabbar');
+  if (!bar) { bar = document.createElement('nav'); bar.className = 'tabbar'; bar.setAttribute('aria-label', 'Main'); document.body.append(bar); }
+  const here = TABS.some(([id]) => id === page) ? page : 'more';
+  bar.innerHTML = TABS.map(([id, label, icon]) => `<a href="${MAIN.find((x) => x.id === id).href}"${id === here ? ' class="on" aria-current="page"' : ''}>${icon}<span>${label}</span>${badgeOf(id)}</a>`).join('')
+    + `<button type="button" class="${here === 'more' ? 'on' : ''}" aria-haspopup="dialog">${MORE}<span>More</span>${newsSeen() ? '' : '<span class="nav-badge todo">•</span>'}</button>`;
+  bar.querySelector('button').addEventListener('click', openMore);
+}
+let sheet = null;
+const page = () => document.querySelector('header.topbar')?.dataset.page;
+/** everything that isn't a tab */
+export function openMore() {
+  if (!sheet) {
+    sheet = document.createElement('dialog'); sheet.className = 'site-dialog sheet'; sheet.setAttribute('aria-label', 'More'); document.body.append(sheet);
+    sheet.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act || e.target === sheet || e.target.closest('a')) sheet.close();
+      if (act === 'settings') openSettings(); else if (act === 'news') openNews(); else if (act === 'devices') { if (page() === 'timer') document.dispatchEvent(new Event('open-devices')); else location.href = 'index.html#devices'; }
+    });
+  }
+  const s = siteSettings(), sub = /\/(pairs|pair-trainer)\.html$/.test(location.pathname) ? 'pairs' : page();
+  const row = (a) => `<a class="sh-row${a.id === sub ? ' on' : ''}" href="${a.href}"><b>${esc(a.label)}${badgeOf(a.id)}</b><small>${esc(a.note || '')}</small></a>`;
+  const extra = ARCHIVED.filter((a) => s.archived[a.id]);
+  sheet.innerHTML = `<div class="sh-body"><div class="sh-rows">${MAIN.filter((a) => a.note).map(row).join('')}${extra.map(row).join('')}</div>
+    <div class="sh-rows sh-low"><button type="button" class="sh-row" data-act="devices"><b>Your other devices</b><small>The same times and alg progress on your phone and PC</small></button>
+      <button type="button" class="sh-row" data-act="settings"><b>Settings</b><small>Dark or light, and more tools for this menu</small></button>
+      <button type="button" class="sh-row" data-act="news"><b>What’s new${newsSeen() ? '' : '<span class="nav-badge todo">•</span>'}</b></button></div></div>`;
+  sheet.showModal(); sheet.scrollTop = 0;
 }
 
 // ------------------------------------------------------------------ settings dialog
@@ -185,10 +232,7 @@ export { openSettings };
 
 window.addEventListener('storage', (e) => { if (e.key === KEY) { applyTheme(); render(); } if (Object.values(SPRINTS).some(([k]) => k === e.key)) render(); });
 for (const id of Object.keys(SPRINTS)) document.addEventListener(`${id}-changed`, () => {
-  const a = document.querySelector(`.nav-link[href="${id}.html"]`);
-  if (!a) return;
-  a.querySelector('.nav-badge')?.remove();
-  a.insertAdjacentHTML('beforeend', sprintBadge(id));
+  for (const a of document.querySelectorAll(`.nav-link[href="${id}.html"], .tabbar a[href="${id}.html"]`)) { a.querySelector('.nav-badge')?.remove(); a.insertAdjacentHTML('beforeend', sprintBadge(id)); }
 });
 
 render();

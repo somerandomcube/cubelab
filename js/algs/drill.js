@@ -7,6 +7,7 @@
 import * as C from '../camera/cube/cube.js';
 import * as hub from '../smart/hub.js';
 import { openConnect } from '../smart/connect.js';
+import { touch as TOUCH, say as says, hint, awake, onBack } from '../phone.js';
 import { autoConnect, autoText, onAuto } from '../smart/auto.js';
 import { knownCubes } from '../camera/smart/ble.js';
 import { ORI, REL } from '../smart/quat.js';
@@ -19,8 +20,8 @@ import { picture, isoSvg, fronts } from './draw.js';
 import { toPhysical, turnIn, turnsIn, pickHold, whereOff } from './hold.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const sec = (ms) => (ms === null || ms === undefined ? '–' : (ms / 1000).toFixed(2)), TOUCH = matchMedia('(hover: none)').matches, rnd = (n) => Math.floor(Math.random() * n);
-export const MODES = [['cube', 'Smart cube'], ['space', 'Scramble + spacebar'], ['quiz', 'Recognise']];
+const sec = (ms) => (ms === null || ms === undefined ? '–' : (ms / 1000).toFixed(2)), rnd = (n) => Math.floor(Math.random() * n);
+export const MODES = [['cube', 'Smart cube'], ['space', says('Scramble + spacebar', 'Scramble + tap')], ['quiz', 'Recognise']];
 export const ORDERS = [['smart', 'Smart order'], ['odds', 'Like real solves'], ['random', 'Random'], ['once', 'Each once']];
 
 let cubeMode = () => false; // is a drill open that wants the cube?
@@ -76,7 +77,7 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
     stage.innerHTML = '<canvas class="dr-view" aria-label="The case, held like your cube"></canvas><div class="dr-tokens"></div><div class="dr-time"></div><div class="dr-say"></div><div class="dr-foot"><button type="button" class="btn ghost sm" data-show>Show the alg</button><button type="button" class="btn ghost sm" data-skip>Skip</button></div>';
     import('../smart/view3d.js').then(({ CubeView }) => {
       const cv = stage.querySelector('.dr-view'); if (!cv || !alive) return;
-      if (view) view.destroy(); try { view = new CubeView(cv); } catch { view = null; say('This browser can’t draw the 3D cube.'); }
+      if (view) view.destroy(); try { view = new CubeView(cv); view.live = true; } catch { view = null; say('This browser can’t draw the 3D cube.'); }
       nextCube();
     });
   }
@@ -197,8 +198,8 @@ export function openDrill({ set, cases, goal = 0, back = set.name, onClose = () 
   const touch = (e) => { if (mode !== 'space' || e.pointerType === 'mouse' || e.target.closest('button, select, .dr-side, .dr-top')) return; e.preventDefault(); if (e.type === 'pointerdown') press(); else release(); };
   window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey); el.addEventListener('pointerdown', touch); el.addEventListener('pointerup', touch);
   const offs = [hub.on('move', onMove), hub.on('gyro', (q) => { if (view && mode === 'cube') view.orient(q); }), hub.on('battery', paintCube), hub.on('status', () => { paintCube(); if (mode === 'cube') start(); }), onAuto(() => { const p = stage.querySelector('[data-auto]'); if (p) p.textContent = autoText(); })];
-  let lock = null; navigator.wakeLock?.request('screen').then((l) => { if (alive) lock = l; else l.release(); }).catch(() => {});
-  function close() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(tNext); clearTimeout(tWrong); offs.forEach((f) => f()); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); if (view) view.destroy(); if (lock) lock.release(); el.remove(); document.body.classList.remove('al-drilling', 'timing'); save(true); onClose(session, met()); }
+  awake('drill', true); const unback = onBack(() => { if (mode === 'space' && run === 'run') { onKey({ code: 'Escape', type: 'keydown', target: el }); return true; } close(); });
+  function close() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(tNext); clearTimeout(tWrong); offs.forEach((f) => f()); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); if (view) view.destroy(); awake('drill', false); unback(); el.remove(); document.body.classList.remove('al-drilling', 'timing'); save(true); onClose(session, met()); }
   start(); cubeMode = () => alive && mode === 'cube'; autoConnect({ when: wantsCube });
   return (el.drill = { close, get state() { return st; }, get mode() { return mode; } }); // on the element too: for the tests
 }

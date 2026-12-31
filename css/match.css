@@ -23,3 +23,8 @@
   .playing .mt-two.local .mt-p[data-p="1"] { order: -1; transform: rotate(180deg); } .playing .mt-two.local .mt-own { display: block; text-align: center; font-size: 13px; } .playing .mt-two.local .mt-p { min-height: 40vh; }
   .playing:has(.mt-two.local) #mtScr { display: none; }
 }
+/* a match on a phone has the whole screen; Leave is at the top */
+@media (max-width: 760px) and (min-height: 481px), (max-width: 540px) {
+  body.playing { --tabs: 0px; } .playing :is(.topbar, .tabbar, .foot) { display: none; }
+  .playing .mt-main { padding: 6px 10px 10px; } .playing .mt-two.local .mt-p { min-height: calc((100dvh - 66px) / 2); }
+}

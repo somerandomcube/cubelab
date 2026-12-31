@@ -13,6 +13,7 @@ import {
   COLOR_HEX, COLOR_LIST, OPPOSITE, faceColors,
 } from '../bld/pieces.js';
 import { FACES, applyMoves, identity } from '../bld/cube.js';
+import { say as says } from '../phone.js';
 import { cubeSVG, netSVG, netCell, HOME_VIEW, CORNER_VIEWS, dirOf, facing } from './views.js';
 
 const $ = (id) => document.getElementById(id);
@@ -261,7 +262,7 @@ function answer(ok, info = {}) {
     timer = setTimeout(next, 420);
   } else {
     phase = 'shown';
-    const goOn = ' Press any key to go on.';
+    const goOn = says(' Press any key to go on.', ' Tap to go on.');
     if (settings.mode === 'letter') {
       keyMarks = { good: it.letter, bad: info.picked ?? null };
       status = {
@@ -472,7 +473,7 @@ function render() {
     : esc(status.main || '');
   $('ask').className = 'ask ' + (phase === 'ask' ? '' : status.kind);
   $('sub').textContent = phase === 'ask'
-    ? (find ? `Tap the ${TNAME[it.t]} sticker. Drag to turn the cube.` : `${cap(TNAME[it.t])} · type the letter, or ? if you don't know`)
+    ? (find ? `Tap the ${TNAME[it.t]} sticker. Drag to turn the cube.` : `${cap(TNAME[it.t])} · ${says('type', 'tap')} the letter, or ? if you don't know`)
     : status.sub;
   $('keypad').classList.toggle('hidden', find);
   for (const b of $('keypad').querySelectorAll('button')) {
@@ -564,7 +565,7 @@ function renderProgress() {
     const off = !types.has(t) || !inPool(t, k);
     const tip = `${ch} · ${stickerName(i)} · ` + (st && st.n
       ? `${Math.round(100 * (1 - st.e))}% right lately${st.t ? ' · ' + secs(st.t) : ''} · asked ${st.n}×`
-      : 'not asked yet') + '. Click to drill it next.';
+      : 'not asked yet') + `. ${says('Click', 'Tap')} to drill it next.`;
     html += `<button type="button" class="pcell${off ? ' off' : ''}${sc ? '' : ' new'}" data-t="${t}" data-k="${k}" style="${style}${sc ? ';background:' + scoreColour(v) : ''}" title="${esc(tip)}" aria-label="${esc(tip)}">${esc(ch)}</button>`;
   }
   $('progress').innerHTML = html;

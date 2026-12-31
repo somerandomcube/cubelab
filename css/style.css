@@ -266,7 +266,7 @@ input[type='number'] { font-family: var(--mono); width: 84px; }
   color: var(--text);
   padding: 0;
   width: min(520px, calc(100vw - 32px));
-  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
   box-shadow: var(--shadow);
 }
 .site-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
@@ -622,6 +622,7 @@ body.timing .timer-zone { cursor: pointer; }
 .sd-splits:empty { display: none; }
 body.timing .timer-hint.splits { opacity: 1; }
 
+.bar-title, .tabbar { display: none; }
 .nav-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 99px; background: var(--accent-soft); color: var(--accent2); font: 600 10.5px/16px var(--mono); vertical-align: 1px; }
 .nav-badge.ok { background: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); }
 .nav-badge.todo { background: none; color: var(--amber); padding: 0 2px; font-size: 14px; line-height: 10px; }
@@ -664,3 +665,52 @@ body.timing .timer-hint.splits { opacity: 1; }
 
 /* a page that stayed blank, said on the next one (js/start.js) */
 .start-note { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; width: max-content; max-width: min(760px, 100vw - 32px); padding: 12px 16px; background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius-sm); box-shadow: var(--shadow); } .start-note p { margin: 0; } body.timing .start-note { display: none; }
+
+/* ---------- phones ----------
+   Upright (the same line as PHONE in js/phone.js): tabs at the bottom instead of the menu on top. Sideways the
+   menu on top fits. What only has to do with fingers, on any size of screen, goes by html.touch (set in the head). */
+:root { --tabs: 0px; }
+@media (max-width: 760px) and (min-height: 481px), (max-width: 540px) {
+  :root { --tabs: calc(55px + env(safe-area-inset-bottom, 0px)); }
+  body { padding-bottom: var(--tabs); }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; height: var(--tabs); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--bg-2); border-top: 1px solid var(--line); user-select: none; -webkit-user-select: none; }
+  .tabbar > * { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); font: 500 11px/1 var(--font); text-decoration: none; cursor: pointer; }
+  .tabbar .on { color: var(--accent2); } .tabbar svg { width: 23px; height: 23px; }
+  .tabbar .nav-badge { position: absolute; left: 50%; top: 4px; margin: 0 0 0 7px; font-size: 9.5px; line-height: 14px; padding: 0 5px; }
+  .tabbar .nav-badge.todo { font-size: 17px; padding: 0; margin-left: 11px; }
+  body.timing .tabbar, .kb .tabbar { opacity: 0; pointer-events: none; }
+  .topbar { height: 50px; gap: 9px; position: static; }
+  .topbar .nav { display: none; } .bar-title { display: block; font-size: 16px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toast { bottom: calc(var(--tabs) + 14px); width: max-content; max-width: calc(100vw - 24px); } body.timing .toast { bottom: 24px; }
+  .init-status.floating, .start-note { bottom: calc(var(--tabs) + 12px); }
+  .qp-pop { position: fixed; left: 12px; right: 12px; top: 54px; width: auto; transform: none; }
+  .foot { padding: 14px; }
+  .site-dialog.sheet { width: 100vw; max-width: 100vw; margin: auto 0 0; border-width: 1px 0 0; border-radius: 16px 16px 0 0; }
+}
+.site-dialog.sheet { max-height: 86dvh; overscroll-behavior: contain; }
+@media (prefers-reduced-motion: no-preference) { .site-dialog.sheet[open] { animation: sheet-up .18s ease-out; } @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } } }
+.sh-body { padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
+.sh-rows + .sh-rows { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.sh-row { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; } .sh-row:hover { background: var(--hover); text-decoration: none; }
+.sh-row b { display: block; font-weight: 600; font-size: 15px; } .sh-row small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; } .sh-row.on { background: var(--panel-2); }
+
+/* fingers */
+html.touch { touch-action: manipulation; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.touch kbd, .touch .keys-only, .touch .for-keys, html:not(.touch) .for-touch { display: none; }
+.touch :is(.btn, .icon-btn, .chip, .cb, .tabbar > *, .sh-row, .cs-link, .nav-link, .qp-btn, .seg-ctl button, .seg-ctl span):active { filter: brightness(1.35); }
+.touch .btn { min-height: 40px; } .touch .btn.sm { min-height: 36px; padding: 6px 13px; font-size: 13.5px; } .touch .btn.ghost.sm { padding-left: 10px; padding-right: 10px; }
+.touch .icon-btn { width: 40px; height: 40px; } .touch .icon-btn.sm { width: 36px; height: 36px; }
+.touch .select { min-height: 40px; } .touch .select.sm { min-height: 36px; font-size: 13.5px; }
+.touch .chip { min-height: 36px; min-width: 40px; padding: 4px 13px; font-size: 13px; }
+.touch .seg-ctl span, .touch .seg-ctl button { padding-top: 9px; padding-bottom: 9px; }
+.touch .switch { width: 44px; height: 26px; } .touch .switch::after { width: 22px; height: 22px; } .touch .switch:checked::after { transform: translateX(18px); }
+.touch input:is([type="checkbox"], [type="radio"]):not(.switch) { width: 20px; height: 20px; accent-color: var(--accent); }
+.touch :is(.text-input, input[type="number"], input[type="text"], input:not([type]), textarea) { font-size: 16px; } /* smaller, and an iPhone zooms in */
+.touch .text-input { min-height: 40px; }
+.touch .qp-btn { min-height: 38px; } .touch .nav-new { padding: 8px 13px; } .touch .nav-link { padding-top: 10px; padding-bottom: 10px; } .touch .brand { min-height: 40px; }
+.touch summary { padding: 8px 0; }
+.touch .linkish { padding: 6px 0; } .touch .news a { display: inline-block; padding: 4px 0; }
+.touch .sd-head { position: sticky; top: 0; z-index: 3; background: var(--panel); margin: -18px -20px 0; padding: 12px 12px 8px 20px; }
+.touch .av-row { padding: 11px 4px; }
+@media (max-width: 760px) { .touch .site-dialog:not(.sheet) { width: min(560px, calc(100vw - 16px)); max-height: calc(100dvh - 24px); } }
+@media (max-height: 480px) and (min-width: 541px) { .qp-pop { position: fixed; top: 58px; right: 12px; left: auto; transform: none; } }

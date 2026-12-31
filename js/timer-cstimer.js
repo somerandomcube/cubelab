@@ -1,6 +1,7 @@
 // Timer page: the "csTimer account" part of the Export and import window, the import dialog, and the
 // automatic import that follows it.
 
+import { touch } from './phone.js';
 import { store, parseImportData, mergeImport, eventById, csStart, toast, copyText } from './state.js';
 import {
   account, unlink, rememberId, noteImport, validId, uploads, download, bookmarklet, receiveLink,
@@ -64,12 +65,17 @@ function renderAccount() {
   } else {
     box.innerHTML = `
       <p class="sd-note">Bring your csTimer times over from your WCA account. Link once from cstimer.net, then new times come in by themselves.</p>
-      <ol class="cs-steps">
+      ${touch ? `<p class="sd-note">Already linked on your PC? Switch on “Your other devices” below on both, and the times come here too.</p><ol class="cs-steps">
+        <li><button type="button" class="btn sm" id="csCopyBm">Copy the link code</button></li>
+        <li>Bookmark any page in this browser, then edit the bookmark: call it <b>CubeLab</b> and paste the code as its address.</li>
+        <li>Open <a href="https://cstimer.net" target="_blank" rel="noopener">cstimer.net</a>. Under Export, tap <i>Login using WCA account</i> if you haven't, and <i>Export to WCA account</i>.</li>
+        <li>Still there, type <b>CubeLab</b> in the address bar and tap the bookmark. CubeLab opens and offers the import.</li>
+      </ol>` : `<ol class="cs-steps">
         <li>Drag this button to your bookmarks bar: <a class="btn sm cs-bm" id="csBookmark" href="${esc(bookmarklet(pageUrl()))}" title="Drag me to the bookmarks bar">⇄ csTimer → CubeLab</a></li>
         <li>Open <a href="https://cstimer.net" target="_blank" rel="noopener">cstimer.net</a>. Under Export, click <i>Login using WCA account</i> if you haven't, and <i>Export to WCA account</i> so the server has your latest times.</li>
         <li>Still on cstimer.net, click the bookmark. CubeLab opens, links your account and offers the import.</li>
       </ol>
-      <p class="sd-note">On a phone: <button type="button" class="linkish" id="csCopyBm">copy the bookmark code</button> and save it as a bookmark's address by hand.</p>
+      <p class="sd-note">On a phone: <button type="button" class="linkish" id="csCopyBm">copy the bookmark code</button> and save it as a bookmark's address by hand.</p>`}
       <details class="cs-more"><summary>Or import by csTimer user ID</summary>${idRow}${a.auto?.src === 'id' ? autoRow(a) : ''}</details>
       ${last}`;
   }

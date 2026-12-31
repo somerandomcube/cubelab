@@ -320,3 +320,10 @@ body.tr-timing .topbar, body.tr-timing .tr-bar, body.tr-timing .tr-side, body.tr
 .tr-table td { padding: 3px 6px; text-align: right; font-family: var(--mono); border-top: 1px solid var(--line); }
 .tr-table .link-cell { background: none; border: none; color: var(--text); font: 500 13px var(--font); padding: 0; cursor: pointer; }
 .tr-table .link-cell:hover { color: var(--accent2); }
+/* the trainer on a phone: the scramble and the clock on the first screen, the whole card is the button */
+@media (max-width: 760px) and (min-height: 481px), (max-width: 540px) {
+  body:has(#view-trainer:not([hidden])) #totalBox { display: none; }
+  .tr-bar { gap: 6px; margin-bottom: 8px; } .tr-bar .spacer { display: none; }
+  .tr-main { min-height: min(440px, calc(100dvh - var(--tabs) - 260px)); } .tr-zone { min-height: 190px; }
+}
+@media (max-height: 480px) and (min-width: 541px) { body:has(#view-trainer:not([hidden])) #totalBox { display: none; } .tr-main { min-height: calc(100dvh - 190px); } .tr-zone { min-height: 100px; } .tr-time { font-size: min(26vh, 11vw); } }

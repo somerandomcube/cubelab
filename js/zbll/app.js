@@ -13,6 +13,7 @@ import { Trainer } from './train.js';
 import { Schedule, dayOf, addDays, daysBetween } from './schedule.js';
 import { GRADES } from './grade.js';
 import * as db from './db.js';
+import { awake as keepOn, onBack } from '../phone.js';
 
 const $ = (id) => document.getElementById(id), root = $('zb'), BATCH = 6;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
@@ -25,7 +26,11 @@ const kept = (p) => p.catch((e) => { console.error(e); $('next').dataset.warn = 
 const trainer = new Trainer({ schedule, save: (r) => kept(db.put('reviews', r)), onChange: () => paintTrain() });
 
 // ---------------------------------------------------------------- what's on screen
-const view = (v) => { if (root.dataset.view !== v) { root.dataset.view = v; scrollTo(0, 0); } };
+let unback = null;
+const view = (v) => {
+  if (root.dataset.view === v) return; root.dataset.view = v; scrollTo(0, 0);
+  if (unback) unback(); unback = v === 'set' || v === 'train' ? onBack(() => { unback = null; home(); }) : null; // the phone's back button: to the overview, not off the page
+};
 const say = (t, bad = false) => { $('say').textContent = t; $('say').classList.toggle('bad', bad); };
 const pic = (s, cls = '') => topSvg(s, { set: 'zbll', ori: HOLD }).replace('al-pic', `al-pic ${cls}`);
 const when = (day) => { const n = daysBetween(dayOf(), day); return n <= 0 ? 'today' : n === 1 ? 'tomorrow' : n < 7 ? new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'long' }) : new Date(`${day}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(n > 300 ? { year: 'numeric' } : {}) }); };
@@ -157,10 +162,9 @@ $('solved').addEventListener('click', async () => { const ok = await markSolved(
 $('off').addEventListener('click', () => { known = false; stayOff(); });
 
 // ---------------------------------------------------------------- nobody touches the phone while turning, so keep its screen on
-let lock = null;
-async function awake() { try { if (connected() && !document.hidden && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch { /* battery saver says no */ } }
-function rest() { if (lock) lock.release().catch(() => {}); lock = null; }
-document.addEventListener('visibilitychange', () => { if (document.hidden) return; awake(); if (D && trainer.phase === 'idle' && ['home', 'off'].includes(root.dataset.view)) paintHome(); });
+function awake() { keepOn('zbll', connected()); }
+function rest() { keepOn('zbll', false); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (D && trainer.phase === 'idle' && ['home', 'off'].includes(root.dataset.view)) paintHome(); });
 
 // ---------------------------------------------------------------- start
 paintCube();

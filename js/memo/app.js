@@ -7,6 +7,7 @@
 import { applyMoves, identity } from '../bld/cube.js';
 import { slotOf, makeLettering, SPEFFZ, SPEFFZ_ORDER } from '../bld/pieces.js';
 import { trace } from '../bld/methods.js';
+import { say, awake, onBack } from '../phone.js';
 
 const STORE = 'cubelab.memo.v1';
 const HIST_STORE = 'cubelab.memo.hist.v1';
@@ -127,7 +128,7 @@ const modeLabel = () => (settings.mode === 'cube'
 // ------------------------------------------------------------------ run state
 
 // phase: idle → memo → end → recall → result
-let phase = 'idle';
+let phase = 'idle', unback = null;
 let run = null;
 
 function buildSteps(sections, perClick) {
@@ -154,7 +155,7 @@ function start() {
     dwell: new Array(steps.length).fill(0),
     t0: now(), lastT: now(), memoMs: 0, recallT0: 0, recallMs: 0,
   };
-  phase = 'memo';
+  phase = 'memo'; awake('memo', true); if (unback) unback(); unback = onBack(() => { unback = null; cancel(); });
   document.body.classList.add('running');
   render();
   // on a phone the card sits below the nav — bring it fully into view
@@ -294,6 +295,7 @@ function setupSummary() {
 }
 
 function render() {
+  if (phase === 'idle' || phase === 'result') { awake('memo', false); if (unback) { unback(); unback = null; } }
   const p = phase;
   document.body.classList.toggle('running', p === 'memo' || p === 'end' || p === 'recall');
   stage.classList.toggle('no-progress', !settings.showProgress);
@@ -313,7 +315,7 @@ function render() {
     $('secLabel').textContent = '';
     $('progLabel').textContent = '';
     $('progBar').style.width = '0';
-    showMsg('Click or press Space to start', setupSummary());
+    showMsg(say('Click or press Space to start', 'Tap to start'), setupSummary());
   } else if (p === 'memo') {
     const st = run.steps[run.idx];
     const sec = run.sections[st.si];
@@ -336,7 +338,7 @@ function render() {
     $('secLabel').textContent = '';
     $('progLabel').textContent = `${run.total} / ${run.total}`;
     $('progBar').style.width = '100%';
-    showMsg('That was the last letter', 'Rehearse if you want — the timer is still running. Click, Space or Enter when you’re ready to type them.');
+    showMsg('That was the last letter', 'Rehearse if you want — the timer is still running. ' + say('Click, Space or Enter', 'Tap') + ' when you’re ready to type them.');
   } else if (p === 'recall') {
     $('timer').textContent = fmt(run.memoMs);
     renderRecall();

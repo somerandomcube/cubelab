@@ -86,7 +86,7 @@ $('#btnCam').onclick = async () => {
     const denied = e.name === 'NotAllowedError';
     const busy = e.name === 'NotReadableError';
     verdict($('#camVerdict'), [['bad', e.name === 'PhoneError' ? e.message : denied
-      ? `The browser didn't allow the camera (${e.message}). Click the camera icon in the address bar, choose Allow, then press Start camera again.`
+      ? `The browser didn't allow the camera (${e.message}). Press the icon at the left of the address bar, allow the camera there, then press Start camera again.`
       : busy ? 'The camera is busy: another app or browser tab is using it (close that one — only one can use the phone camera at a time), or the phone app isn’t connected. Then press Start camera again.'
       : `Couldn't open the camera: ${e.name}: ${e.message}. Is the phone app running and connected?`]]);
   } finally { $('#btnCam').disabled = false; }

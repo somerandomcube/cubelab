@@ -125,3 +125,16 @@ body.timing .overview-card { opacity: 0.12; transition: opacity 0.25s; }
 }
 /* as high as they become, until they are filled: nothing below moves while the page loads */
 .split-bar:empty { min-height: 35px; } .stage-flow:empty { min-height: 55px; } @media (max-width: 760px) { .split-bar:empty { min-height: 76px; } .stage-flow:empty { min-height: 109px; } #scrambleText.pending { min-height: 94px; } }
+/* a phone: the timer fits on the first screen with the scramble */
+@media (max-width: 760px) and (min-height: 481px), (max-width: 540px) {
+  .split-row { gap: 8px; margin-bottom: 8px; } .split-row > .lbl, .stage-flow .flow { display: none; }
+  .split-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; padding: 2px 4px; } .split-btn { flex: none; }
+  .stage-flow { margin-bottom: 8px; } .flow-text { margin-top: 0; font-size: 13px; }
+  .timer-top { margin-bottom: 10px; } .timer-zone { min-height: 210px; } .zone-split { margin-bottom: 8px; }
+  #scrambleText { max-height: none; font-size: 17px; line-height: 1.5; }
+}
+.touch .split-btn .k { display: none; }
+@media (max-height: 480px) and (min-width: 541px) {
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; } .timer-grid { display: contents; } .timer-top { margin: 0; } .timer-zone { min-height: calc(100dvh - 90px); }
+  .split-row > .lbl, .stage-flow .flow { display: none; } .split-row, .stage-flow { margin-bottom: 8px; } #scrambleText { max-height: none; font-size: 16.5px; line-height: 1.5; } .side-col, .practice-bottom { grid-column: 1 / -1; }
+}

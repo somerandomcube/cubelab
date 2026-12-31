@@ -32,6 +32,7 @@ export const pairs = (letters) => {
 
 export const secs = (ms) => (ms == null || !Number.isFinite(ms) ? '—' : ms < 10000 ? (ms / 1000).toFixed(2) : ms < 60000 ? (ms / 1000).toFixed(1) : `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, '0')}`);
 
+export { hint as keyHint } from '../phone.js';
 // pointer on a timer zone behaves like Space
 export function bindZone(zone, timer, { canStart = () => true } = {}) {
   const down = (e) => {

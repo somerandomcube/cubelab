@@ -12,11 +12,12 @@ import { putRight } from './smart/level.js';
 import { shortLabel } from './smart/steptable.js';
 import { toast } from './state.js';
 import { tapeOn } from './tape.js';
+import { awake, touch, say } from './phone.js';
 
 const CUBE3 = new Set(['333', '333oh', '333bf']);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const $ = (s) => document.querySelector(s);
-let x = null, view = null, guide = null, turns = [], closing = null, lock = null, replay = null;
+let x = null, view = null, guide = null, turns = [], closing = null, replay = null;
 let trail = [];        // every turn since the cube was last solved, scramble included
 let holes = false;     // turns of this solve got lost for good
 let said = false, idle = 0;
@@ -29,7 +30,7 @@ const recorded = (turns, t0) => packSolve(turns, hub.gyroBetween(t0, t0 + turns[
 const usable = () => !!x && !aside && !paused && hub.connected() && CUBE3.has(x.event());
 
 export const smart = {
-  ready: false, get blind() { return !!x && x.event() === '333bf'; }, openConnect,
+  ready: false, /** fingers on the cube on screen are turning it */ get byHand() { return hub.connected() && hub.cube.kind === 'virtual' && touch; }, get blind() { return !!x && x.event() === '333bf'; }, openConnect,
   /** does turning the cube start and stop the timer? */
   turnStarts: () => usable() && x.opts.startBy === 'turn' && x.opts.input === 'timer',
   load(alg) {
@@ -86,7 +87,7 @@ function putBack({ at, m }) {
 /** Nothing moved for a while in a running solve. Did the cube miss a turn? Then it waits for a "solved" that never comes. */
 function stuck() {
   if (!usable() || !x.timer.running() || !smart.turnStarts() || smart.blind || !turns.length || !whatItMissed(1)) return;
-  x.els.hint.textContent = 'Solved already? Press any key: the cube missed a turn'; x.els.hint.dataset.stuck = '1';
+  x.els.hint.textContent = `Solved already? ${say('Press any key', 'Tap the screen')}: the cube missed a turn`; x.els.hint.dataset.stuck = '1';
 }
 
 function onMove(e) {
@@ -128,13 +129,12 @@ async function paint() {
   if (!on) return;
   if (!view) {
     const { CubeView } = await import('./smart/view3d.js');
-    if (!view) { try { view = new CubeView($('#cubeView')); } catch { stage.hidden = true; return; } view.set(hub.cube.state); if (hub.cube.q) view.orient(hub.cube.q, true); }
+    if (!view) { try { view = new CubeView($('#cubeView')); } catch { stage.hidden = true; return; } view.live = true; view.set(hub.cube.state); if (hub.cube.q) view.orient(hub.cube.q, true); }
   }
   view.dirty = true;
   $('#cubeInfo').textContent = [hub.cube.name, hub.cube.battery != null && `${hub.cube.battery}%`].filter(Boolean).join(' · ');
   $('#btnStraight').hidden = hub.cube.kind === 'virtual' || !hub.cube.hasGyro;
 }
-async function awake(on) { try { if (on && !lock && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); else if (!on && lock) { await lock.release(); lock = null; } } catch { lock = null; } }
 
 // ---------------------------------------------------------------- the split line under the time
 let stripFor = null, stripAs = '';
@@ -187,12 +187,12 @@ export function initSmart(ctx) {
   });
   hub.on('battery', paint);
   hub.on('status', (c) => {
-    awake(c.status === 'on');
+    awake('cube', c.status === 'on');
     if (c.status === 'on' && x.timer.busy() && !mine) { // nothing on screen moves either, until you're done
       clearInterval(aside); aside = setInterval(() => { if (x.timer.busy()) return; clearInterval(aside); aside = 0; paint(); if (usable() && x.scramble()) smart.load(x.scramble()); }, 150);
     } else paint();
     const lost = wasOn && c.status === 'off'; wasOn = c.status === 'on'; if (lost) away = true;
-    if (c.status === 'off') { clearInterval(aside); aside = 0; smart.unload(); x.els.scramble.classList.remove('follow', 'ready'); if (x.scramble()) x.els.scramble.textContent = x.scramble(); if (lost && mine && x.timer.running()) toast(autoOn() ? 'The cube disconnected. Keep turning and it comes back, or press any key to stop.' : 'The cube disconnected. Press any key to stop the timer.'); }
+    if (c.status === 'off') { clearInterval(aside); aside = 0; smart.unload(); x.els.scramble.classList.remove('follow', 'ready'); if (x.scramble()) x.els.scramble.textContent = x.scramble(); if (lost && mine && x.timer.running()) toast(autoOn() ? `The cube disconnected. Keep turning and it comes back, or ${say('press any key', 'tap')} to stop.` : `The cube disconnected. ${say('Press any key', 'Tap')} to stop the timer.`); }
   });
   autoConnect({ when: () => CUBE3.has(x.event()), busy: () => x.timer.busy() });
   $('#btnStraight').addEventListener('click', (e) => { e.currentTarget.blur(); toast(hub.recentre() ? 'Gyro straightened' : 'No gyro data yet'); });

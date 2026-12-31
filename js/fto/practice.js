@@ -3,6 +3,7 @@
 // generated in a worker and prefetched so a new scramble is instant).
 
 import { FTOViewer } from './viewer.js';
+import { say, awake, awakeFor } from '../phone.js';
 import { SPLITS, STAGE_ORDER, STAGE_LONG } from './practice-splits.js';
 import { fmtClock, fmtSolve, aoN, bestOf, meanOf, effMs, uid, toast, copyText } from '../state.js';
 
@@ -127,7 +128,7 @@ const lastDisplay = () => {
   const s = solvesOf();
   return s.length ? fmtSolve(s[s.length - 1]) : '0.00';
 };
-const idleHint = () => 'hold space to start';
+const idleHint = () => say('hold space to start', 'hold here, let go to start');
 
 function armDown() {
   if (tState === 'running') return stopTimer();
@@ -148,8 +149,8 @@ function armUp() {
   if (tState === 'ready') {
     tState = 'running';
     t0 = performance.now();
-    document.body.classList.add('timing');
-    els.hint.textContent = `solving ${splitById(store.current).stages.join(' + ')} — any key to stop`;
+    document.body.classList.add('timing'); awake('fto', true);
+    els.hint.textContent = `solving ${splitById(store.current).stages.join(' + ')} — ${say('any key', 'tap')} to stop`;
     raf = requestAnimationFrame(tick);
   } else if (tState === 'holding') {
     tState = 'idle';
@@ -162,18 +163,18 @@ function armUp() {
 function stopTimer() {
   cancelAnimationFrame(raf);
   const ms = Math.round(performance.now() - t0);
-  tState = 'stopped';
+  tState = 'stopped'; awake('fto', false); awakeFor('fto-next', 180000);
   document.body.classList.remove('timing');
   setDisplay(fmtClock(ms), '');
   solvesOf().push({ id: uid(), ms, pen: 0, scr: current ? current.alg : '', ts: Date.now() });
   save();
-  els.hint.textContent = 'nice! hold space for the next one';
+  els.hint.textContent = say('nice! hold space for the next one', 'nice! hold here for the next one');
   renderStats();
   loadScramble();
 }
 function cancelTimer() {
   clearTimeout(holdTimeout);
-  cancelAnimationFrame(raf);
+  cancelAnimationFrame(raf); awake('fto', false);
   document.body.classList.remove('timing');
   if (tState !== 'idle') {
     tState = 'idle';
@@ -289,7 +290,7 @@ function renderSolves() {
     });
     els.solves.appendChild(row);
   });
-  if (!recent.length) els.solves.innerHTML = '<div class="empty">No solves in this split yet — hold space to start.</div>';
+  if (!recent.length) els.solves.innerHTML = `<div class="empty">No solves in this split yet — ${say('hold space', 'hold the timer')} to start.</div>`;
 }
 
 function afterEdit() {

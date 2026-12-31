@@ -18,6 +18,7 @@ import { USB_PREFIX } from '../camera/app/phonecam.js';
 import { makeRoom, drawnBy, noCard, cardAdvice } from '../camera/app/cores.js';
 import { newScramble, preload } from '../scramble.js';
 import { fmtClock, toast } from '../state.js';
+import { awake as keepOn } from '../phone.js';
 import * as folder from './folder.js';
 import { Look } from './look.js';
 import { ROUND1, ROUND2, ALL, drawing } from './spots.js';
@@ -64,7 +65,7 @@ async function listCameras() {
 }
 const camOn = () => !!cap.stream;
 const why = (e) => (e.name === 'PhoneError' ? e.message
-  : e.name === 'NotAllowedError' ? 'The browser didn’t allow the camera. Click the camera icon in the address bar, choose Allow, then press Start camera again.'
+  : e.name === 'NotAllowedError' ? 'The browser didn’t allow the camera. Press the icon at the left of the address bar, allow the camera there, then press Start camera again.'
   : e.name === 'NotReadableError' ? 'Another app or tab is using the camera. Close it there, then press Start camera again.'
   : e.name === 'NotFoundError' ? 'No camera found. Plug one in, or connect your phone with a USB cable.' : `The camera didn’t start: ${e.message}`);
 let going = 0;   // cameras that are starting (another one can be picked meanwhile)
@@ -163,9 +164,7 @@ async function giveScramble() {
 const lostNow = () => cap.dropped + (cap.usb ? cap.usb.skipped : 0);
 const newRecorder = () => { const px = cap.aw * cap.ah; return new ClipRecorder({ width: cap.aw, height: cap.ah, ...cap.clipRate(px > 1.5e6 ? 14e6 : px > 7e5 ? 8e6 : 5e6) }).start(); };
 const logNow = () => { const l = hub.cubeLog() || {}; return { mismatches: l.mismatches || 0, recovered: l.recovered || 0, worked: l.worked || 0, jumps: l.jumps || 0 }; };
-let lock = null;
-const awake = async (on) => { try { if (on) lock = await navigator.wakeLock.request('screen'); else if (lock) { await lock.release(); lock = null; } } catch { /* the screen may switch off then */ } };
-document.addEventListener('visibilitychange', () => { if (film.on && !document.hidden) awake(true); });
+const awake = (on) => keepOn('record', on);
 
 const ready = () => camOn() && hub.connected() && !!folderOk() && $('#nameCube').value.trim() && $('#nameCam').value.trim();
 const folderOk = () => !folder.canPick() || (folder.current() && folder.current().ready);

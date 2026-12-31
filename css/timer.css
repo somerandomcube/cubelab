@@ -104,6 +104,7 @@ svg.line { fill: none !important; stroke: currentColor; stroke-width: 2; stroke-
 .also a { display: grid; gap: 2px; padding: 11px 16px; border: 1px solid var(--panel-border); border-radius: 10px; color: var(--muted); font-size: 12.5px; text-decoration: none; transition: border-color .15s, background .15s; }
 .also a:hover { border-color: var(--accent); background: var(--hover); } .also b { color: var(--text); font-size: 14px; font-weight: 600; }
 .timing .also { visibility: hidden; } @media (max-width: 760px), (max-height: 560px) { .also { margin-top: 22px; gap: 8px; } .also a { padding: 8px 12px; } .also span { display: none; } }
+#tapCancel { margin-top: 14px; }
 .cst .timer-hint.splits { font: 500 22px var(--mono); color: var(--text); }
 .quick-pen { display: flex; gap: 6px; margin-top: 12px; } .quick-pen[hidden] { display: none; }
 .cst .type-input { font-size: calc(var(--dig) * .55); }
@@ -176,30 +177,60 @@ body.timing .cst .timer-hint { opacity: 1; }
   .cst-zone { padding-bottom: 180px; } .no-tools .cst-zone, .cube-on .cst .cst-zone { padding-bottom: 0; }
 }
 
-/* ---------- phones and narrow windows ----------
-   stacked, nothing on top of anything: buttons, scramble, time, scramble picture, times panel */
-@media (max-width: 760px) {
-  .cst { --side: 0px; --block: 46px; --scrh: 90px; --low: 38vh; --pic: 150px; }
+/* ---------- phones upright, and narrow windows ----------
+   stacked, nothing on top of anything: buttons, scramble, time, then the scramble picture or the times panel, tabs.
+   The first line is the same as PHONE in js/phone.js */
+@media (max-width: 760px) and (min-height: 481px), (max-width: 540px) {
+  .cst { bottom: var(--tabs); --side: 0px; --block: 46px; --scrh: 90px; --low: min(46vh, 380px); --pic: 158px; }
   .cst.no-list { --low: 0px; } .cst.no-tools { --pic: 0px; }
+  .cst:not(.no-list) { --pic: 0px; } .cst:not(.no-list) .cst-tools { display: none; } /* one or the other: the time keeps its room */
   .cst-btns { width: 100%; grid-template: 1fr / repeat(3, 1fr) 2.4fr repeat(3, 1fr); }
   .cb.logo { grid-column: 4; grid-row: 1; } .cb.logo span { font-size: min(21px, 5.6vw); letter-spacing: -1px; } .cb.logo i { right: 5px; top: 6px; }
   .cb svg { width: 21px; height: 21px; }
   :root:not(.tape) .page-timer.menu-open .topbar { left: 50%; transform: translateX(-50%); top: 52px; }
   .cst-scr { top: var(--block); padding: 6px 10px 8px; }
-  .scr-row { white-space: nowrap; gap: 7px; } .scr-row .cs-sel { flex: 0 1 auto; }
-  .cst .scramble { font-size: 17px; } .cst .scramble.mid { font-size: 14px; } .cst .scramble.long { font-size: 12px; }
-  .cst-zone, .cst.no-scr .cst-zone, .cst.no-list .cst-zone { left: 0; top: calc(var(--block) + var(--scrh)); bottom: calc(var(--low) + var(--pic)); --dig: min(22vh, 25vw); }
+  .scr-row { white-space: nowrap; gap: 7px; } .scr-row .cs-sel { flex: 0 1 auto; } .scr-nav .w { display: none; }
+  .cst .scramble { font-size: 18px; } .cst .scramble.mid { font-size: 14.5px; } .cst .scramble.long { font-size: 12.5px; }
+  .cst-zone, .cst.no-scr .cst-zone, .cst.no-list .cst-zone { left: 0; top: calc(var(--block) + var(--scrh)); bottom: calc(var(--low) + var(--pic)); --dig: min(20vh, 25vw); }
   .cst.no-scr .cst-zone { top: var(--block); }
-  .cst:not(.no-list) .cst-zone { --dig: min(12vh, 25vw); }
-  .cube-on .cst .cst-zone { --dig: min(13vh, 19vw); } .cube-on .cst:not(.no-list) .cst-zone { --dig: min(8vh, 19vw); }
-  .cube-on .cst:not(.no-list) .cube-stage canvas { height: min(19vh, 60vw); }
-  .cube-on .cst:not(.no-list) { --pic: 0px; } .cube-on .cst:not(.no-list) .cst-tools { display: none; } /* the live cube takes the picture's place */
+  .cst:not(.no-list) .cst-zone { --dig: min(9vh, 21vw); } :is(.cst:not(.no-list), .cube-on .cst) .last-avg { flex-direction: row; gap: 16px; margin-top: 4px; font-size: 17px; } :is(.cst:not(.no-list), .cube-on .cst) .quick-pen { margin-top: 6px; }
+  .cube-on .cst .cst-zone { --dig: min(11vh, 19vw); } .cube-on .cst:not(.no-list) .cst-zone { --dig: min(7vh, 19vw); }
+  .cube-stage { width: min(100vw, 440px); } .touch .cube-foot { flex-wrap: nowrap; justify-content: center; gap: 0; }
+  .cube-stage canvas { height: clamp(84px, calc(100dvh - var(--tabs) - var(--block) - var(--scrh) - var(--low) - var(--pic) - 222px), 66vw); }
   .t-diff { position: static; margin: 0 0 2px 6px; font-size: calc(var(--dig) * .18); }
   .cst .timer-hint { margin-top: 6px; font-size: 14px; }
   .cst-side { top: auto; width: 100%; height: var(--low); z-index: 6; box-shadow: 0 -4px 14px rgba(0, 0, 0, .5); }
-  .cst-tools { bottom: var(--low); left: 0; justify-content: center; max-width: 100%; background: var(--panel); }
+  .cst-tools { bottom: 0; left: 0; justify-content: center; max-width: 100%; background: var(--panel); }
   .tool { min-width: 150px; padding: 5px 8px 4px; box-shadow: none; } .tool:nth-child(n+2) { display: none; }
-  .tool-body { max-height: 112px; } .tool-body.t-image { width: 150px; height: 112px; margin: 0 auto; }
+  .tool-body { max-height: 116px; } .tool-body.t-image { width: 150px; height: 112px; margin: 0 auto; }
   .tool-foot { justify-content: center; padding-top: 3px; }
 }
+/* a short phone: with a cube connected, the live one is the picture */
+@media (max-width: 760px) and (min-height: 481px) and (max-height: 720px), (max-width: 540px) and (max-height: 720px) { .cst:not(.no-list) { --low: 40vh; } .cube-on .cst { --pic: 0px; } .cube-on .cst .cst-tools { display: none; } }
+/* ---------- phones sideways ----------
+   csTimer's place for everything, in what little height there is; a live cube stands beside the time */
+@media (max-height: 480px) and (min-width: 541px) {
+  .cst { --side: 206px; --block: 111px; }
+  .cst-btns { grid-template-rows: 1fr 34px 1fr; } .cb svg { width: 20px; height: 20px; } .cb.logo span { font-size: 23px; letter-spacing: -1.2px; }
+  .cst-side { padding-top: 5px; } .side-ses { padding-bottom: 4px; }
+  .cs-stats tbody tr:nth-child(n+5), .cs-sum { display: none; } .cs-stats th, .cs-stats td { padding: 1px 4px; } .cs-list-head { margin-top: 4px; }
+  .cst-zone { --dig: min(27vh, 12vw); padding: 0 0 6px; } .cst[data-size="l"] .cst-zone { --dig: min(34vh, 15vw); }
+  .quick-pen { margin-top: 8px; } .cst .scramble { margin-top: 2px; }
+  .tool { min-width: 0; padding: 5px 8px 4px; } .tool:nth-child(n+2) { display: none; } .tool-body { max-height: 150px; } .tool-body.t-image { width: 158px; height: 118px; }
+  .cst:not(.no-tools) .cst-zone { padding-right: 174px; }
+  .cube-on .cst .cst-tools { display: none; } .cube-on .cst .cst-zone { padding: 0; --dig: min(20vh, 9.5vw); }
+  .cube-on .cst-mid { display: grid; grid-template-columns: auto auto; align-content: center; justify-items: center; column-gap: 34px; } .cube-on .cst-mid > * { grid-column: 1; }
+  .cube-on .cst-mid > .cube-stage { grid-column: 2; grid-row: 1 / span 9; align-self: center; width: min(48vh, 28vw); margin: 0; } .cube-on .cube-stage canvas { height: 46vh; } .touch .cube-foot { flex-wrap: nowrap; justify-content: center; }
+  .solve-strip { width: min(420px, 44vw); }
+  :root:not(.tape) .page-timer.menu-open .topbar { top: 8px; left: calc(206px + 8px); max-height: calc(100dvh - 16px); overflow-y: auto; }
+}
+/* ---------- fingers ---------- */
+.touch .cst .cs-sel { min-height: 34px; font-size: 14px; padding: 2px 6px; }
+.touch .scr-row { gap: 4px; font-size: 14.5px; } .touch .scr-row .cs-link { min-height: 34px; padding: 0 9px; } .touch .scr-row .cs-link.ic { padding: 0 8px; } .touch .cs-link.ic svg { width: 18px; height: 18px; }
+.touch .cs-x { min-height: 34px; min-width: 38px; } .touch .side-ses .cs-link { min-height: 34px; padding: 0 4px; font-size: 13.5px; }
+.touch .cst-side { font-size: 13.5px; } .touch .cs-stats .link-cell { padding: 3px 12px; } .touch .cs-row button { padding: 7px 0; } .touch .cs-list-head > * { padding: 7px 0; }
+.touch .cube-foot { gap: 4px; flex-wrap: wrap; align-items: center; } .touch .cube-foot .cs-link { min-height: 34px; padding: 0 9px; white-space: nowrap; } .touch #cubeInfo { white-space: nowrap; }
+.touch .tool-foot .cs-link { min-width: 34px; min-height: 32px; } .touch .avg-link { padding: 2px 14px; } .touch .st-bar span { padding: 7px 6px; }
+.touch .opt-tabs button { padding: 10px 12px; } .touch .quick-pen { gap: 8px; }
+@media (max-height: 480px) and (min-width: 541px) { .touch .cs-stats .link-cell { padding: 1px 8px; } .touch .cst .cs-sel, .touch .cs-x, .touch .side-ses .cs-link, .touch .scr-row .cs-link { min-height: 30px; } .touch .cst-side { font-size: 12.5px; } }
 .net { width: 100%; height: 100%; display: block; } .net rect { stroke: #0b0c0f; stroke-width: .7; }

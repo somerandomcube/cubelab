@@ -34,6 +34,7 @@ const BODY = CUBIES.flatMap((c) => [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]
 const PLATES = [...BODY.map((b) => ({ cubie: b.cubie, m: b.m, kind: 0 })), ...TILES.map((t) => ({ cubie: t.cubie, m: frame(t.n, t.u, t.v, t.cubie.map((v, a) => v + t.n[a] * 0.5), 0.93), kind: 1 }))];
 const FIXED = new Float32Array(PLATES.flatMap((p) => [...p.m, p.kind]));
 const VIEW0 = { yaw: -32, pitch: 27 };
+const FOV = 27;   // degrees, from top to bottom
 const LAG = 220; // ms: a turn the picture is this far behind on is shown done
 
 export class CubeView {
@@ -62,7 +63,7 @@ export class CubeView {
   _drag() {
     const c = this.canvas; let p = null;
     c.style.touchAction = 'none'; c.style.cursor = 'grab';
-    c.addEventListener('pointerdown', (e) => { p = [e.clientX, e.clientY, this.yaw, this.pitch]; c.setPointerCapture(e.pointerId); c.style.cursor = 'grabbing'; });
+    c.addEventListener('pointerdown', (e) => { if (CubeView.grab && CubeView.grab(this, e)) return; p = [e.clientX, e.clientY, this.yaw, this.pitch]; c.setPointerCapture(e.pointerId); c.style.cursor = 'grabbing'; });
     c.addEventListener('pointermove', (e) => { if (!p) return; this.yaw = p[2] - (e.clientX - p[0]) * 0.5; this.pitch = Math.max(-89, Math.min(89, p[3] + (e.clientY - p[1]) * 0.5)); this.dirty = true; });
     const up = () => { p = null; c.style.cursor = 'grab'; };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
@@ -102,14 +103,18 @@ export class CubeView {
     }
     if (this.dirty) { this.dirty = false; this.draw(turn); }
   }
+  /** where it is looked at from, for a picture of this shape (swipe.js finds the sticker under a finger with it) */
+  camera(aspect) {
+    const ya = (this.yaw * Math.PI) / 180, pi = (this.pitch * Math.PI) / 180, D = 11.5 / Math.min(1, aspect * 1.02);
+    return { eye: [-Math.sin(ya) * Math.cos(pi) * D, Math.sin(pi) * D, Math.cos(ya) * Math.cos(pi) * D], tan: Math.tan((FOV * Math.PI) / 360) };
+  }
   draw(turn = null) {
     if (this.lost) return; const { gl, canvas: c } = this, dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = this.manual ? c.width : Math.max(1, Math.round(c.clientWidth * dpr)), h = this.manual ? c.height : Math.max(1, Math.round(c.clientHeight * dpr));
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(this.prog.p); const u = this.prog.u;
-    const ya = (this.yaw * Math.PI) / 180, pi = (this.pitch * Math.PI) / 180, D = 11.5 / Math.min(1, (w / h) * 1.02);
-    const eye = [-Math.sin(ya) * Math.cos(pi) * D, Math.sin(pi) * D, Math.cos(ya) * Math.cos(pi) * D];
-    gl.uniformMatrix4fv(u.uVP, false, mat4.mul(mat4.perspective(27, w / h, 1, 100), mat4.lookAt(eye, [0, 0, 0], [0, 1, 0]))); gl.uniform3fv(u.uEye, eye);
+    const { eye } = this.camera(w / h);
+    gl.uniformMatrix4fv(u.uVP, false, mat4.mul(mat4.perspective(FOV, w / h, 1, 100), mat4.lookAt(eye, [0, 0, 0], [0, 1, 0]))); gl.uniform3fv(u.uEye, eye);
     const base = mat4.fromRot3(qmat(this.q)), s = turn ? turn.state : this.state, look = this.look; gl.uniformMatrix4fv(u.uBase, false, base); gl.uniformMatrix4fv(u.uMove, false, turn ? mat4.mul(base, turn.m) : base);
     for (let i = 0; i < PLATES.length; i++) { const p = PLATES[i], t = i - BODY.length, col = t < 0 ? DARK : this.mask && this.mask[t] ? GREY : COLOURS[s[t]], k = i * 4; look[k] = col[0]; look[k + 1] = col[1]; look[k + 2] = col[2]; look[k + 3] = turn && turn.layers.includes(p.cubie[turn.axis]) ? 1 : 0; }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.dyn); gl.bufferSubData(gl.ARRAY_BUFFER, 0, look); gl.bindVertexArray(this.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, this.count, PLATES.length); gl.bindVertexArray(null);

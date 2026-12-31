@@ -9,7 +9,7 @@ import { memoFor, flashPools } from './memo3.js';
 import { addExec, execOn, addFlash, flashAvg, S, save, cubeStats } from './data.js';
 import { CubeRun, cubeBtn, cubeOn, on as onCube } from './cube.js';
 import { LetterCheck, reportHtml } from '../smart/bldcheck.js';
-import { esc, btn, onAct, pairs, secs, bindZone } from './ui.js';
+import { esc, btn, onAct, pairs, secs, bindZone, keyHint } from './ui.js';
 
 const ROUND = 20;
 const SPECIAL2 = new Set(['UF', 'FU', 'DB', 'BD']); // M2: these change on a 2nd letter
@@ -100,7 +100,7 @@ export function mountExec(el, block, ctx) {
     const r = f.check.move(e.m); clearTimeout(f.wait);
     if (r && r.ok) { flashNext(Math.max(f.t, e.t)); return; }
     if (f.say) { f.say = ''; paintSay(); }
-    if (r && r.other) f.wait = setTimeout(() => { f.say = `That’s ${r.other}. Undo it, or <kbd>Space</kbd> to skip.`; paintSay(); }, 800);
+    if (r && r.other) f.wait = setTimeout(() => { f.say = keyHint(`That’s ${r.other}. Undo it, or <kbd>Space</kbd> to skip.`); paintSay(); }, 800);
   }
   function paintSay() { const s = el.querySelector('.fl-say'); if (s) s.innerHTML = f.say; }
   function flashNext(at = 0) {
@@ -155,7 +155,7 @@ export function mountExec(el, block, ctx) {
         <div class="w-scr scramble mono small${wt.running ? ' faded' : ''}">${esc(w.scr.alg)}</div><div class="scr-fix"></div>
         <div class="ex-memo">${memoHtml}</div>
         <div class="ex-time big-time ${wt.state}">${fmtRun(wt.elapsed())}</div>
-        <p class="w-hint">${wt.running ? 'Solve from the letters above, eyes open. <kbd>Space</kbd> when solved.' : cubeOn() ? 'Scramble, pick it up the way you memo, and solve from the letters. No pausing between targets.' : 'Scramble, pick it up the way you memo, then <kbd>Space</kbd> to start. No pausing between targets.'}</p>
+        <p class="w-hint">${keyHint(wt.running ? 'Solve from the letters above, eyes open. <kbd>Space</kbd> when solved.' : cubeOn() ? 'Scramble, pick it up the way you memo, and solve from the letters. No pausing between targets.' : 'Scramble, pick it up the way you memo, then <kbd>Space</kbd> to start. No pausing between targets.')}</p>
       </div>`;
     }
     if (w.st === 'grade') {
@@ -189,7 +189,7 @@ export function mountExec(el, block, ctx) {
         <div class="fl-letter ${x.type}">${esc(x.letter)}</div>
         <div class="fl-sub">${x.type === 'c' ? 'corner' : 'edge'} · ${esc(x.name)}${x.pos ? ` · <b>as ${x.pos === 1 ? '1st' : '2nd'} letter</b>` : ''}</div>
         <div class="fl-say">${f.say || ''}</div>
-        <p class="w-hint">${f.auto ? 'Do the target: the next letter comes when it’s right. <kbd>Space</kbd> skips, <kbd>Esc</kbd> stops.' : 'Do the target, <kbd>Space</kbd> for the next. <kbd>Esc</kbd> stops.'}</p>
+        <p class="w-hint">${keyHint(f.auto ? 'Do the target: the next letter comes when it’s right. <kbd>Space</kbd> skips, <kbd>Esc</kbd> stops.' : 'Do the target, <kbd>Space</kbd> for the next. <kbd>Esc</kbd> stops.')}</p>
       </div>`;
     } else if (f.st === 'done') {
       const tot = f.times.reduce((a, b) => a + b, 0);
@@ -198,7 +198,7 @@ export function mountExec(el, block, ctx) {
         <p class="w-hint">Slowest this round: ${worst.map((y) => `<b>${esc(y.x.letter)}</b>${y.x.pos ? `<sub>${y.x.pos}</sub>` : ''} ${secs(y.ms)}`).join(' · ')}</p>
         <div class="btn-row center">${btn('fstart', ctx.metNow() ? 'Done · next block →' : 'Another round', { key: 'Space', cls: 'primary' })}</div></div>`;
     } else {
-      stage = `<div class="w-stage zone"><p class="w-hint">${cubeOn() ? 'Hold your cube the way you memo (it doesn’t need to be solved). Each letter is one target; the cube checks it and shows the next.' : 'Hold a cube. Each letter is one target (setup, swap, undo); press <kbd>Space</kbd> as you finish it.'}${pools.m2 ? ' M-slice letters say whether they are a 1st or 2nd letter.' : ''}</p>
+      stage = `<div class="w-stage zone"><p class="w-hint">${cubeOn() ? 'Hold your cube the way you memo (it doesn’t need to be solved). Each letter is one target; the cube checks it and shows the next.' : `Hold a cube. Each letter is one target (setup, swap, undo); ${keyHint('press <kbd>Space</kbd>')} as you finish it.`}${pools.m2 ? ' M-slice letters say whether they are a 1st or 2nd letter.' : ''}</p>
         <div class="btn-row center">${btn('fstart', `Start a round of ${ROUND}`, { key: 'Space', cls: 'primary' })}</div></div>`;
     }
     return `<div class="ex-pools">${chips}</div>${stage}${slowTable()}`;

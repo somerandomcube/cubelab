@@ -307,7 +307,7 @@ body.timing .tv-top { opacity: 0; pointer-events: none; transition: opacity 0.15
 @media (max-width: 900px) {
   .tv-top .tv-steps { display: none; }
   .sx-tv .tm-layout.tv-layout { overflow-y: auto; }
-  .sx-tv .tm-stage { min-height: calc(100vh - 46px); }
+  .sx-tv .tm-stage { min-height: calc(100dvh - 46px); }
   .tv-img { width: 160px; height: 120px; }
 }
 

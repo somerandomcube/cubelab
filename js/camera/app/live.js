@@ -17,6 +17,7 @@ import { createPlayer } from '../../vendor.js';
 import { mergeQuarterTurns, writeMove } from '../recon/moves.js';
 import { SolveTimer } from './solvetimer.js';
 import { fmtClock } from '../../state.js';
+import { say, awake } from '../../phone.js';
 import { addCameraSolve, updateCameraSolve } from './sessions.js';
 import { refineInWorker, buildReconstruction, movesDiffer, slimObs } from './reconstruct.js';
 import { ClipRecorder, recordingSupported } from './recorder.js';
@@ -101,7 +102,7 @@ export function initLive(st) {
       if (e.name === 'AbortError') return;   // Stop was pressed while it started
       clearTimeout(lv.camWait); st.cap.close(); $('#video').srcObject = null; $('#camEmpty').classList.remove('hidden'); show('off');
       verdict($('#liveMsg'), [['bad', e.name === 'PhoneError' ? e.message : e.name === 'NotAllowedError'
-        ? 'The browser didn’t allow the camera. Click the camera icon in the address bar, choose Allow, then press Start again.'
+        ? 'The browser didn’t allow the camera. Press the icon at the left of the address bar, allow the camera there, then press Start again.'
         : e.name === 'NotReadableError' ? 'The camera is busy: another app or browser tab is using it (close that one), or the phone app isn’t connected. Then press Start again.'
         : e.name === 'NotFoundError' ? 'No camera found. Plug one in, or connect your phone with a USB cable, then press Start again.'
         : `The camera didn’t start: ${esc(e.message)}`]]);
@@ -294,7 +295,7 @@ export function initLive(st) {
         `<span class="${i < g.k ? 'done' : i === g.k && !g.off ? (g.half ? 'next half' : 'next') : ''}">${C.formatMove(m.face, m.amount)}</span>`).join(' ');
       $('#scrFix').innerHTML = g.off ? `Off the scramble — undo with <b class="mono">${g.correction}</b>${g.strayCount > 6 ? ' (or solve and start a new scramble)' : ''}`
         : g.holdHint && g.k < g.n ? 'Hold it white on top, green in front — the scramble assumes that.' : '';
-      if (g.done && lv.phase !== 'ready') { setPhase('ready'); lv.tracker.dec.clearPlan(); verdict($('#liveMsg'), [['good', 'Scrambled correctly — hold space to start.']]); }
+      if (g.done && lv.phase !== 'ready') { setPhase('ready'); lv.tracker.dec.clearPlan(); verdict($('#liveMsg'), [['good', say('Scrambled correctly — hold space to start.', 'Scrambled correctly — hold the timer to start.')]]); }
       else if (!g.done && lv.phase === 'ready') setPhase('scrambling');
     }
   }
@@ -334,7 +335,7 @@ export function initLive(st) {
     $('#scrMoves').innerHTML = lv.guide.moves.map((m) => `<span class="done">${C.formatMove(m.face, m.amount)}</span>`).join(' ');
     $('#scrFix').textContent = '';
     setPhase('ready');
-    verdict($('#liveMsg'), [['good', 'Tracking from the scrambled state — hold space to start.']]);
+    verdict($('#liveMsg'), [['good', say('Tracking from the scrambled state — hold space to start.', 'Tracking from the scrambled state — hold the timer to start.')]]);
   }
 
   // ---------------- timer + solve ----------------
@@ -346,11 +347,11 @@ export function initLive(st) {
       if (!lv.attempt) beginAttempt(t);
       el.textContent = '0.00'; $('#timerHint').textContent = 'keep holding…';
     } else if (phase === 'armed') $('#timerHint').textContent = 'release to start';
-    else if (phase === 'idle') { endAttempt(); $('#timerHint').textContent = 'hold space to start (any key stops)'; }
-    else if (phase === 'inspection') { trackFromScramble(); lv.tracker.inspecting = true; setPhase('inspection'); $('#timerHint').textContent = 'inspect — hold space and release to start'; tickLoop(); }
+    else if (phase === 'idle') { endAttempt(); $('#timerHint').textContent = say('hold space to start (any key stops)', 'hold here, let go to start (a tap stops)'); }
+    else if (phase === 'inspection') { trackFromScramble(); lv.tracker.inspecting = true; setPhase('inspection'); $('#timerHint').textContent = say('inspect — hold space and release to start', 'inspect — hold here, let go to start'); tickLoop(); }
     else if (phase === 'solving') {
       trackFromScramble(); lv.tracker.inspecting = false; setPhase('solving'); lv.solveT0 = t; lv.cam = { n: 0, t0: null, last: null, gap: 0, gapAt: null };
-      $('#timerHint').textContent = 'any key stops'; tickLoop();
+      $('#timerHint').textContent = say('any key stops', 'tap to stop'); tickLoop();
     } else if (phase === 'done') {
       setPhase('done'); lv.finished = false;
       el.textContent = fmtClock(lv.timer.ms());

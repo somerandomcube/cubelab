@@ -7,6 +7,7 @@
 import * as C from '../camera/cube/cube.js';
 import { SmartCube, NeedMac, pickCube, findKnown, smartSupported, bluetoothState, bluetoothText, helperCan, NoHelper } from '../camera/smart/ble.js';
 import { qmul, qconj, qnorm, ORI, nearestOri } from './quat.js';
+import { touch } from '../phone.js';
 
 const listeners = {};
 export function on(type, fn) { (listeners[type] ||= new Set()).add(fn); return () => listeners[type].delete(fn); }
@@ -162,7 +163,7 @@ class Virtual {
   stop() { document.removeEventListener('keydown', this.key, true); }
 }
 export const connectVirtual = () => byHand('virtual', async () => {
-  const { reported } = await import('./human.js');
+  const { reported } = await import('./human.js'); if (touch) await import('./swipe.js'); // fingers turn it, there are no keys
   disconnect();
   const v = new Virtual(), play = v.play.bind(v); v.play = (alg, t) => play(alg, t, reported);
   dev = { virtual: v }; cube.state = C.solved(); cube.lastMove = 0; cube.q = ORI[0].q;
