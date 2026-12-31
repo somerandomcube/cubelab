@@ -1,8 +1,5 @@
 // What's new: the list behind the "New" button in the top bar and in Settings. The newest date must be the one in nav.js (NEWS).
 export const LIST = [
-  { date: '2026-12-31', items: [
-    { t: 'Left hand against right hand', d: 'Both hands do the same tricks in mirror image on your Bluetooth cube. You see how far behind the left one is and with which finger, and train it from there.', href: 'hands.html' },
-  ] },
   { date: '2026-12-30', items: [
     { t: 'Camera Cube learned the GAN i4', d: 'Put the camera in front of you and choose it under Train, Tracking model. It reads fast solves with that cube far better than before. For every other cube, General is still the one to use.', href: 'camera.html' },
     { t: 'Camera Cube trusts a good reading', d: 'When the moves it read during your solve end solved, it keeps them. Before, a second look could swap them for wrong ones. The solve report also comes at once then.', href: 'camera.html' },

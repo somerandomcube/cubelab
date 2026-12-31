@@ -157,7 +157,7 @@ function rouxSteps(moves, count, r, path, tables) {
  * alg, or the two kept disagreeing.
  */
 const BACK = { R: 'L', L: 'R', F: 'B', B: 'F', r: 'l', l: 'r', f: 'b', b: 'f', x: 'x', z: 'z', M: 'M', S: 'S' };
-export const sameFromBack = (alg) => C.parseAlg(alg).every((m) => !BACK[m.face] || (BACK[m.face] === m.face && Math.abs(m.amount) === 2));
+const sameFromBack = (alg) => C.parseAlg(alg).every((m) => !BACK[m.face] || (BACK[m.face] === m.face && Math.abs(m.amount) === 2));
 export function zeroOff(a, turns) {
   if (!a || a.method !== 'cfop') return null;
   const seen = new Array(24).fill(0); let o = a.start, i = 0, n = 0;

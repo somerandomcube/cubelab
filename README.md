@@ -40,9 +40,6 @@ and Speffz. Their descriptions below are kept for when they're switched on.
   Ctrl+1/2/3 penalty, Ctrl+Z delete (with undo), ←/→ scrambles. **Import / export** under the session
   menu uses csTimer's own file format both ways (sessions, names, events, penalties, comments, dates);
   importing merges into same-name sessions and skips duplicates.
-- **Hands** (`hands.html`) — left hand against right on a Bluetooth cube: seven tricks and their mirror images, three
-  clean goes each with the hands taking turns, then speed per trick and per finger. Training gives the left hand the
-  tricks where it is furthest behind and a speed to beat that follows it. Also what recorded solves say about both hands.
 - **FTO Algs** (`lbt.html`) — the 1L3T study list plus a built-in trainer: select cases (per case,
   group or all learned), then Random or Recap (each selected case once). Space times the solve, A shows
   the alg, and after each solve the last case appears with its diagram, algs and your per-case mean
