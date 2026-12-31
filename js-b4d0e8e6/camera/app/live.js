@@ -6,7 +6,7 @@ import * as C from '../cube/cube.js';
 import { FrontEndB } from '../track/frontB.js';
 import { BeamDecoder } from '../decode/beam.js';
 import { Capture } from './capture.js';
-import { LiveTracker } from './tracker.js';
+import { LiveTracker, SOLVE_TRACKING } from './tracker.js';
 import { ScrambleGuide } from './guide.js';
 import { loadCalibration, saveCalibration, cameraFrom } from './store.js';
 import { QuickStart, ColourLearner, withSaved } from './quick.js';
@@ -25,7 +25,9 @@ import { reportStats, renderReport } from './livereport.js';
 import { modelUrl } from './model.js';
 import { colourModelToJSON } from '../track/colour.js';
 import { frameClass, FramingMonitor, CoverageMonitor, facesInView } from './framing.js';
-import { SOLVE_PRIOR } from '../decode/ngram.js';
+import { solvedAt, turnedEarly } from '../decode/refine.js';
+
+const EARLY_TURN = 'face turn during inspection (WCA: +2)';
 
 // written moves: quarter turns done in one motion become half turns (R R → R2; R R' stays)
 const written = (moves) => mergeQuarterTurns(moves.map((m) => ({ face: m.face, amount: m.amount, t0: m.t0 ?? m.t, t1: m.t })));
@@ -345,9 +347,9 @@ export function initLive(st) {
       el.textContent = '0.00'; $('#timerHint').textContent = 'keep holding…';
     } else if (phase === 'armed') $('#timerHint').textContent = 'release to start';
     else if (phase === 'idle') { endAttempt(); $('#timerHint').textContent = 'hold space to start (any key stops)'; }
-    else if (phase === 'inspection') { trackFromScramble(); setPhase('inspection'); $('#timerHint').textContent = 'inspect — hold space and release to start'; tickLoop(); }
+    else if (phase === 'inspection') { trackFromScramble(); lv.tracker.inspecting = true; setPhase('inspection'); $('#timerHint').textContent = 'inspect — hold space and release to start'; tickLoop(); }
     else if (phase === 'solving') {
-      trackFromScramble(); setPhase('solving'); lv.solveT0 = t; lv.cam = { n: 0, t0: null, last: null, gap: 0, gapAt: null };
+      trackFromScramble(); lv.tracker.inspecting = false; setPhase('solving'); lv.solveT0 = t; lv.cam = { n: 0, t0: null, last: null, gap: 0, gapAt: null };
       $('#timerHint').textContent = 'any key stops'; tickLoop();
     } else if (phase === 'done') {
       setPhase('done'); lv.finished = false;
@@ -383,7 +385,7 @@ export function initLive(st) {
     if (!a || a.tracking) return;
     const tr = lv.tracker;
     a.start = a.scramble ? C.applyAlg(C.solved(), a.scramble) : tr.state();
-    tr.reset(a.start, { ngram: SOLVE_PRIOR });   // solves are made of triggers and algs; scrambles aren't
+    tr.reset(a.start, SOLVE_TRACKING);   // solves are made of triggers and algs; scrambles aren't
     tr.recording = true;
     a.tracking = true;
     if (!lv.rec) startClip();
@@ -392,35 +394,42 @@ export function initLive(st) {
   function endAttempt() {   // cancelled before the solve started
     if (!lv.attempt || lv.phase === 'solving' || lv.phase === 'done') return;
     const restore = lv.attempt.tracking;   // cancelled during inspection: tracking already restarted
-    lv.tracker.recording = false;
+    lv.tracker.recording = false; lv.tracker.inspecting = false;
     if (lv.rec) { lv.rec.cancel(); lv.rec = null; hook(); }
     lv.attempt = null;
     setPhase(lv.guide ? (restore ? 'ready' : lv.phase === 'inspection' ? 'ready' : lv.phase) : 'free');
   }
 
+  /** the moves as read live, whole-cube turns and all, for the pass after the solve */
+  function readLive(tr) { const b = tr.dec.best(); return { startIdx: b.start, path: BeamDecoder.path(b.hist).map((n) => ({ face: n.face, amount: n.amount, t: n.t, t0: n.t0 })) }; }
+
   function finishSolve() {
     lv.finished = true;
     const tr = lv.tracker, tm = lv.timer, a = lv.attempt || { flags: [], scramble: '' };
     tr.recording = false;
-    const all = tr.moves();
+    // the reading ends where the cube was solved: turns read after that are your hands putting it down (decode/refine.js)
+    const mr = tr.misread(), read = readLive(tr), till = a.start ? solvedAt(read, a.start, tr.log, mr.scale) : 0;
+    const all = till ? tr.movesOf(read.path.slice(0, till)) : tr.moves();
     const insp = written(all.filter((m) => m.t < tm.startT));
     const solve = written(all.filter((m) => m.t >= tm.startT && m.t <= tm.stopT + 150));
     const turns = solve.filter((m) => !C.isRotation(m.face)).length;
     const ms = tm.ms();
-    const endSolved = C.sameUpToRotation(tr.state(), C.solved()) !== null;
+    const solvedNow = C.sameUpToRotation(tr.state(), C.solved()) !== null, endSolved = till > 0 || solvedNow;
     const flags = [...a.flags, ...tm.flags];
-    if (tm.inspection && insp.some((m) => !C.isRotation(m.face))) flags.push('face turn during inspection (WCA: +2)');
+    if (tm.inspection && a.start && turnedEarly(tr.log, read, a.start, tm.startT, mr.scale)) flags.push(EARLY_TURN);
     if (!endSolved) flags.push('review: the tracked cube is not solved at the stop');
+    if (till && read.path.slice(till).some((n) => !C.isRotation(n.face) && n.t <= tm.stopT)) flags.push('a turn read after the cube was solved was left out: it was hardly seen');
     const rel = (m) => ({ m: writeMove(m), t: Math.round(m.t0 - tm.startT), t1: Math.round(m.t1 - tm.startT) });
-    const mr = tr.misread();
     const camera = {
       v: 1, live: solve.map(rel), inspection: insp.map(rel), startIdx: tr.dec.best().start, stm: turns, tps: ms ? +(turns / (ms / 1000)).toFixed(2) : null,
       endSolved, flags, tracked: +(tr.tracked / Math.max(1, tr.frames)).toFixed(3), misread: mr.eps === null ? null : +mr.eps.toFixed(3),
       ...(lv.cam && lv.cam.n > 1 ? { fps: +((lv.cam.n - 1) / ((lv.cam.last - lv.cam.t0) / 1000)).toFixed(1), maxGapMs: Math.round(lv.cam.gap) } : {}),
     };
     const saved = addCameraSolve({ ms, scr: a.scramble, camera });
-    lv.lastSolve = { ms, scramble: a.scramble, camera, obs: tr.log, start: a.start, scale: mr.scale, startT: tm.startT, stopT: tm.stopT, id: saved && saved.id };
+    lv.lastSolve = { ms, scramble: a.scramble, camera, obs: tr.log, start: a.start, scale: mr.scale, read, startT: tm.startT, stopT: tm.stopT, inspected: tm.inspection, id: saved && saved.id };
     tr.log = [];
+    // the tracked cube goes on from solved, not from what was read while it was put down: the next scramble starts there
+    if (endSolved && !solvedNow) { const box = st.fe.box && { ...st.fe.box }; tr.reset(C.solved()); st.fe.box = box; if (lv.view3d) lv.view3d.reset(null); }
     saveClip(lv.lastSolve);
     refineLast(lv.lastSolve);
     lv.attempt = null; lv.guide = null; lv.g = null; lv.vouched = false;
@@ -523,17 +532,18 @@ export function initLive(st) {
     if (!ls.obs.length || !ls.start) { status('nothing recorded'); return; }
     status('decoding the recording again (both directions)…');
     try {
-      const r = await refineInWorker({ obs: ls.obs, start: ls.start, scale: ls.scale }, (p) => status(`decoding the recording again… ${p}`));
+      const r = await refineInWorker({ obs: ls.obs, start: ls.start, scale: ls.scale, live: ls.read }, (p) => status(`decoding the recording again… ${p}`));
       const rec = await buildReconstruction({ path: r.path, startIdx: r.startIdx, start: ls.start, scramble: ls.scramble, startT: ls.startT, stopT: ls.stopT, evidence: r.evidence });
       const differs = movesDiffer(ls.camera.live.map((x) => x.m).join(' '), rec.solution);
       const endSolved = r.endSolved && rec.stateSolved;
-      ls.recon = { ...rec, endSolved, differsFromLive: differs, refineMs: r.ms };
+      ls.recon = { ...rec, endSolved, differsFromLive: differs, refineMs: r.ms, keptLive: !!r.keptLive && endSolved };   // (a turn after the stop can be what solved it)
       showRecon(ls);
       $('#liveReport').classList.remove('hidden');
-      renderReport($('#liveReport'), reportStats(rec, ls.stopT - ls.startT), { note: 'decoded again after the solve' + (endSolved ? '' : ' — does not end solved, see review') });
+      renderReport($('#liveReport'), reportStats(rec, ls.stopT - ls.startT), { note: (r.keptLive && endSolved ? 'as read during the solve, which ended solved' : 'decoded again after the solve') + (endSolved ? '' : ' — does not end solved, see review') });
       if (ls.id) {
         const flags = ls.camera.flags.filter((f) => !f.startsWith('review'));
         if (!endSolved) flags.push('review: the camera’s best reading does not end solved');
+        if (ls.inspected && endSolved && !flags.includes(EARLY_TURN) && turnedEarly(ls.obs, r, ls.start, ls.startT, ls.scale)) flags.push(EARLY_TURN);
         updateCameraSolve(ls.id, { endSolved, flags, recon: { text: rec.text, steps: rec.steps, inspection: rec.inspection, solution: rec.solution,
           alg: rec.alg, stm: rec.stm, etm: rec.etm, endSolved, differsFromLive: differs, refined: true, timeline: rec.timeline, startIdx: rec.startIdx } });
       }
@@ -545,7 +555,7 @@ export function initLive(st) {
   function showRecon(ls) {
     const rec = ls.recon;
     $('#reconStatus').textContent = (rec.endSolved ? 'ends solved ✓' : 'does not end solved — marked for review; shown as read, nothing filled in') +
-      ` · decoded again in ${(rec.refineMs / 1000).toFixed(1)} s` + (rec.differsFromLive ? ` · ${rec.differsFromLive} move${rec.differsFromLive === 1 ? '' : 's'} differ from the live track` : ' · same as the live track');
+      (rec.keptLive ? ' · read right the first time' : ` · decoded again in ${(rec.refineMs / 1000).toFixed(1)} s`) + (rec.keptLive && !rec.differsFromLive ? '' : rec.differsFromLive ? ` · ${rec.differsFromLive} move${rec.differsFromLive === 1 ? '' : 's'} differ from the live track` : ' · same as the live track');
     const f2 = (ms) => (ms / 1000).toFixed(2);
     $('#reconSteps').innerHTML = (rec.inspection ? `<tr><td>inspection</td><td class="mv">${rec.inspection}</td><td class="num"></td><td class="num"></td></tr>` : '') +
       rec.steps.map((s) => `<tr><td>${s.label}</td><td class="mv">${s.moves}</td><td class="num">${s.moves ? f2(s.time) + 's' : ''}</td>` +

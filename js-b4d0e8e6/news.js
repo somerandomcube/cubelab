@@ -1,5 +1,14 @@
 // What's new: the list behind the "New" button in the top bar and in Settings. The newest date must be the one in nav.js (NEWS).
 export const LIST = [
+  { date: '2026-12-31', items: [
+    { t: 'Camera Cube loses your cube less often', d: 'Scramble, start the timer and solve: it now keeps following when it can’t read some stickers for a moment. Many more solves come out right, most of all with a camera of 30 pictures a second.', href: 'camera.html' },
+    { t: 'Inspection is only inspection', d: 'With inspection on, turning the cube over in your hands is no longer mistaken for moves. The same goes for putting the cube down at the end.', href: 'camera.html' },
+    { t: 'A better second look', d: 'When a solve wasn’t read right the first time, Camera Cube now works from the scramble and from the solved cube at once until both agree. If your cube wasn’t solved, it still says so.', href: 'camera.html' },
+  ] },
+  { date: '2026-12-30', items: [
+    { t: 'Camera Cube learned the GAN i4', d: 'Put the camera in front of you and choose it under Train, Tracking model. It reads fast solves with that cube far better than before. For every other cube, General is still the one to use.', href: 'camera.html' },
+    { t: 'Camera Cube trusts a good reading', d: 'When the moves it read during your solve end solved, it keeps them. Before, a second look could swap them for wrong ones. The solve report also comes at once then.', href: 'camera.html' },
+  ] },
   { date: '2026-12-23', items: [
     { t: 'The Algs part of the Sprint opens', d: 'With an ad blocker on, like the one in Opera, it was an empty screen, and so was every drill on the Algs page. The cube there is also much larger now.', href: 'sprint3.html' },
     { t: 'Your solve as a tape, if you like', d: 'Options, Display, Layout: every turn of your last solve under the time, and a pair that got stuck can be done again. Everything else looks the way it did.', href: 'index.html' },

@@ -13,7 +13,8 @@
 //     pEvent,                  P(≥1 move completed since the previous frame)       [0,1]
 //     axisP: [px, py, pz],     which axis that move was on (sums to 1)
 //     rotP,                    P(it was a whole-cube rotation rather than a turn)
-//     t0 }                     onset of the motion that just ended (for move timing)
+//     t0,                      onset of the motion that just ended (for move timing)
+//     hold }                   inspection: only the whole cube can turn (no face turns before the timer starts)
 
 import * as C from '../cube/cube.js';
 import { bridgeSearch, disagreement } from './bridge.js';
@@ -97,15 +98,20 @@ export function scaleForMisread(eps, a = ADAPT_DEFAULT) {
   return a.hi + (a.lo - a.hi) * (eps - a.epsLo) / (a.epsHi - a.epsLo);
 }
 
+/** Exact ties are common (turns of a layer the camera doesn't see), so their order is fixed by where a candidate came from: better
+ *  parent first, unmoved before moved, then the likelier move; a bridge's candidates last. Not by when it was generated, which
+ *  depends on what step() left out. */
+const ordOf = (par, i, j) => par * 4096 + (i + 1) * 64 + j + 1, ORD_BRIDGE = 1e12;
+const FIRST = 16;   // step(): the hypotheses whose turns are all worked out before the cut is known
+
 /** Indices of the K largest of v[0..n) in the order a stable descending sort would give (ties: lower index
  *  first). Finds the K-th value with a native numeric sort of a copy, then sorts only what is kept. */
-function topK(v, n, K, B) {
+function topK(v, n, K, B, ord) {
   let cut = -Infinity;
   if (n > K) { const c = B.sorted.subarray(0, n); c.set(v.subarray(0, n)); c.sort(); cut = c[n - K]; }
   const keep = [];
-  for (let u = 0; u < n; u++) if (v[u] > cut) keep.push(u);
-  for (let u = 0; u < n && keep.length < Math.min(n, K); u++) if (v[u] === cut) keep.push(u);
-  keep.sort((a, b) => (v[b] - v[a]) || (a - b));
+  for (let u = 0; u < n; u++) if (v[u] >= cut) keep.push(u);
+  keep.sort((a, b) => (v[b] - v[a]) || (ord[a] - ord[b]));
   return keep.length > K ? keep.slice(0, K) : keep;
 }
 
@@ -135,6 +141,7 @@ export class BeamDecoder {
     this.bridges = 0;           // frames a bridge was added on (diagnostics)
     this.lastBridgeT = null;    // camera time of the last bridge search
     this.ng = ngram ? new NgramPrior(ngram) : null;
+    this.offset = 0;            // what the renormalising took off the scores so far (score + offset = the whole score)
   }
 
   /** Plan prior (scramble guidance): a move that lands on one of these state keys gets a one-time
@@ -220,6 +227,7 @@ export class BeamDecoder {
     const rotP = Math.min(0.98, Math.max(1e-4, obs.rotP ?? 0.05));
     const out = [];
     for (const m of MOVES) {
+      if (obs.hold && m.kind !== 'rot') continue;
       const pa = Math.max(0.01, axisP[m.axis]);
       const pk = m.kind === 'rot' ? rotP / 2 : (1 - rotP) * KIND_PRIOR[m.kind] / (m.kind === 'face' ? 2 : m.kind === 'wide' ? 2 : 1);
       const lp = Math.log(pEv) + Math.log(pa) + Math.log(pk) + Math.log(1 / 3);
@@ -253,7 +261,7 @@ export class BeamDecoder {
     const ng = this.ng;
     if (ng) ng.begin(mv, lpMax, sumP, pEv, obs.dt);
     const Bf = this._buffers(H * (M + 1) + 64);
-    const { cA, cB, cPre, cPar, cMov, tab, uWin, uPre, uFin } = Bf;
+    const { cA, cB, cPre, cPar, cMov, tab, uWin, uPre, uFin, uOrd } = Bf;
     const mask = tab.length - 1;
     tab.fill(-1);
     let nc = 0, nu = 0;
@@ -271,19 +279,57 @@ export class BeamDecoder {
       const ci = nc++;
       cA[ci] = a; cB[ci] = b; cPre[ci] = pre; cPar[ci] = par; cMov[ci] = mov;
       const slot = find(a, b), u = tab[slot];
-      if (u < 0) { tab[slot] = nu; uWin[nu] = ci; uPre[nu] = pre; nu++; } else if (uPre[u] < pre) { uWin[u] = ci; uPre[u] = pre; }
+      if (u < 0) { tab[slot] = nu; uWin[nu] = ci; uPre[nu] = pre; uOrd[nu] = ordOf(par, mov, -1); nu++; } else {
+        const o = ordOf(par, mov, -1);
+        if (uPre[u] < pre || (uPre[u] === pre && o < uOrd[u])) { uWin[u] = ci; uPre[u] = pre; uOrd[u] = o; }
+      }
     };
     this._extra = [];
     const plan = this.plan, eb = plan ? Math.exp(this.planBonus) : 0;
     const kA = new Int32Array(M), kB = new Int32Array(M);
+    // What can't make the cut isn't worked out at all. First the unmoved states and the turns of the best few: the score of the
+    // `beam`-th best of those is the least that a place in the next list costs (`cut`). No candidate can gain more from this picture than
+    // `gainMax` (every sticker read as its likeliest colour), so a turn that stays under the cut even then is left out. The next
+    // list holds the same scores either way (31 Dec 2026: 2 to 4 times faster on real solves).
+    const { L, vis } = obs, nv = vis.length, dts = obs.dtScale ?? 1, uLL = Bf.uLL, prune = !plan && !rank && H > FIRST;
+    let cut = -Infinity, gainMax = 0, scored = 0;
+    const ngKeys = ng ? new Array(H) : null, dues = ng ? new Array(H) : null;
+    if (ng) for (let hi = 0; hi < H; hi++) { const h = prevHyps[hi]; ngKeys[hi] = ng.key(h.hist, obs.t); dues[hi] = ng.due(ngKeys[hi], h.hist, obs.t); }
+    // observation score of each distinct state (as _obsScore: same order of summation)
+    const look = () => {
+      for (; scored < nu; scored++) {
+        const w = uWin[scored], s = prevHyps[cPar[w]].s, mo = cMov[w]; let ll = 0;
+        if (mo < 0) for (let k = 0; k < nv; k++) { const j = vis[k]; ll += L[j * 6 + s[j]]; }
+        else { const g = mv[mo].m.g; for (let k = 0; k < nv; k++) { const j = vis[k]; ll += L[j * 6 + s[g[j]]]; } }
+        uLL[scored] = ll;
+      }
+    };
+    if (prune) for (let hi = 0; hi < H; hi++) { const h = prevHyps[hi]; if (h.ka === undefined) { h.ka = hashA(h.s); h.kb = hashB(h.s); } insert(h.ka, h.kb, h.score + (dues && dues[hi] ? dues[hi].stay : stay), hi, -1); }
     for (let hi = 0; hi < H; hi++) {
       const h = prevHyps[hi], s = h.s;
       if (h.ka === undefined) { h.ka = hashA(s); h.kb = hashB(s); }
       // n-gram prior (decode/ngram.js): per-move adjustment from this hypothesis's last moves (or null), and
       // the trigger hazard (or null: a move is due inside a known sequence)
-      const ngKey = ng ? ng.key(h.hist, obs.t) : 0;
-      const na = ng ? ng.adj(ngKey) : null, due = ng ? ng.due(ngKey, h.hist, obs.t) : null;
-      insert(h.ka, h.kb, due ? h.score + due.stay : h.score + stay, hi, -1);
+      const na = ng ? ng.adj(ngKeys[hi]) : null, due = ng ? dues[hi] : null;
+      if (!prune) insert(h.ka, h.kb, due ? h.score + due.stay : h.score + stay, hi, -1);
+      if (prune && hi === FIRST) {
+        look();
+        if (nu >= this.beamWidth) {
+          for (let k = 0; k < nv; k++) { const o = vis[k] * 6; let m = L[o]; for (let c = 1; c < 6; c++) if (L[o + c] > m) m = L[o + c]; gainMax += m; }
+          gainMax = this.scale * gainMax * dts + 1e-6;
+          const c = Bf.sorted.subarray(0, nu); for (let u = 0; u < nu; u++) c[u] = uPre[u] + this.scale * uLL[u] * dts; c.sort(); cut = c[nu - this.beamWidth];
+        }
+      }
+      const room = cut - gainMax - h.score - (due ? due.dl : 0);
+      if (cut > -Infinity) {
+        for (let i = 0; i < M; i++) {
+          if ((na ? mv[i].lp + na[i] : mv[i].lp) < room) { if (!na) break; continue; }   // (the moves come likeliest first)
+          const m = mv[i].m, g = m.g, ch = m.changed; let a = h.ka, b = h.kb;
+          for (let k = 0; k < ch.length; k++) { const j = ch[k], o = j * 6, c0 = s[j], c1 = s[g[j]]; a ^= ZA[o + c0] ^ ZA[o + c1]; b ^= ZB[o + c0] ^ ZB[o + c1]; }
+          insert(a, b, na ? (due ? h.score + mv[i].lp + na[i] + due.dl : h.score + mv[i].lp + na[i]) : h.score + mv[i].lp, hi, i);
+        }
+        continue;
+      }
       for (let i = 0; i < M; i++) {
         const m = mv[i].m, g = m.g, ch = m.changed;
         let a = h.ka, b = h.kb;
@@ -307,15 +353,8 @@ export class BeamDecoder {
       }
       for (let i = 0; i < M; i++) insert(kA[i], kB[i], (na ? (due ? h.score + mv[i].lp + na[i] + due.dl : h.score + mv[i].lp + na[i]) : h.score + mv[i].lp) + (plan ? (plan.has(keyOf(kA[i], kB[i])) ? this.planBonus : 0) - Z : 0), hi, i);
     }
-    // observation score of each distinct state (as _obsScore: same order of summation)
-    const { L, vis } = obs, nv = vis.length, dts = obs.dtScale ?? 1;
-    for (let u = 0; u < nu; u++) {
-      const w = uWin[u], s = prevHyps[cPar[w]].s, mo = cMov[w];
-      let ll = 0;
-      if (mo < 0) for (let k = 0; k < nv; k++) { const j = vis[k]; ll += L[j * 6 + s[j]]; }
-      else { const g = mv[mo].m.g; for (let k = 0; k < nv; k++) { const j = vis[k]; ll += L[j * 6 + s[g[j]]]; } }
-      uFin[u] = uPre[u] + this.scale * ll * dts;
-    }
+    look();
+    for (let u = 0; u < nu; u++) uFin[u] = uPre[u] + this.scale * uLL[u] * dts;
     const materialise = (u) => {
       const w = uWin[u];
       if (w < 0) { const e = this._extra[-w - 1]; e.score = uFin[u]; return e; }
@@ -328,18 +367,18 @@ export class BeamDecoder {
     // multi-move bridge: the best candidate, and a store over the candidate table
     if (nu) {
       let tu = 0;
-      for (let u = 1; u < nu; u++) if (uFin[u] > uFin[tu]) tu = u;
+      for (let u = 1; u < nu; u++) if (uFin[u] > uFin[tu] || (uFin[u] === uFin[tu] && uOrd[u] < uOrd[tu])) tu = u;
       const store = {
         get: (key) => { const hp = { ka: Math.floor(key / 2097152) | 0, kb: key % 2097152 }; const u = tab[find(hp.ka, hp.kb)]; return u < 0 ? null : { score: uFin[u] }; },
         put: (hyp) => {
           this._extra.push(hyp);
           const slot = find(hyp.ka, hyp.kb), u = tab[slot], w = -this._extra.length;
-          if (u < 0) { tab[slot] = nu; uWin[nu] = w; uFin[nu] = hyp.score; nu++; } else { uWin[u] = w; uFin[u] = hyp.score; }
+          if (u < 0) { tab[slot] = nu; uWin[nu] = w; uFin[nu] = hyp.score; uOrd[nu] = ORD_BRIDGE - w; nu++; } else { uWin[u] = w; uFin[u] = hyp.score; uOrd[u] = ORD_BRIDGE - w; }
         },
       };
       this._bridge(obs, prevHyps, materialise(tu), store);
     }
-    // keep the best `beam` (stable: ties keep the order the states were first generated in)
+    // keep the best `beam` (exact ties: see ordOf)
     let order;
     if (rank) {
       const r = new Float64Array(nu);
@@ -347,13 +386,13 @@ export class BeamDecoder {
         const w = uWin[u];
         r[u] = rank(w < 0 ? this._extra[-w - 1] : { key: keyOf(cA[w], cB[w]), score: uFin[u] });
       }
-      order = topK(r, nu, this.beamWidth, Bf);
-    } else order = topK(uFin, nu, this.beamWidth, Bf);
+      order = topK(r, nu, this.beamWidth, Bf, uOrd);
+    } else order = topK(uFin, nu, this.beamWidth, Bf, uOrd);
     this.hyps = Array.from(order, materialise);
     if (rank) this.hyps.sort((a, b) => b.score - a.score);  // keep hyps[0] = best forward score
     this._extra = null;
     // renormalise to keep numbers small
-    const best = this.hyps[0].score;
+    const best = this.hyps[0].score; this.offset += best;
     for (const h of this.hyps) h.score -= best;
     this.frame++;
     this.lastT = obs.t;
@@ -365,7 +404,7 @@ export class BeamDecoder {
     if (B && B.n >= n) return B;
     let size = 1; while (size < 2 * n) size <<= 1;
     this._B = { n, cA: new Int32Array(n), cB: new Int32Array(n), cPre: new Float64Array(n), cPar: new Int32Array(n), cMov: new Int16Array(n),
-      tab: new Int32Array(size), uWin: new Int32Array(n), uPre: new Float64Array(n), uFin: new Float64Array(n), sorted: new Float64Array(n) };
+      tab: new Int32Array(size), uWin: new Int32Array(n), uPre: new Float64Array(n), uFin: new Float64Array(n), uLL: new Float64Array(n), uOrd: new Float64Array(n), sorted: new Float64Array(n) };
     return this._B;
   }
 
@@ -382,10 +421,10 @@ export class BeamDecoder {
     const prevHyps = this.hyps;
     const { stay, moves, pEv } = this._moveCosts(obs);
     const cand = new Map();
-    let curStart = 0;
-    const push = (s, key, score, hist) => {
-      const prev = cand.get(key);
-      if (!prev || prev.score < score) cand.set(key, { s, key, ka: undefined, kb: undefined, score, hist, start: curStart });
+    let curStart = 0, par = -1, puts = 0;
+    const push = (s, key, score, hist, i, j) => {
+      const prev = cand.get(key), ord = ordOf(par, i, j);
+      if (!prev || prev.score < score || (prev.score === score && ord < prev.ord)) cand.set(key, { s, key, ka: undefined, kb: undefined, score, hist, start: curStart, ord });
     };
     // prune move list: keep moves within 12 nats of the most likely
     const top = moves[0].lp;
@@ -397,12 +436,12 @@ export class BeamDecoder {
     if (ng) ng.begin(mv, lpMax, sumP, pEv, obs.dt);
     const s2s = new Array(mv.length), k2s = new Array(mv.length);
     for (const h of this.hyps) {
-      curStart = h.start;
+      curStart = h.start; par++;
       // n-gram prior (decode/ngram.js): per-move adjustment from this hypothesis's last moves (or null), and
       // the trigger hazard (or null: a move is due inside a known sequence)
       const ngKey = ng ? ng.key(h.hist, obs.t) : 0;
       const na = ng ? ng.adj(ngKey) : null, due = ng ? ng.due(ngKey, h.hist, obs.t) : null;
-      push(h.s, h.key, due ? h.score + due.stay : h.score + stay, h.hist);
+      push(h.s, h.key, due ? h.score + due.stay : h.score + stay, h.hist, -1, -1);
       // plan prior: shifts WHICH move it probably was toward the planned ones, normalised so the
       // chance that a move happened at all is unchanged (an un-normalised bonus made back-and-forth
       // along the plan profitable — the decoder then "turned" 300 times during a 22-move scramble)
@@ -423,7 +462,7 @@ export class BeamDecoder {
         const { m, lp } = mv[i];
         const s2 = s2s[i], k2 = k2s[i];
         const node = { face: m.face, amount: m.amount, frame: this.frame, t: obs.t, t0: obs.t0 ?? null, parent: h.hist };
-        push(s2, k2, (na ? (due ? h.score + lp + na[i] + due.dl : h.score + lp + na[i]) : h.score + lp) + (this.plan ? (this.plan.has(k2) ? this.planBonus : 0) - Z : 0), node);
+        push(s2, k2, (na ? (due ? h.score + lp + na[i] + due.dl : h.score + lp + na[i]) : h.score + lp) + (this.plan ? (this.plan.has(k2) ? this.planBonus : 0) - Z : 0), node, i, -1);
         if (this.allowDouble && obs.pDouble > 0.01) { // a second move in the same frame interval
           // n-gram: the second move's context includes the first
           const na2 = ng ? ng.adj(ng.extend(ngKey, m.face, m.amount)) : null;
@@ -433,7 +472,7 @@ export class BeamDecoder {
             const s3 = C.apply(s2, m2.face, m2.amount);
             const k3 = hashState(s3);
             push(s3, k3, ng ? h.score + lp + lp2 + Math.log(obs.pDouble) + (na ? na[i] : 0) + (due ? due.dl : 0) + (na2 ? na2[j] : 0) : h.score + lp + lp2 + Math.log(obs.pDouble),
-              { face: m2.face, amount: m2.amount, frame: this.frame, t: obs.t, t0: null, parent: node });
+              { face: m2.face, amount: m2.amount, frame: this.frame, t: obs.t, t0: null, parent: node }, i, j);
           }
         }
       }
@@ -443,18 +482,18 @@ export class BeamDecoder {
     for (const h of arr) h.score += this._obsScore(h.s, obs);
     if (arr.length) {
       let top = arr[0];
-      for (const h of arr) if (h.score > top.score) top = h;
+      for (const h of arr) if (h.score > top.score || (h.score === top.score && h.ord < top.ord)) top = h;
       this._bridge(obs, prevHyps, top, { get: (key) => cand.get(key) || null,
-        put: (hyp) => { const prev = cand.get(hyp.key); if (prev) Object.assign(prev, hyp); else { cand.set(hyp.key, hyp); arr.push(hyp); } } });
+        put: (hyp) => { hyp.ord = ORD_BRIDGE + ++puts; const prev = cand.get(hyp.key); if (prev) Object.assign(prev, hyp); else { cand.set(hyp.key, hyp); arr.push(hyp); } } });
     }
     if (rank) {
       for (const h of arr) h._r = rank(h);
-      arr.sort((a, b) => b._r - a._r);
-    } else arr.sort((a, b) => b.score - a.score);
+      arr.sort((a, b) => (b._r - a._r) || (a.ord - b.ord));
+    } else arr.sort((a, b) => (b.score - a.score) || (a.ord - b.ord));
     this.hyps = arr.slice(0, this.beamWidth);
     if (rank) this.hyps.sort((a, b) => b.score - a.score);  // keep hyps[0] = best forward score
     // renormalise to keep numbers small
-    const best = this.hyps[0].score;
+    const best = this.hyps[0].score; this.offset += best;
     for (const h of this.hyps) h.score -= best;
     this.frame++;
     this.lastT = obs.t;
@@ -468,7 +507,7 @@ export class BeamDecoder {
    */
   _bridge(obs, prevHyps, top, store) {
     const b = this.bridge;
-    if (!b || !b.on || !obs.vis || obs.vis.length < (b.fitMinReads ?? b.minReads)) return;
+    if (!b || !b.on || obs.hold || !obs.vis || obs.vis.length < (b.fitMinReads ?? b.minReads)) return;
     const dis = disagreement(top.s, obs);
     // a fit needs fewer reads than a surprise: a few sharp stickers that all agree still mark the
     // path as good up to here (else a clip that opens on a sliver of the cube never sets lastFitT)

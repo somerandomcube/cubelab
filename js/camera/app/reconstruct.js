@@ -12,7 +12,7 @@ let tablesP = null;
 export const caseTables = () => (tablesP ||= loadCaseTables());
 
 /** Only what the decoder needs (the observer's extra per-frame arrays stay behind). */
-export const slimObs = (o) => ({ t: o.t, L: o.L, vis: o.vis, pEvent: o.pEvent, axisP: o.axisP, rotP: o.rotP, t0: o.t0, pDouble: o.pDouble });
+export const slimObs = (o) => ({ t: o.t, dt: o.dt, dtScale: o.dtScale, hold: o.hold, L: o.L, vis: o.vis, pEvent: o.pEvent, axisP: o.axisP, rotP: o.rotP, t0: o.t0, pDouble: o.pDouble });
 
 /**
  * @param path      decoder path in the physical frame from tracking start [{face, amount, t, t0}]

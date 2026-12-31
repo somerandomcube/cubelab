@@ -1,7 +1,10 @@
 import { test, eq, assert, rng } from './harness.js';
 import * as C from '../cube/cube.js';
 import { logTable, allOrientations } from '../decode/beam.js';
-import { refineSolve, liveEndsSolved } from '../decode/refine.js';
+import { refineSolve, liveEndsSolved, solvedAt, turnedEarly } from '../decode/refine.js';
+import { meet, reversed } from '../decode/meet.js';
+import { BeamDecoder } from '../decode/beam.js';
+import { slimObs } from '../app/reconstruct.js';
 import { buildReconstruction } from '../app/reconstruct.js';
 import { buildSolve } from './solves.js';
 
@@ -24,6 +27,7 @@ function stream(start, alg, { gap = 24, tail = 90 } = {}) {
   return out;
 }
 const txt = (path) => path.map((n) => C.formatMove(n.face, n.amount)).join(' ');
+const scrambledFor = (alg) => C.applyAlg(C.solved(), C.invertAlg(C.parseAlg(alg)).map((m) => C.formatMove(m.face, m.amount)).join(' '));
 
 test('refine: a solve that ends solved comes back exactly, start grip found', () => {
   const alg = "R U R' U' F R F' U2 R U' R'";
@@ -52,10 +56,56 @@ test('refine: what was read live is kept when it ends solved, and only then', ()
   // a turn missing, the wrong grip, no turns at all, nothing: decoded again
   const good = stream(start, alg);
   for (const live of [read("R U R' U' F R F' U2 R U'", same), read(alg, (same + 1) % 24), read('y', same), read('', same), null]) {
-    const r = refineSolve(good, start, { beam: 200, live });
+    const r = refineSolve(good, start, { beam: 100, live, steps: [{ meet: true, beam: 100, adapt: { lo: 0.4 } }, { meet: false }] });   // (small lists: what is tested is which reading is taken)
     eq([!!r.keptLive, r.endSolved, txt(r.path)], [false, true, alg]);
   }
   assert(!liveEndsSolved(read('y'), C.solved()), 'turning the whole solved cube is not a solve');
+  assert(!liveEndsSolved(read("U U'"), C.solved()), 'nor a turn there and back on a solved cube');
+  // a scramble of three turns: read live, and decoded again
+  const few = "R U F'", s3 = scrambledFor(few), i3 = allOrientations(s3).findIndex((x) => x.join() === s3.join());
+  assert(liveEndsSolved(read(few, i3), s3), 'a short solve counts');
+  const r3 = refineSolve(stream(s3, few), s3, { beam: 200 }); eq([r3.endSolved, txt(r3.path)], [true, few]);
+});
+
+const ALG = "R U R' U' F R F' U2 R U' R' D L F2 B' U";
+const pathFor = (alg, gap = 24) => C.parseAlg(alg).map((m, i) => ({ face: m.face, amount: m.amount, t: (60 + i * gap) * 16.7, t0: null }));
+
+test('refine: turns read while the solved cube is put down are left out; a last layer really turned too far is not', () => {
+  const start = scrambledFor(ALG), startIdx = allOrientations(start).findIndex((s) => s.join() === start.join()), live = { startIdx, path: pathFor(ALG + " y U") }, n = pathFor(ALG).length;
+  eq(solvedAt(live, start), n + 1, 'without the pictures: up to the last moment it was solved');
+  // nothing seen after the solved moment
+  const hidden = stream(start, ALG).map((o, i) => (i < 60 + n * 24 - 20 ? o : { ...o, L: new Float32Array(54 * 6), vis: new Int16Array(0), pEvent: 0.05 }));
+  const r = refineSolve(hidden, start, { beam: 100, live });
+  eq([r.keptLive, r.endSolved, txt(r.path)], [true, true, ALG + ' y']);
+  // the same turns, and the cube is seen with them in it
+  eq(solvedAt({ startIdx, path: pathFor(ALG + " U") }, start, stream(start, ALG + " U"), 1), 0);
+});
+
+test('refine: two turns behind a hand: the readings from both ends meet', () => {
+  const start = scrambledFor(ALG), obs = stream(start, ALG);
+  const bad = obs.map((o, i) => (i < 226 || i > 262 ? o : { ...o, L: new Float32Array(54 * 6), vis: new Int16Array(0), pEvent: 0.05, axisP: null }));
+  const m = meet(bad, allOrientations(start), allOrientations(C.solved()), { beam: 200 });
+  assert(m, 'they meet');
+  eq(txt(m.path), ALG);
+  const back = reversed(reversed(obs)); eq([back.length, back[0].t, back[100].vis.length], [obs.length, 0, obs[100].vis.length]);
+});
+
+test('inspection: only the whole cube turns, whatever the colours say; the page hands that on to the pass after the solve', () => {
+  const start = scrambledFor(ALG), obs = stream(start, "y U R", { tail: 30 }).map((o) => ({ ...o, hold: true, rotP: 0.3 })), dec = new BeamDecoder({ start: allOrientations(start), beam: 100 });
+  for (const o of obs) dec.step(o);
+  assert(dec.hyps.length === 24, 'only the 24 grips: ' + dec.hyps.length);
+  assert(BeamDecoder.path(dec.best().hist).every((n) => C.isRotation(n.face)), 'no face turn');
+  const s = slimObs({ ...obs[0], dt: 33, dtScale: 2, P: 1 }); eq([s.hold, s.dt, s.dtScale, s.P], [true, 33, 2, undefined]);
+});
+
+test('inspection: a first turn made before the start is noticed, a quick first turn after it is not', () => {
+  for (const [startAt, early] of [[60 + 40, true], [60 - 4, false]]) {   // the first turn is made at picture 60
+    const start = scrambledFor(ALG), obs = stream(start, ALG).map((o, i) => (i < startAt ? { ...o, hold: true } : o)), startT = startAt * 16.7 - 1, dec = new BeamDecoder({ start: allOrientations(start), beam: 200 });
+    for (const o of obs) dec.step(o);
+    const way = { path: BeamDecoder.path(dec.best().hist), startIdx: dec.best().start };
+    if (!early) eq(txt(way.path), ALG);   // (made early, it is read as a whole-cube turn and the rest of it after the start)
+    eq([solvedAt(way, start) > 0, turnedEarly(obs, way, start, startT)], [true, early]);
+  }
 });
 
 test('reconstruction: a CFOP solve (real algs, y rotations) → cross, F2L 1-4, OLL, PLL, AUF; moves round-trip', async () => {

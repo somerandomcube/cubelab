@@ -1,7 +1,8 @@
 // Where to put the camera, and what to change between blocks, so the recordings teach the tracker as much as possible.
 // Round 1 is the test: a cube it has never seen, from three places. The front won it by far (30 Dec 2026, scoreboard log 22: 4 of 4
 // solves read without a mistake, 0 of 4 from each other place, where a hand hides the cube), so round 2 is filmed from there: first
-// twenty as usual, then variety, one thing per block.
+// twenty as usual, then variety, one thing per block. (Those twenty read far worse than the four: 2 without a mistake live, log 23. The
+// place is still the best one; it is the network that has to learn this cube.)
 
 export const ROUND1 = [
   { id: 'B', n: 4, title: 'Over your right shoulder', how: '30–35 cm from the cube, looking down at it.', at: [67, 78], up: 1, placement: 'shoulder' },
@@ -13,11 +14,9 @@ export const ROUND2 = [
   { id: 'daylight', n: 10, title: 'Daylight', how: 'By a window with the lamps off.' },
   { id: 'lamp', n: 10, title: 'One lamp', how: 'Curtains closed, one lamp from the side.' },
   { id: 'background', n: 10, title: 'Another background', how: 'Something busy or colourful behind the cube, or turn your chair.' },
-  { id: 'sleeves', n: 10, title: 'Other clothes', how: 'Long sleeves, or a shirt in a strong colour.' },
   { id: 'far', n: 10, title: 'Further away', how: 'About 50 cm from the cube.' },
   { id: 'close', n: 10, title: 'Closer', how: '20–25 cm, the whole cube still in the picture.' },
   { id: 'fast', n: 10, title: 'As fast as you can', how: 'Full speed. Mistakes don’t matter.' },
-  { id: 'hands', n: 10, title: 'Somebody else’s hands', how: 'A friend or family member, any speed. Even 5 solves help.' },
 ].map((s) => ({ ...s, placement: 'front' }));
 export const ALL = [...ROUND1, ...ROUND2];
 
